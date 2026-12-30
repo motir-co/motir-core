@@ -14,6 +14,7 @@ import {
   type NoticeRecipient,
 } from '@/lib/services/organizationDeletionNotifier';
 import { organizationGitOffboardingService } from '@/lib/services/organizationGitOffboardingService';
+import { workspaceHostingTeardownService } from '@/lib/services/workspaceHostingTeardownService';
 import { workspacesService } from '@/lib/services/workspacesService';
 import { withSystemContext } from '@/lib/workspaces/context';
 
@@ -22,12 +23,21 @@ import { withSystemContext } from '@/lib/workspaces/context';
 // deletion is carried out, in a FIXED order, recording progress on the request
 // row after each step so an interrupted run resumes where it stopped:
 //
-//   git        — `organizationGitOffboardingService.offboardGit`. FIRST, because
-//                `github_repo` / `github_installation` cascade on `workspace_id`:
-//                erasing the workspaces first would destroy the list this walks.
+//   hosting    — every workspace's production apps, previews and their databases
+//                removed at their providers (MOTIR-13739). FIRST, because `git`
+//                deletes the hosted repositories and with them the rows that name
+//                each preview, and withdrawing a preview credential needs the
+//                repository to still be there.
+//   git        — `organizationGitOffboardingService.offboardGit`. BEFORE the
+//                workspaces, because `github_repo` / `github_installation` cascade
+//                on `workspace_id`: erasing the workspaces first would destroy the
+//                list this walks.
 //   workspaces — every workspace through `deleteWorkspaceCascade`, the ONE delete,
 //                via its organization-erasure entry. Its two survivals come with
 //                it: the code-graph offboarding row and the hostname reservation.
+//                It tears hosting down again before each delete, which finds
+//                nothing after `hosting` and covers a request that was already past
+//                `git` when that step was added.
 //                The meters (`CiPeriodUsage`, `CiWorkflowRunUsage`, the
 //                `CiContainer*` rows) cascade away here, as §7 decides.
 //   ai         — motir-ai offboards the tenant to its billing tombstone. BEFORE
@@ -58,7 +68,7 @@ import { withSystemContext } from '@/lib/workspaces/context';
 // A step that throws records `lastError` on the request and leaves `erasureStep`
 // at the last step that finished. The request stays `erasing`, which `listDue`
 // always returns, so the next run resumes it. Every step is idempotent on its
-// own (the Git offboarding and motir-ai's offboard are; a deleted workspace is
+// own (the hosting teardown, the Git offboarding and motir-ai's offboard are; a deleted workspace is
 // simply not listed again).
 //
 // ── THE RECONCILE ─────────────────────────────────────────────────────────────
@@ -75,6 +85,7 @@ export const ERASED_ORGANIZATION_NAME = 'Deleted organization';
 
 /** The steps in order. `erasureStep` records the LAST one completed. */
 export const ERASURE_STEPS: readonly OrganizationErasureStep[] = [
+  'hosting',
   'git',
   'workspaces',
   'ai',
@@ -90,6 +101,7 @@ const RECONCILE_BATCH = 200;
 const FAR_FUTURE = new Date('9999-12-31T00:00:00.000Z');
 
 export interface ErasureSweepDeps {
+  tearDownHosting: (organizationId: string) => Promise<unknown>;
   offboardGit: (organizationId: string) => Promise<unknown>;
   deleteWorkspace: (input: {
     workspaceId: string;
@@ -109,6 +121,7 @@ export interface ErasureSweepDeps {
 // broken by a configuration that is legitimate. The step is SKIPPED instead, by
 // the product's one switch for "is motir-ai here?" (`isMotirAiConfigured`).
 const LIVE_DEPS: ErasureSweepDeps = {
+  tearDownHosting: (id) => workspaceHostingTeardownService.tearDownOrganization(id),
   offboardGit: (id) => organizationGitOffboardingService.offboardGit(id),
   deleteWorkspace: (input) => workspacesService.deleteWorkspaceForOrganizationErasure(input),
   offboardAi: async (id) => (isMotirAiConfigured() ? offboardOrg(id) : { skipped: true }),
@@ -234,6 +247,10 @@ async function erase(
   const done = c.lastStep === null ? -1 : ERASURE_STEPS.indexOf(c.lastStep);
   const todo = (step: OrganizationErasureStep) => ERASURE_STEPS.indexOf(step) > done;
 
+  if (todo('hosting')) {
+    await run('hosting', () => deps.tearDownHosting(c.organizationId));
+    await markStep(requestId, 'hosting');
+  }
   if (todo('git')) {
     await run('git', () => deps.offboardGit(c.organizationId));
     await markStep(requestId, 'git');

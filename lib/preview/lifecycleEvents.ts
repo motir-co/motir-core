@@ -32,6 +32,10 @@ export type PreviewImageRunEvent = PreviewDeliveryRepository & {
   readonly conclusion: PreviewImageRunConclusion;
   /** GitHub's own conclusion word, for the failure reason. */
   readonly rawConclusion: string;
+  /** GitHub's numeric run id, which a re-run keeps; null when not carried. */
+  readonly runId: string | null;
+  /** When the run's latest attempt started; null when not carried. */
+  readonly startedAt: Date | null;
 };
 
 const HEAD_ACTIONS = new Set(['opened', 'synchronize', 'reopened']);
@@ -46,6 +50,11 @@ function idOf(value: unknown): string | null {
   if (typeof value === 'number' && Number.isInteger(value)) return String(value);
   if (typeof value === 'string' && /^\d+$/.test(value)) return value;
   return null;
+}
+
+function dateOf(value: unknown): Date | null {
+  const date = typeof value === 'string' ? new Date(value) : null;
+  return date && !Number.isNaN(date.getTime()) ? date : null;
 }
 
 function repositoryOf(body: Record<string, unknown>): PreviewDeliveryRepository | null {
@@ -101,5 +110,7 @@ export function parsePreviewImageRunEvent(
     headSha,
     conclusion: rawConclusion === 'success' ? 'success' : 'failure',
     rawConclusion,
+    runId: idOf(run['id']),
+    startedAt: dateOf(run['run_started_at']),
   };
 }

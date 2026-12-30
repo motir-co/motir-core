@@ -23,7 +23,7 @@ vi.mock('@/lib/jobs/sendEvent', async (importOriginal) => ({
 }));
 
 import { fakeOrchestrator } from '@motir/orchestrator';
-import type { ApprovalGateKind } from '@/generated/prisma/client';
+import type { ApprovalGateKind, Prisma } from '@/generated/prisma/client';
 import { DECIDED_WITHOUT_A_READER } from '@/lib/approvalGates/stamp';
 import { db } from '@/lib/db';
 import { _resetRunGitBotAuthors } from '@/lib/github/runGitCredential';
@@ -418,6 +418,31 @@ async function reviewingUnder(source: 'hosted' | 'own', slug: string, number: nu
   return scenario;
 }
 
+/** A review run on the card, as either review door leaves one while its gate waits. */
+async function startReviewRun(
+  s: Scenario,
+  item: { id: string; identifier: string },
+  data: Partial<Prisma.DispatchRunUncheckedCreateInput> = {},
+) {
+  return adminDb.dispatchRun.create({
+    data: {
+      workspaceId: s.workspace.id,
+      projectId: s.project.id,
+      command: 'review',
+      status: 'running',
+      ...data,
+      cards: {
+        create: {
+          workspaceId: s.workspace.id,
+          workItemId: item.id,
+          workItemKey: item.identifier,
+          position: 0,
+        },
+      },
+    },
+  });
+}
+
 async function hostedSubmit(
   s: Awaited<ReturnType<typeof makeScenario>>,
   key: string,
@@ -463,6 +488,7 @@ async function teammate(
 
 const { reviewStateService } = await import('@/lib/services/reviewStateService');
 const { reviewStateRepository } = await import('@/lib/repositories/reviewStateRepository');
+const { dispatchRunRepository } = await import('@/lib/repositories/dispatchRunRepository');
 const { withWorkspaceContext } = await import('@/lib/workspaces/context');
 const { reviewToRunService } = await import('@/lib/services/reviewToRunService');
 const { approvalGatesService } = await import('@/lib/services/approvalGatesService');
@@ -824,6 +850,7 @@ describe('a review to run', () => {
         raisedAt: review.createdAt.toISOString(),
         command: `motir review ${item.identifier}`,
         canReviewHosted: true,
+        reviewing: null,
       },
     ]);
     // It is not an approval: the approvals queue does not list it.
@@ -917,54 +944,79 @@ describe('a review to run', () => {
     expect(moved).not.toEqual(before);
   });
 
-  // Bug MOTIR-11984 (the review's send-back): STARTING the review leaves its gate `awaiting`
-  // until the verdict, so the read leaves out a gate a review run is running for — the row
-  // leaves, the badge drops and the watermark moves when it starts, and the gate comes back
-  // when the run ends with no verdict.
-  it('drops a review once it is running, and brings it back if the run ends with no verdict', async () => {
+  // MOTIR-13763 (§12.19 as amended): a review in flight keeps its row and its place in the
+  // count. The row says *Reviewing* from the run on the card; when that run ends with no
+  // verdict it is a review to run again. Rows and count agree at every step.
+  it('keeps a review while it runs, says where it runs, and gives it back if the run ends with no verdict', async () => {
     const { s, item, review } = await reviewingUnder('own', 'run-started', 98);
-    const toRun = await approvalGatesService.listReviewsToRun(homeCtx(s));
-    expect(toRun.map((r) => r.gateId)).toEqual([review.id]);
-    const counts = await homeService.tabCounts(homeCtx(s));
-    const before = (await workbenchWatermarkService.read(homeCtx(s))).tabs.approvals;
+    const listed = async () => {
+      const rows = await approvalGatesService.listReviewsToRun(homeCtx(s));
+      const queue = await approvalGatesService.listAwaitingMe(homeCtx(s));
+      const { approvals } = await homeService.tabCounts(homeCtx(s));
+      expect(approvals, 'the count is the rows listed').toBe(queue.total + rows.length);
+      expect(rows.map((r) => r.gateId)).toEqual([review.id]);
+      return { row: rows[0]!, approvals };
+    };
+    const waiting = await listed();
+    expect(waiting.row.reviewing).toBeNull();
 
-    // A running review run on the card — what Review with Motir agent (or the reader's own
-    // agent) opens; the gate stays `awaiting` under it.
-    await adminDb.dispatchRun.create({
-      data: {
-        workspaceId: s.workspace.id,
-        projectId: s.project.id,
-        command: 'review',
-        status: 'running',
-        idempotencyKey: `agent-review:${review.id}:press:1`,
-        cards: {
-          create: {
-            workspaceId: s.workspace.id,
-            workItemId: item.id,
-            workItemKey: item.identifier,
-            position: 0,
-          },
-        },
+    // What *Review with Motir agent* opens; the gate stays `awaiting` under it.
+    const run = await startReviewRun(s, item, { origin: 'hosted', createdById: s.user.id });
+    const running = await listed();
+    expect(running.approvals).toBe(waiting.approvals);
+    expect(running.row).toEqual({
+      ...waiting.row,
+      reviewing: {
+        dispatchRunId: run.id,
+        origin: 'hosted',
+        label: expect.stringMatching(/^motir review · .* UTC$/),
+        startedAt: run.startedAt.toISOString(),
+        agentName: null,
+        byViewer: true,
       },
     });
-    expect(await approvalGatesService.listReviewsToRun(homeCtx(s))).toEqual([]);
-    const started = await homeService.tabCounts(homeCtx(s));
-    expect(started.approvals).toBe(counts.approvals - 1);
-    const moved = (await workbenchWatermarkService.read(homeCtx(s))).tabs.approvals;
-    expect(moved).not.toEqual(before);
-    expect((await adminDb.approvalGate.findUnique({ where: { id: review.id } }))?.state).toBe(
-      'awaiting',
-    );
 
-    // The run ends with no verdict: the review is one to run again.
-    await adminDb.dispatchRun.updateMany({
-      where: { workspaceId: s.workspace.id },
-      data: { status: 'failed' },
+    // The run ends with no verdict: the review is one to run again, on the same row.
+    await adminDb.dispatchRun.update({ where: { id: run.id }, data: { status: 'failed' } });
+    expect(await listed()).toEqual(waiting);
+  });
+
+  it('names the agent a review runs in, and reads only a running review of the card', async () => {
+    const { s, item } = await reviewingUnder('own', 'run-instance', 98);
+    const mate = await teammate(s, 'Mate', 'member');
+    // Neither an ended review nor a run of another command is a review in flight.
+    await startReviewRun(s, item, { status: 'succeeded' });
+    await startReviewRun(s, item, { command: 'run' });
+    expect((await approvalGatesService.listReviewsToRun(homeCtx(s)))[0]!.reviewing).toBeNull();
+
+    const agent = await adminDb.agentInstance.create({
+      data: {
+        workspaceId: s.workspace.id,
+        organizationId: s.workspace.organizationId,
+        projectId: s.project.id,
+        ownerId: mate.userId,
+        name: 'Claude Code',
+        profileId: 'claude-code',
+        imageTag: 'latest',
+        imageDigest: 'sha256:test',
+        region: 'iad',
+        state: 'running',
+      },
     });
-    expect((await approvalGatesService.listReviewsToRun(homeCtx(s))).map((r) => r.gateId)).toEqual([
-      review.id,
-    ]);
-    expect((await homeService.tabCounts(homeCtx(s))).approvals).toBe(counts.approvals);
+    const first = await startReviewRun(s, item, {
+      origin: 'instance',
+      agentInstanceId: agent.id,
+      createdById: mate.userId,
+      startedAt: new Date(Date.now() - 60_000),
+    });
+    // One review runs at a time; were there two, the row names the one the door would find.
+    await startReviewRun(s, item, { origin: 'hosted' });
+    expect((await approvalGatesService.listReviewsToRun(homeCtx(s)))[0]!.reviewing).toMatchObject({
+      dispatchRunId: first.id,
+      origin: 'instance',
+      agentName: 'Claude Code',
+      byViewer: false,
+    });
   });
 
   it('is never listed or notified for a gate that is not awaiting', async () => {
@@ -1023,17 +1075,17 @@ describe('a page of cards', () => {
         'listLatestDecidedGates',
         'listRecords',
         'listDismissals',
-        'listGateIdsWithRunningReview',
         'listPeople',
       ] as const
     ).map((name) => vi.spyOn(reviewStateRepository, name));
+    const running = vi.spyOn(dispatchRunRepository, 'findRunningReviewsByWorkItems');
     const page = await reviewStateService.forCards(
       s.project.id,
       [story.id, ...kids.map((k) => k.id)],
       s.ctx,
     );
     expect(page.size).toBe(4);
-    for (const spy of spies) expect(spy).toHaveBeenCalledTimes(1);
+    for (const spy of [...spies, running]) expect(spy).toHaveBeenCalledTimes(1);
     expect(await reviewStateService.forCards(s.project.id, [], s.ctx)).toEqual(new Map());
   });
 
@@ -1147,9 +1199,6 @@ describe('access and the edges', () => {
     expect(await reviewStateRepository.listLatestDecidedGates([], tx)).toEqual([]);
     expect(await reviewStateRepository.listRecords([], tx)).toEqual([]);
     expect(await reviewStateRepository.listDismissals([], tx)).toEqual([]);
-    expect(await reviewStateRepository.listGateIdsWithRunningReview('w', [], tx)).toEqual(
-      new Set(),
-    );
     expect(await reviewStateRepository.listPeople([], tx)).toEqual([]);
   });
 });
@@ -1454,6 +1503,42 @@ describe('the open Workbench hears every review write on a To approve row (MOTIR
     expect((await mergeRow(s))?.review?.line.githubApprovals).toEqual([
       { login: 'octo-reviewer', repo: 'moooon/acme', number: 143 },
     ]);
+  });
+
+  // MOTIR-13763: starting a review and ending one with no verdict write no gate and leave the
+  // count alone. The run's own write is heard, and the running-reviews reading moves the tab.
+  it('a review that starts, is replaced, or ends with no verdict moves Waiting on you', async () => {
+    const { s, item } = await reviewingUnder('own', 'live-running', 145);
+    const count = async () => (await homeService.tabCounts(homeCtx(s))).approvals;
+    const before = await count();
+
+    let run!: Awaited<ReturnType<typeof startReviewRun>>;
+    expect(
+      await movedBy(s, async () => {
+        run = await startReviewRun(s, item, { origin: 'hosted' });
+      }),
+    ).toContain('approvals');
+    expect(await count()).toBe(before);
+
+    // One review ends as another starts: still one running, and still heard as a change.
+    expect(
+      await movedBy(s, () =>
+        adminDb.$transaction(async (tx) => {
+          await tx.dispatchRun.update({ where: { id: run.id }, data: { status: 'cancelled' } });
+          run = await startReviewRun(s, item, {
+            origin: 'instance',
+            startedAt: new Date(run.startedAt.getTime() + 1_000),
+          });
+        }),
+      ),
+    ).toContain('approvals');
+
+    expect(
+      await movedBy(s, () =>
+        adminDb.dispatchRun.update({ where: { id: run.id }, data: { status: 'failed' } }),
+      ),
+    ).toContain('approvals');
+    expect(await count()).toBe(before);
   });
 
   it('a review on a card the reader has no row for moves nothing on their To approve', async () => {

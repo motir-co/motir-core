@@ -1,0 +1,56 @@
+name: Settle a cache restore
+description: >-
+  The step after a cache restore that `../bound` started the clock for: stops
+  the clock, and turns a restore that was ended or that failed into a miss, with
+  nothing of it left on disk (MOTIR-13774).
+
+inputs:
+  outcome:
+    description: The restore step's `outcome`.
+    required: true
+  cache-hit:
+    description: The restore step's `cache-hit` output.
+    required: false
+    default: ''
+
+outputs:
+  cache-hit:
+    description: "'true' only when the exact key was restored in full."
+    value: ${{ steps.settle.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - name: Settle the cache restore
+      id: settle
+      shell: bash
+      env:
+        OUTCOME: ${{ inputs.outcome }}
+        CACHE_HIT: ${{ inputs.cache-hit }}
+      run: |
+        set -euo pipefail
+        state="$RUNNER_TEMP/bounded-cache"
+        kill -KILL -- "-$(cat "$state/pid")" 2> /dev/null || true
+
+        if [ "$OUTCOME" = success ] && [ ! -e "$state/ended" ]; then
+          echo "cache-hit=$CACHE_HIT" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+
+        key=$(cat "$state/key")
+        if [ -e "$state/ended" ]; then
+          echo "::warning::the cache restore of $key had not finished after $(cat "$state/limit")s and was ended; carrying on without it"
+        else
+          echo "::warning::the cache restore of $key failed; carrying on without it"
+        fi
+        # No part of a half-restored tree may be taken for a whole one.
+        while IFS= read -r entry; do
+          [ -n "$entry" ] || continue
+          rm -rf -- "${entry/#\~/$HOME}"
+        done < "$state/paths"
+        if [ -e "$state/links" ]; then
+          while IFS=$'\t' read -r entry target; do
+            ln -s -- "$target" "$entry"
+          done < "$state/links"
+        fi
+        echo "cache-hit=" >> "$GITHUB_OUTPUT"

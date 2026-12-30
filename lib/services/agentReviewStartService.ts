@@ -6,6 +6,7 @@ import {
   reviewPressKey,
   reviewRunKeyPrefix,
 } from '@/lib/agentReview/reviewRunKey';
+import { DispatchRunTerminalError } from '@/lib/dispatchRuns/errors';
 import { ownDeliverySetVersion } from '@/lib/agentReview/ownVersion';
 import { assertWorkspaceFeatureEnabled } from '@/lib/featureFlags/evaluate';
 import { HostedRunBootFailedError } from '@/lib/hostedRuns/errors';
@@ -16,6 +17,7 @@ import { projectRepository } from '@/lib/repositories/projectRepository';
 import { workItemRepository } from '@/lib/repositories/workItemRepository';
 import { resolveGateAuthority } from '@/lib/services/approvalGatesService';
 import { agentInstanceRunService } from '@/lib/services/agentInstanceRunService';
+import { dispatchRunService } from '@/lib/services/dispatchRunService';
 import { hostedRunService, type HostedRunStartOptions } from '@/lib/services/hostedRunService';
 import { projectAccessService } from '@/lib/services/projectAccessService';
 import { WorkItemNotFoundError } from '@/lib/workItems/errors';
@@ -94,6 +96,25 @@ async function runningReviewRuns(
     }
     return runs;
   });
+}
+
+/** Close a skill's review run as `cancelled`, saying why. A run already over stays as it is. */
+async function endSkillReview(runId: string, workspaceId: string, detail: string): Promise<void> {
+  const message = `review run ended (cancelled): ${detail}`;
+  try {
+    await dispatchRunService.close(
+      runId,
+      { stopReason: 'interrupted' },
+      { userId: '', workspaceId },
+      'wait',
+      { data: { message }, body: message },
+    );
+  } catch (err) {
+    if (err instanceof DispatchRunTerminalError) return;
+    // The gate is already superseded and the run lapses within the hour, so a failure here
+    // is logged: it must not fail the runs that are left to cancel.
+    console.error('[agentReviewStartService] could not close a superseded review run', runId, err);
+  }
 }
 
 export const agentReviewStartService = {
@@ -242,7 +263,9 @@ export const agentReviewStartService = {
    * key, credential and git tokens are revoked at once and its supervisor tears the
    * container down at the next poll. A run in a person's own agent (*Review in my agent*,
    * MOTIR-11945) is ended through `agentInstanceRunService.end`, which stops its session in
-   * the agent. Never a throw. Returns the runs it ended.
+   * the agent. A review a person's agent opened through the `motir review` skill
+   * (MOTIR-13771) has nothing to tear down: its record is closed, and the agent learns it
+   * from its next report or its late verdict. Never a throw. Returns the runs it ended.
    *
    * `exceptRunId` is the run whose OWN verdict decided the gate (a review in the person's
    * own agent answering on its run token): it is closing itself, and cancelling it would
@@ -262,6 +285,8 @@ export const agentReviewStartService = {
       // path, which also stops its session in the agent; a hosted one through the hosted end.
       if (run.origin === 'instance') {
         await agentInstanceRunService.end(run.id, 'cancelled', detail, { stopSession: true });
+      } else if (run.origin === 'local') {
+        await endSkillReview(run.id, workspaceId, detail);
       } else {
         await hostedRunService.endHostedRun(run.id, 'cancelled', detail);
       }

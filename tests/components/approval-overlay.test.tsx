@@ -5,6 +5,8 @@ import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { renderWithIntl as render } from '../helpers/renderWithIntl';
 import en from '@/messages/en.json';
 import zh from '@/messages/zh.json';
+import { computeGateStamp, stampMoved, type StampInputs } from '@/lib/approvalGates/stamp';
+import { locales } from '@/lib/i18n/locales';
 import { APPROVAL_GATE_KINDS, withoutApprovalOverlay } from '@/lib/approvals/overlayAddress';
 import { CORE_PR, GATEWAY_PR, recordDto } from '../helpers/howToTestFixtures';
 import type {
@@ -140,8 +142,8 @@ function openAt(key: string, kind: string, host = 'tab=approvals&page=2') {
 }
 
 /** Render, then let the read's microtask land inside an act scope. */
-async function renderOverlay(messages?: Record<string, unknown>) {
-  const utils = render(<ApprovalOverlay />, messages ? { messages, locale: 'zh' } : {});
+async function renderOverlay(messages?: Record<string, unknown>, locale = 'zh') {
+  const utils = render(<ApprovalOverlay />, messages ? { messages, locale } : {});
   await act(async () => {});
   return utils;
 }
@@ -705,6 +707,37 @@ describe('a STALE press (Story MOTIR-5232 · Subtask MOTIR-5235)', () => {
       within(alert).getByRole('button', { name: zh.approvalGate.refusal.stale.control }),
     ).toBeTruthy();
   });
+
+  // Linking or unlinking a pull request moves the stamp with every head where it was, and the
+  // refusal cannot say which of the two happened, so no locale may name a commit (MOTIR-13740).
+  it.each(locales)(
+    'a pull request LINKED while reading, in %s: blames no commit, and offers the current version',
+    async (locale) => {
+      const messages = (await import(`../../messages/${locale}.json`)).default as typeof en;
+      const copy = messages.approvalGate.refusal.stale;
+      const read: StampInputs = {
+        subjectVersion: 'a1b2c3d4',
+        companionSubjectVersion: 'acme/web#1@aaa',
+        descriptionMd: null,
+      };
+      const moved = stampMoved(computeGateStamp(read), {
+        ...read,
+        companionSubjectVersion: 'acme/web#1@aaa,acme/web#2@bbb',
+      });
+      expect(moved).toEqual(['pull_requests']);
+
+      openAt('GATE-1', 'design_result');
+      fetchApprovalGateOverlay.mockResolvedValue(readOf());
+      decideApprovalGateAction.mockResolvedValue(staleRefusal(moved));
+      await renderOverlay(messages, locale);
+      await refuseWithReason({ messages });
+      const alert = screen.getByRole('alert');
+      expect(within(alert).getByText(copy.pullRequests)).toBeTruthy();
+      expect(alert.textContent).not.toMatch(/commit|コミット|커밋|提交/i);
+      expect(within(alert).getByText(copy.next)).toBeTruthy();
+      expect(within(alert).getByRole('button', { name: copy.control })).toBeTruthy();
+    },
+  );
 });
 
 describe('the overlay across a CHANGING address (MOTIR-5226)', () => {

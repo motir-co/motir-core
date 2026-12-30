@@ -363,3 +363,40 @@ re-read at all, a host still reporting `pending` settling nothing, a lost FAILUR
 failure, and a terminal row never clobbered by a staler snapshot) and
 `tests/github/pullRequestReconcile.test.ts` (the tick driving the whole repair end to end against a
 stubbed host, and leaving a genuinely-running lane where it is).
+
+## AMENDMENT 2 — a run cancelled before its first check holds the verdict, and does not fail it (MOTIR-13770)
+
+**A cancelled run that created no job is not a failed check, and it was read as one.** `cancelled`
+normalizes to `failure`, and such a run's only row is its suite's roll-up, which shares no check name
+with anything (MOTIR-6274), so no later run could retire it.
+
+**Observed** (2026-12-29, motir-gateway#245 @ `f32221f0`): the "PR title" workflow ran twice. Suite
+142307495230 was cancelled with no check run; suite 142307500695 replaced it and went green, as did CI
+and CodeQL. The card read "Checks failing" and never reached In Review.
+
+**The decision.**
+
+1. **The recorded row says that it was cancelled** (`github_check_run.suite_cancelled`). `conclusion`
+   stays `failure`, so a reader that does not know the column keeps the strict answer.
+2. **A later run of the SAME WORKFLOW at the commit retires it**, whatever that later run says. The
+   later run's own rows decide. "Same workflow" is the host's workflow id, and nothing weaker: another
+   green Actions suite is not evidence, because it may be a different workflow.
+3. **Otherwise the run HOLDS the verdict.** The folds read `running`, the value every reader already
+   takes as "CI has not decided": no promotion, no approve question, no repair and no auto-fix. The
+   feedback comment names the run and says to re-run it. It does not say that a check failed.
+4. **The workflow id is read from the host only at a commit that holds such a run**
+   (`readCommitWorkflowRuns`, `GET /actions/runs?head_sha=`), on the same claim-complete edge as the
+   reads above. It is stored on the commit's settled rows.
+5. **A refused read is an ordinary answer.** That endpoint needs `actions: read` on a private
+   repository. The user-facing App does not hold it
+   ([`unlinked-pull-request-check.md`](unlinked-pull-request-check.md)), so there the workflow is
+   unknown, the run holds, and the comment says that Motir could not read the workflow. Re-running the
+   cancelled run clears it, because a re-run reports under the same suite. Granting the App
+   `actions: read` makes rule 2 apply to those repositories with no code change.
+6. **A held commit is never marked decided** (`ciDecidedSha`), so the reconcile sweep keeps asking.
+7. **The reconcile creates this one finished roll-up** when no delivery has recorded it. Without the
+   row, the set would read whole and green until the run's own delivery landed.
+
+A cancelled run that did report a check is outside this amendment. It keeps the verdict it had.
+
+**What is asserted**: `tests/github/cancelledRunWithoutChecks.test.ts`.

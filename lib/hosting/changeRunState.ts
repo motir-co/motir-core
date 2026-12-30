@@ -31,7 +31,9 @@ export type ChangeRunState =
   | 'stalled'
   | 'live'
   | 'failed'
-  | 'stopped_for_no_credit';
+  | 'stopped_for_no_credit'
+  | 'stopped'
+  | 'paused';
 
 /** The change job's stored phase. */
 export type ChangeJobPhase =
@@ -39,7 +41,9 @@ export type ChangeJobPhase =
   | 'running'
   | 'succeeded'
   | 'failed'
-  | 'stopped_for_no_credit';
+  | 'stopped_for_no_credit'
+  | 'stopped'
+  | 'paused';
 
 export interface ChangeRunSigns {
   jobPhase: ChangeJobPhase;
@@ -61,8 +65,9 @@ export interface ChangeRunSigns {
 /**
  * The state of a change run. Total over the job phase crossed with the deploy state.
  *
- * A job that ended failed or stopped for no credit reads as it ended. A job that
- * succeeded reads `live` only once its commit's deploy is online, and `failed` when that
+ * A job that ended failed, stopped or stopped for no credit reads as it ended, and a job
+ * paused on its check-in reads `paused` however long it waits: a person is late, not the job.
+ * A job that succeeded reads `live` only once its commit's deploy is online, and `failed` when that
  * deploy failed. Every other run is still moving: it reads `stalled` once its last sign
  * of movement is older than the wait. While the job is queued or running that sign is
  * the later of its start and its newest change stage event; once it has succeeded it is
@@ -70,7 +75,14 @@ export interface ChangeRunSigns {
  */
 export function deriveChangeRunState(signs: ChangeRunSigns): ChangeRunState {
   const { jobPhase } = signs;
-  if (jobPhase === 'failed' || jobPhase === 'stopped_for_no_credit') return jobPhase;
+  if (
+    jobPhase === 'failed' ||
+    jobPhase === 'stopped_for_no_credit' ||
+    jobPhase === 'stopped' ||
+    jobPhase === 'paused'
+  ) {
+    return jobPhase;
+  }
 
   let lastSign: number;
   let moving: ChangeRunState;

@@ -10,6 +10,7 @@ import {
   GitlabWebhookNotConfiguredError,
   GitlabWebhookRegistrationError,
 } from '@/lib/gitlab/errors';
+import { gitlabConnectionRowId } from '../helpers/gitlabConnection';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 
@@ -130,7 +131,7 @@ function fakeGitlab(opts: { refuse?: { method: string; status: number } } = {}) 
 }
 
 async function connectedRepoIds(ctx: { userId: string; workspaceId: string }) {
-  const read = await gitlabConnectionService.getConnectionForWorkspace(ctx);
+  const [read] = await gitlabConnectionService.listConnections(ctx);
   return (read?.repos ?? []).map((r) => r.repoId).sort();
 }
 
@@ -139,7 +140,11 @@ describe('gitlabConnectionService — project webhook registration (MOTIR-5349)'
     const ctx = await scenario('hook-connect@example.com');
     const gitlab = fakeGitlab();
 
-    await gitlabConnectionService.connectProject(ctx, '12');
+    await gitlabConnectionService.connectProject(
+      ctx,
+      await gitlabConnectionRowId(ctx.workspaceId),
+      '12',
+    );
 
     expect(gitlab.hooks.get('12')).toEqual([
       expect.objectContaining({
@@ -160,9 +165,17 @@ describe('gitlabConnectionService — project webhook registration (MOTIR-5349)'
     const ctx = await scenario('hook-reconnect@example.com');
     const gitlab = fakeGitlab();
 
-    await gitlabConnectionService.connectProject(ctx, '12');
+    await gitlabConnectionService.connectProject(
+      ctx,
+      await gitlabConnectionRowId(ctx.workspaceId),
+      '12',
+    );
     vi.stubEnv('GITLAB_WEBHOOK_SECRET', 'rotated-secret');
-    await gitlabConnectionService.connectProject(ctx, '12');
+    await gitlabConnectionService.connectProject(
+      ctx,
+      await gitlabConnectionRowId(ctx.workspaceId),
+      '12',
+    );
 
     const hooks = gitlab.hooks.get('12')!;
     expect(hooks).toHaveLength(1);
@@ -180,7 +193,11 @@ describe('gitlabConnectionService — project webhook registration (MOTIR-5349)'
       { id: 903, url: 'https://ci.example.com/hook' },
     ]);
 
-    await gitlabConnectionService.connectProject(ctx, '12');
+    await gitlabConnectionService.connectProject(
+      ctx,
+      await gitlabConnectionRowId(ctx.workspaceId),
+      '12',
+    );
 
     expect(gitlab.hooks.get('12')!.map((h) => h.id)).toEqual([901, 903]);
     expect(gitlab.hooks.get('12')![0]).toMatchObject({ token: SECRET, deployment_events: true });
@@ -191,9 +208,13 @@ describe('gitlabConnectionService — project webhook registration (MOTIR-5349)'
     const gitlab = fakeGitlab();
     vi.stubEnv('GITLAB_WEBHOOK_SECRET', '');
 
-    await expect(gitlabConnectionService.connectProject(ctx, '12')).rejects.toBeInstanceOf(
-      GitlabWebhookNotConfiguredError,
-    );
+    await expect(
+      gitlabConnectionService.connectProject(
+        ctx,
+        await gitlabConnectionRowId(ctx.workspaceId),
+        '12',
+      ),
+    ).rejects.toBeInstanceOf(GitlabWebhookNotConfiguredError);
     expect(gitlab.hooks.get('12')).toEqual([]);
     expect(await connectedRepoIds(ctx)).toEqual([]);
   });
@@ -202,7 +223,9 @@ describe('gitlabConnectionService — project webhook registration (MOTIR-5349)'
     const ctx = await scenario('hook-forbidden@example.com');
     fakeGitlab({ refuse: { method: 'POST', status: 403 } });
 
-    const err = await gitlabConnectionService.connectProject(ctx, '12').catch((e: unknown) => e);
+    const err = await gitlabConnectionService
+      .connectProject(ctx, await gitlabConnectionRowId(ctx.workspaceId), '12')
+      .catch((e: unknown) => e);
     expect(err).toBeInstanceOf(GitlabWebhookRegistrationError);
     expect((err as GitlabWebhookRegistrationError).status).toBe(403);
     expect(await connectedRepoIds(ctx)).toEqual([]);
@@ -211,8 +234,16 @@ describe('gitlabConnectionService — project webhook registration (MOTIR-5349)'
   it('disconnecting a project removes its hook and keeps the others', async () => {
     const ctx = await scenario('hook-disconnect@example.com');
     const gitlab = fakeGitlab();
-    await gitlabConnectionService.connectProject(ctx, '12');
-    await gitlabConnectionService.connectProject(ctx, '34');
+    await gitlabConnectionService.connectProject(
+      ctx,
+      await gitlabConnectionRowId(ctx.workspaceId),
+      '12',
+    );
+    await gitlabConnectionService.connectProject(
+      ctx,
+      await gitlabConnectionRowId(ctx.workspaceId),
+      '34',
+    );
     gitlab.hooks.get('12')!.push({ id: 999, url: 'https://ci.example.com/hook' });
 
     await gitlabConnectionService.disconnectProject(ctx, '12');
@@ -225,20 +256,32 @@ describe('gitlabConnectionService — project webhook registration (MOTIR-5349)'
   it('disconnecting the whole connection removes every project’s hook while the token still exists', async () => {
     const ctx = await scenario('hook-disconnect-all@example.com');
     const gitlab = fakeGitlab();
-    await gitlabConnectionService.connectProject(ctx, '12');
-    await gitlabConnectionService.connectProject(ctx, '34');
+    await gitlabConnectionService.connectProject(
+      ctx,
+      await gitlabConnectionRowId(ctx.workspaceId),
+      '12',
+    );
+    await gitlabConnectionService.connectProject(
+      ctx,
+      await gitlabConnectionRowId(ctx.workspaceId),
+      '34',
+    );
 
-    await gitlabConnectionService.disconnect(ctx);
+    await gitlabConnectionService.disconnect(ctx, await gitlabConnectionRowId(ctx.workspaceId));
 
     expect(gitlab.hooks.get('12')).toEqual([]);
     expect(gitlab.hooks.get('34')).toEqual([]);
-    expect(await gitlabConnectionService.getConnectionForWorkspace(ctx)).toBeNull();
+    expect(await gitlabConnectionService.listConnections(ctx)).toEqual([]);
   });
 
   it('a hook-removal failure never blocks the disconnect (best-effort, logged)', async () => {
     const ctx = await scenario('hook-disconnect-fail@example.com');
     const gitlab = fakeGitlab();
-    await gitlabConnectionService.connectProject(ctx, '12');
+    await gitlabConnectionService.connectProject(
+      ctx,
+      await gitlabConnectionRowId(ctx.workspaceId),
+      '12',
+    );
     fakeGitlab({ refuse: { method: 'GET', status: 500 } });
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 

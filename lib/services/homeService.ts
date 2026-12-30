@@ -1120,7 +1120,8 @@ export const homeService = {
       ]);
       const toFix = orderedFixGroupKeys(toFixCards).length;
       // …PLUS the REVIEWS TO RUN the tab lists (Bug MOTIR-11984): a review waiting for the
-      // reader to start it is waiting on them. Counted on the list's own builder, after the
+      // reader to start it is waiting on them, and it keeps its row and its place in the
+      // count while it runs (MOTIR-13763). Counted on the list's own builder, after the
       // batch above so no read outlives this transaction (MOTIR-8284).
       const reviewsToRun = await approvalGateRepository.countAwaitingReviewsToRunRoutedTo(
         { projectIds, userId: ctx.userId },

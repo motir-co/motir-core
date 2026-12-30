@@ -943,13 +943,14 @@ export const MCP_TOOL_INPUT_SCHEMAS: Record<keyof typeof TOOL_PERMISSIONS, McpTo
       runId: {
         type: 'string',
         minLength: 1,
-        description: 'The run’s id — the `runId` `start_work_item_run` answered.',
+        description:
+          'The run’s id — the `runId` `start_work_item_run` or `start_review_run` answered.',
       },
       outcome: {
         type: 'string',
         enum: ['drained', 'completed', 'max', 'halted', 'interrupted', 'replanned', 'gated'],
         description:
-          'How the run ended: "completed" (the work is delivered), "drained" (a parent run finished every child it could), "max" (it stopped at a card limit), "halted" (you stopped on something you could not get past), "interrupted" (the person stopped you), "replanned" (the card went to Planning) or "gated" (the remaining work waits on an approval gate — a design, decision, choice, confirmation or manual card not yet decided; Motir records which gates held the run, and a stop at such a gate is never "halted").',
+          'How the run ended: "completed" (the work is delivered), "drained" (a parent run finished every child it could), "max" (it stopped at a card limit), "halted" (you stopped on something you could not get past), "interrupted" (the person stopped you), "replanned" (the card went to Planning) or "gated" (the remaining work waits on an approval gate — a design, decision, choice, confirmation or manual card not yet decided; Motir records which gates held the run, and a stop at such a gate is never "halted"). A REVIEW run takes only "completed", "halted" or "interrupted".',
       },
     },
     required: ['key', 'runId', 'outcome'],
@@ -3350,6 +3351,12 @@ export const MCP_TOOL_INPUT_SCHEMAS: Record<keyof typeof TOOL_PERMISSIONS, McpTo
         maxItems: 20,
         description: 'Milestones to record before the step, on the leg of `key`.',
       },
+      runId: {
+        type: 'string',
+        minLength: 1,
+        description:
+          'Your own run to report into, by the id its start answered. Required for a REVIEW run (`start_review_run`), which is never found from the card and takes `action` only; leave it out for any other run.',
+      },
     },
     additionalProperties: false,
     $schema: 'http://json-schema.org/draft-07/schema#',
@@ -3954,6 +3961,40 @@ export const MCP_TOOL_INPUT_SCHEMAS: Record<keyof typeof TOOL_PERMISSIONS, McpTo
       },
     },
     required: ['projectKey'],
+    additionalProperties: false,
+    $schema: 'http://json-schema.org/draft-07/schema#',
+  },
+  start_review_run: {
+    type: 'object',
+    properties: {
+      key: {
+        type: 'string',
+        minLength: 1,
+        description:
+          'The work item identifier — the project key, a dash, the number (e.g. "ACME-7"). Case-insensitive.',
+      },
+      harness: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 100,
+        description:
+          'The agent harness you are running in, as its makers name it — e.g. "Claude Code", "Codex", "Kimi CLI". Say what you are, honestly; it is what the run and the card record.',
+      },
+      model: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 200,
+        description:
+          'The model you are running on, by its id (e.g. "gpt-5-codex"). Omit it when you do not know it rather than guessing.',
+      },
+      requestKey: {
+        type: 'string',
+        pattern: '^[A-Za-z0-9_-]{1,64}$',
+        description:
+          'A value you make up once for this review and send every time you call for it — 1-64 letters, digits, `-` or `_`. The same value again answers the run you already opened (`mine`) instead of telling you another review is running.',
+      },
+    },
+    required: ['key', 'harness', 'requestKey'],
     additionalProperties: false,
     $schema: 'http://json-schema.org/draft-07/schema#',
   },
@@ -5880,6 +5921,7 @@ export const MCP_TOOL_TITLES: Record<keyof typeof TOOL_PERMISSIONS, string> = {
   search_work_items_semantic: 'Search work items by meaning',
   set_work_item_todo_done: 'Tick or untick a to-do step',
   skeleton: 'Project skeleton',
+  start_review_run: 'Start your review run',
   start_sprint: 'Start sprint',
   start_work_item_run: 'Start your run of a work item',
   submit_plan_session: 'Submit plan conversation',
@@ -6401,6 +6443,13 @@ export const MCP_TOOL_ANNOTATIONS: Record<keyof typeof TOOL_PERMISSIONS, McpTool
     openWorldHint: false,
   },
   skeleton: { title: 'Project skeleton', readOnlyHint: true, openWorldHint: false },
+  start_review_run: {
+    title: 'Start your review run',
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
   start_sprint: {
     title: 'Start sprint',
     readOnlyHint: false,

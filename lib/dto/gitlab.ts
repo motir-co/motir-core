@@ -19,7 +19,7 @@ export interface GitlabSelectableProjectDTO {
   name: string;
   /** The project's default branch. */
   defaultBranch: string;
-  /** True when this project is already connected in the workspace — the picker
+  /** True when this project is already connected in the organisation — the picker
    *  shows a neutral "Connected" chip in place of the Connect affordance. */
   connected: boolean;
 }

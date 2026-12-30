@@ -318,3 +318,55 @@ export class WorkspacePermissionDeniedError extends Error {
     this.name = 'WorkspacePermissionDeniedError';
   }
 }
+
+/** Which part of a workspace's hosting the teardown stopped at. */
+export type WorkspaceHostingTeardownStep = 'previews' | 'production' | 'database' | 'repositories';
+
+/**
+ * A provider call failed while a workspace's hosted applications (MOTIR-13739) or
+ * its Motir-hosted GitHub repositories (MOTIR-13741) were being removed before its
+ * delete. The workspace and its hosting records are
+ * kept, and the same delete run again finishes what is left. → 502. `detail` is
+ * for the log and the deletion request, never for the person's screen.
+ */
+export class WorkspaceHostingTeardownError extends Error {
+  readonly code = 'WORKSPACE_HOSTING_TEARDOWN_UNFINISHED' as const;
+  constructor(
+    readonly workspaceId: string,
+    readonly step: WorkspaceHostingTeardownStep,
+    readonly detail: string,
+  ) {
+    super(
+      `The hosting teardown of workspace ${workspaceId} stopped at its ${step} step: ${detail}`,
+    );
+    this.name = 'WorkspaceHostingTeardownError';
+  }
+}
+
+/** Why a workspace's hosting cannot be torn down right now. */
+export type WorkspaceHostingBusyReason = 'handover' | 'release' | 'restarted';
+
+/**
+ * The workspace's hosting is in the middle of something a delete must not cut
+ * across (MOTIR-13739): its AWS account is being handed to the customer
+ * (`handover`), an application is releasing (`release`), or something was started
+ * at a provider, or a repository was created, after the teardown and before the
+ * delete (`restarted`). Nothing is
+ * deleted; the same delete works once it settles. → 409.
+ */
+export class WorkspaceHostingBusyError extends Error {
+  readonly code = 'WORKSPACE_HOSTING_BUSY' as const;
+  constructor(
+    readonly workspaceId: string,
+    readonly reason: WorkspaceHostingBusyReason,
+  ) {
+    super(`Workspace ${workspaceId} cannot be deleted yet: ${BUSY_DETAIL[reason]}.`);
+    this.name = 'WorkspaceHostingBusyError';
+  }
+}
+
+const BUSY_DETAIL: Record<WorkspaceHostingBusyReason, string> = {
+  handover: 'its AWS account is being handed over',
+  release: 'one of its hosted applications is releasing',
+  restarted: 'something it hosts is still running at a provider',
+};

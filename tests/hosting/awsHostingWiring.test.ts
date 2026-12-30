@@ -9,6 +9,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import {
   CustomerRepositoryRefusedError,
   GithubRepositoryIdsMissingError,
+  createFakeTenantClients,
+  setAwsTenantClientsOverrideForTests,
 } from '@motir/orchestrator';
 import { TENANT_ACCOUNT_REGION } from '@/lib/ciFleet/hostingTenantAccounts';
 import { resetOwnedOrgCache } from '@/lib/ciMetering/ownedOrgs';
@@ -16,6 +18,7 @@ import type { GithubOrgTarget } from '@/lib/github/orgTarget';
 import { RepositoryOwnerIdApiError, githubRepositoryOwnerId } from '@/lib/github/repositoryOwnerId';
 import {
   createConfiguredAwsHostingPort,
+  createConfiguredTenantNetworkRemoval,
   getAwsDatabaseUsageReader,
 } from '@/lib/orchestrator/awsHosting';
 import { hostingTenantAccountRepository } from '@/lib/repositories/hostingTenantAccountRepository';
@@ -306,6 +309,51 @@ describe('createConfiguredAwsHostingPort', () => {
     await expect(
       port.ensureApp({ repositoryId, environment: { kind: 'production' } }),
     ).rejects.toBeInstanceOf(GithubRepositoryIdsMissingError);
+  });
+});
+
+describe('the idle network, wired (MOTIR-13738)', () => {
+  it('the configured adapter ends the idle period as it ensures the network the configured sweep reads', async () => {
+    vi.stubEnv('MOTIR_HOSTING_AWS_FORWARDER_PRINCIPAL_ARN', 'arn:aws:iam::1:role/forwarder');
+    vi.stubEnv('AWS_ORG_ADMIN_ROLE_ARN', 'arn:aws:iam::1:role/motir-org-admin');
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ owner: { id: 9002 } })),
+    );
+    const accountId = '400000000902';
+    const fakes = createFakeTenantClients({ accountId, region: TENANT_ACCOUNT_REGION });
+    fakes.cloudformation.pollsToSettle = 0;
+    setAwsTenantClientsOverrideForTests({
+      clients: () => fakes,
+      memberIam: () => fakes.iam,
+    });
+    try {
+      const { organizationId, repositoryId } = await seedRepo('blank', '7002');
+      await adminDb.hostingTenantAccount.create({
+        data: {
+          organizationId,
+          awsAccountId: accountId,
+          state: 'ready',
+          region: TENANT_ACCOUNT_REGION,
+          networkIdleSince: new Date('2026-12-01T00:00:00Z'),
+          networkMissingSince: new Date('2026-12-08T00:00:00Z'),
+        },
+      });
+      await createConfiguredAwsHostingPort('origin-key').ensurePushNamespace({
+        repositoryId,
+        kind: 'production',
+      });
+      expect(
+        await adminDb.hostingTenantAccount.findUniqueOrThrow({ where: { organizationId } }),
+      ).toMatchObject({ networkIdleSince: null, networkReadyAt: expect.any(Date) });
+      expect(await createConfiguredTenantNetworkRemoval().read(accountId)).toEqual({
+        usedBy: [],
+        network: { status: 'CREATE_COMPLETE', leftBehind: [] },
+      });
+    } finally {
+      setAwsTenantClientsOverrideForTests(null);
+    }
   });
 });
 

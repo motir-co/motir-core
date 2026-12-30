@@ -100,6 +100,28 @@ export interface JobRunDlqDTO {
   replayedAt: string | null;
 }
 
+/**
+ * One unreplayed dead letter as the data script `dispose-dead-letters` exports it
+ * (MOTIR-13759). `eventData` and `failure` have had every credential and one-time
+ * link taken out (`lib/jobs/deadLetterExport.ts`), so the row is safe to print and
+ * is NOT replayable from this shape.
+ */
+export type DeadLetterExportRowDTO = Omit<JobRunDlqDTO, 'replayedAt'>;
+
+/** What the export read: the rows, newest failure first, and the guard a delete takes. */
+export interface DeadLetterExportDTO {
+  functionId: string;
+  rows: DeadLetterExportRowDTO[];
+  /** The newest `lastFailedAt` among `rows`; null when there are none. */
+  through: string | null;
+}
+
+/** What a delete did, or why it did nothing. */
+export type DeadLetterDeleteResultDTO =
+  | { outcome: 'deleted'; deleted: number }
+  /** More rows stood under the guard than were read, so nothing was deleted. */
+  | { outcome: 'more_than_read'; found: number };
+
 /** One page of the platform ledger's runs (MOTIR-9984). */
 export interface PlatformRunsPageDTO {
   rows: JobRunDTO[];

@@ -220,9 +220,12 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     shape:
       '{ createdAt: string; sequenceNumber: number; stage: "change_domain_logic" | "change_entities_schema" | "change_screens" | "designing_domain" | "finishing" | "reading_idea" | "writing_schema" | "writing_screens"; text: string }',
   },
+  // MOTIR-13748 widened the settle's answer with `stopped`. The id is kept: a memo written
+  // before the change holds one of the older answers, all still in the union, and nothing
+  // reads the answer. A settle that ran again would find the job already ended.
   '`generation-job:${data.generationJobId}:settle`': {
     file: 'lib/services/generationJobService.ts',
-    shape: '"failed" | "stopped_for_no_credit" | "succeeded" | null',
+    shape: '"failed" | "stopped" | "stopped_for_no_credit" | "succeeded" | null',
   },
   // Bug MOTIR-12356 WIDENED the outcome by `out_of_date` (a `behind` reading is settled like
   // a conflict) and KEPT the id: a memo written before it carries one of the older outcomes,
@@ -475,8 +478,9 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
   },
   'index-head-v1': {
     file: 'lib/jobs/indexHandoffSteps.ts',
-    // MOTIR-11884. The live head, read once per run: the URL, the comparison and the
-    // settle all use it.
+    // MOTIR-11884. The live head the comparison is made against. The commit handed off,
+    // waited for and stamped is `index-handoff-v1`'s, which reads the head again
+    // (MOTIR-13769).
     shape: '{ commitSha: string }',
   },
   'index-push-diff-v1': {
@@ -526,11 +530,12 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
       '{ changedPaths: Array<string>; kind: "push"; previousCommitSha: string } | { fallback: "comparison_threw" | "head_unchanged" | "host_error" | "no_such_ref" | "not_connected" | "revoked" | "sha_not_hex" | "too_large" | "truncated"; kind: "refresh" }',
   },
   // NEVER the source URL: it is a bearer secret and a memo is stored.
-  // v2 (MOTIR-13712) can also say the code graph will not index the branch.
-  'pr-handoff-v2': {
+  // v2 (MOTIR-13712) can also say the code graph will not index the branch; v3
+  // (MOTIR-13766) that the branch moved since the live read.
+  'pr-handoff-v3': {
     file: 'lib/jobs/definitions/codeGraphPrHeadIndex.ts',
     shape:
-      '{ commitSha: string; handedAt: string; jobId: string } & { handed: true } | { handed: false; reason: "draft" | "fork_head" | "gone" | "no_open_pull_request" | "not_open" }',
+      '{ commitSha: string; handedAt: string; jobId: string } & { handed: true } | { handed: false; reason: "draft" | "fork_head" | "gone" | "head_moved" | "no_open_pull_request" | "not_open" }',
   },
   'index-handoff-v1': {
     file: 'lib/jobs/indexHandoffSteps.ts',
@@ -723,6 +728,12 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     file: 'lib/jobs/definitions/hostingTenantAccountReconcile.ts',
     shape:
       '{ failures: number; organizations: Array<{ organizationId: string; outcome: "already_ready" | "backing_off" | "failed" | "in_handover" | "not_requested" | "ready" | "refused" }>; quotaChecks: Array<{ organizationId: string; outcome: "at_target" | "decided_below_target" | "failed" | "raise_filed" | "raise_pending" }>; ran: boolean }',
+  },
+  // MOTIR-13738 — the idle tenant network sweep.
+  'hosting-tenant-network-sweep': {
+    file: 'lib/jobs/definitions/hostingTenantNetworkSweep.ts',
+    shape:
+      '{ accounts: Array<{ organizationId: string; outcome: "busy" | "failed" | "idle" | "in_use" | "no_network" | "removal_requested" | "skipped" }>; failures: number; ran: boolean }',
   },
   // MOTIR-12134 — an organisation admin's database export of a grace-window app.
   'take-export': {
@@ -1258,6 +1269,13 @@ export const RETIRED_STEP_IDS: Record<string, RetiredStepId> = {
     supersededBy: 'pr-handoff-v2',
     reason:
       'MOTIR-13712 added `handed`, so the step can record that the code graph will not index the branch. A memo written before it has no such field and would read as not handed. Handing the same head off again is safe: it is the same commit, and motir-codegraph supersedes a queued duplicate of a ref.',
+  },
+  'pr-handoff-v2': {
+    shape:
+      '{ commitSha: string; handedAt: string; jobId: string } & { handed: true } | { handed: false; reason: "draft" | "fork_head" | "gone" | "no_open_pull_request" | "not_open" }',
+    supersededBy: 'pr-handoff-v3',
+    reason:
+      'MOTIR-13766 added the reason `head_moved`: a head that moved since the live read is not handed off. Re-executing the step is safe: it reads the pull request again first, so it hands off the same commit or nothing, and motir-codegraph supersedes a queued duplicate of a ref.',
   },
   'pr-head-diff-v1': {
     shape:

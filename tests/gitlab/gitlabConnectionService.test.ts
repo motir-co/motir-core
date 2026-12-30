@@ -115,7 +115,7 @@ describe('gitlabConnectionService.completeOAuthCallback', () => {
     expect(dto).not.toHaveProperty('accessTokenEncrypted');
 
     // The stored row holds the ENCRYPTED tokens (not plaintext) that decrypt back.
-    const row = await readRow(`gitlab-ws-${workspace.id}`);
+    const row = await readRow(`gitlab-org-${workspace.organizationId}-555`);
     expect(row).not.toBeNull();
     expect(row!.accessTokenEncrypted).toBeTruthy();
     expect(row!.accessTokenEncrypted).not.toContain('gl-access-1');
@@ -124,7 +124,7 @@ describe('gitlabConnectionService.completeOAuthCallback', () => {
     expect(row!.tokenExpiresAt!.getTime()).toBe((createdAt + 7200) * 1000);
   });
 
-  it('re-connecting the same workspace refreshes the SAME row (no duplicate connection)', async () => {
+  it('re-connecting the same GitLab account refreshes the SAME row (no duplicate connection)', async () => {
     const { user, workspace } = await makeWorkspace('b@example.com');
     const fetchMock = vi.fn(async (url: string): Promise<Response> => {
       if (String(url).includes('/oauth/token')) {
@@ -395,15 +395,15 @@ describe('gitlab provider fetch methods (through the seam, real connection)', ()
   // `tests/git/repoTarballUrl.test.ts` (the capability predicate).
 });
 
-describe('gitlabConnectionService.getConnectionForWorkspace + disconnect', () => {
-  it('returns null when no connection exists for the workspace', async () => {
+describe('gitlabConnectionService.listConnections + disconnect', () => {
+  it('returns none when the organisation has never connected GitLab', async () => {
     const { user, workspace } = await makeWorkspace('h@example.com');
-    // No seed — the workspace has never connected GitLab.
-    const result = await gitlabConnectionService.getConnectionForWorkspace({
-      userId: user.id,
-      workspaceId: workspace.id,
-    });
-    expect(result).toBeNull();
+    expect(
+      await gitlabConnectionService.listConnections({
+        userId: user.id,
+        workspaceId: workspace.id,
+      }),
+    ).toEqual([]);
   });
 
   it('reads the connection, then removes it (idempotent)', async () => {
@@ -416,22 +416,14 @@ describe('gitlabConnectionService.getConnectionForWorkspace + disconnect', () =>
       refreshToken: 'r',
       expiresAt: new Date(Date.now() + 3_600_000),
     });
+    const ctx = { userId: user.id, workspaceId: workspace.id };
 
-    const read = await gitlabConnectionService.getConnectionForWorkspace({
-      userId: user.id,
-      workspaceId: workspace.id,
-    });
+    const [read] = await gitlabConnectionService.listConnections(ctx);
     expect(read).toMatchObject({ provider: 'gitlab', accountLogin: 'octocat' });
 
-    await gitlabConnectionService.disconnect({ userId: user.id, workspaceId: workspace.id });
-    const after = await gitlabConnectionService.getConnectionForWorkspace({
-      userId: user.id,
-      workspaceId: workspace.id,
-    });
-    expect(after).toBeNull();
+    await gitlabConnectionService.disconnect(ctx, read!.id);
+    expect(await gitlabConnectionService.listConnections(ctx)).toEqual([]);
     // Idempotent — a second disconnect is a no-op.
-    await expect(
-      gitlabConnectionService.disconnect({ userId: user.id, workspaceId: workspace.id }),
-    ).resolves.toBeUndefined();
+    await expect(gitlabConnectionService.disconnect(ctx, read!.id)).resolves.toBeUndefined();
   });
 });

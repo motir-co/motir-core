@@ -199,6 +199,10 @@ export interface NormalizedStatusEvent {
    *  for every workflow of that App (MOTIR-6274). Stored on the row so the
    *  supersession rule can leave it out of its shared-name test. Absent = a check. */
   suiteAggregate?: boolean;
+  /** TRUE when that roll-up's workflow run was CANCELLED (MOTIR-13770). `conclusion`
+   *  is still `failure`; this is what lets the verdict tell a run that reported
+   *  nothing from one whose check failed. Set for GitHub Actions suites only. */
+  suiteCancelled?: boolean;
   /** WHEN, by the provider's own clock, the check reached the state this event
    *  reports (MOTIR-10456): the moment it STARTED for a `pending` event, the
    *  moment it FINISHED for a terminal one. It is what orders two deliveries

@@ -52,6 +52,7 @@ import { resetDatabase, db } from './_helpers/db-reset';
 import { signIn } from './_helpers/shell-session';
 import { seedPlanningAnchorTree, PLANNING_ANCHOR_PASSWORD } from './_helpers/planning-anchor-seed';
 import { latestPlanningSession } from './_helpers/planChangeConversation';
+import { startFromCard } from './_helpers/card-planning';
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -59,7 +60,6 @@ test.describe.configure({ timeout: 180_000 });
 
 const workspace = (page: Page) => page.getByRole('dialog', { name: /plan/i });
 const rail = (page: Page) => page.getByRole('complementary', { name: 'Motir AI' });
-const composer = (page: Page) => rail(page).getByRole('textbox');
 const entrance = (page: Page) => page.getByRole('main').getByTestId('work-item-plan-entrance');
 const breadcrumb = (page: Page) => workspace(page).getByRole('navigation', { name: 'Breadcrumb' });
 const sessionsList = (page: Page) => page.getByRole('list', { name: 'Planning conversations' });
@@ -124,22 +124,6 @@ async function stubAiAccess(page: Page): Promise<void> {
   );
 }
 
-/** Send a turn from a CARD. ⚠️ The anchored door APPENDS AND SUBMITS in one
- *  call (MOTIR-909), so it posts to `/api/work-items/{key}/ai/plan` — NOT to
- *  `/api/ai/ask`, which is the project-wide question. Its 200 is the
- *  authoritative "the session holds this turn". */
-async function sendFromCard(page: Page, text: string): Promise<void> {
-  const sent = page.waitForResponse(
-    (r) =>
-      /\/api\/work-items\/[^/]+\/ai\/plan$/.test(new URL(r.url()).pathname) &&
-      r.request().method() === 'POST',
-  );
-  await composer(page).fill(text);
-  await rail(page).getByRole('button', { name: 'Send' }).click();
-  expect((await sent).status()).toBe(200);
-  await expect(rail(page).getByText(text)).toBeVisible();
-}
-
 async function closeOverlay(page: Page): Promise<void> {
   await page.keyboard.press('Escape');
   await page.waitForURL(overlayClosed);
@@ -170,7 +154,8 @@ test('the planner opens INSIDE the thing you are planning — from a card, from 
   await stubAiAccess(page);
   await signIn(page, email, PLANNING_ANCHOR_PASSWORD);
 
-  const ASK = 'Split this story so the canvas work can ship on its own.';
+  // The words the box's Start sends, which name the conversation in Plans.
+  const ASK = `Plan ${seed.storyKey}`;
   let sessionId = '';
 
   // ── STEP 1 of the story's recipe ──────────────────────────────────────────
@@ -206,10 +191,11 @@ test('the planner opens INSIDE the thing you are planning — from a card, from 
     },
   );
 
-  await chapter('Ask the planner to change it — the canvas stays on the story’s work', async () => {
-    // The phase the story cares about most: while you TALK, the canvas does not
+  await chapter('Start planning it — the canvas stays on the story’s work', async () => {
+    // The phase the story cares about most: while it is being PLANNED, the canvas does not
     // wander back out to where it used to open.
-    await sendFromCard(page, ASK);
+    await startFromCard(page);
+    await expect(rail(page).getByTestId('conversation-user-turn')).toHaveCount(1);
 
     await expect(canvasNode(page, seed.subtaskTitle)).toBeVisible();
     await expect(canvasNode(page, seed.storyTitle)).toHaveCount(0);

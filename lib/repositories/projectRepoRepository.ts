@@ -13,6 +13,7 @@ import {
 import { dbRead } from '@/lib/db';
 import type { ProjectRepoWithRealized } from '@/lib/mappers/projectRepoMappers';
 import { HANDOVER_APPLICATION_STATES } from '@/lib/hosting/vocabulary';
+import { LIVE_PREVIEW_STATES } from '@/lib/preview/states';
 import { TRANSFERRED_TAKEOVER_STATES } from '@/lib/projectRepos/takeover';
 import {
   ESTABLISHED_PROJECT_REPO_STATES,
@@ -251,6 +252,7 @@ function toNested(r: JoinedRow): ProjectRepoWithRealized {
 const PREVIEW_LIFECYCLE_SUBJECT_SELECT = {
   id: true,
   workspaceId: true,
+  workspace: { select: { organizationId: true } },
   seedSource: true,
   state: true,
   hostingTarget: true,
@@ -1081,6 +1083,64 @@ export const projectRepoRepository = {
     return row !== null;
   },
 
+  /**
+   * Another workspace whose project uses the GitHub repository `repoId` (the host's
+   * own id, so a second mirror of the same repository counts), or null when only
+   * `workspaceId` does (MOTIR-13741). The oldest row wins, so a retry gives the same
+   * answer. `tx` is a `withSystemContext` transaction: a tenant's sees only its own.
+   */
+  async findOtherWorkspaceUsing(
+    repoId: string,
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<string | null> {
+    const row = await tx.projectRepo.findFirst({
+      where: { workspaceId: { not: workspaceId }, githubRepo: { provider: 'github', repoId } },
+      select: { workspaceId: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return row?.workspaceId ?? null;
+  },
+
+  /**
+   * Which workspaces' projects use each of these GitHub repositories, one row per
+   * use: {@link findOtherWorkspaceUsing}'s question for many repositories at once
+   * (MOTIR-13767). `tx` is a `withSystemContext` transaction, for the same reason.
+   */
+  async listWorkspacesUsing(
+    repoIds: readonly string[],
+    tx: Prisma.TransactionClient,
+  ): Promise<{ repoId: string; workspaceId: string }[]> {
+    const rows = await tx.projectRepo.findMany({
+      where: { githubRepo: { provider: 'github', repoId: { in: [...repoIds] } } },
+      select: { workspaceId: true, githubRepo: { select: { repoId: true } } },
+    });
+    return rows.flatMap((row) =>
+      row.githubRepo ? [{ repoId: row.githubRepo.repoId, workspaceId: row.workspaceId }] : [],
+    );
+  },
+
+  /** The mirrors among a workspace's rows whose repository was TRANSFERRED to its
+   *  owner by a takeover — no longer Motir's, whatever owner the mirror still says
+   *  (MOTIR-13741). */
+  async listTransferredMirrorIds(
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<string[]> {
+    const rows = await tx.projectRepo.findMany({
+      where: {
+        workspaceId,
+        githubRepoId: { not: null },
+        OR: [
+          { takeoverTransferredAt: { not: null } },
+          { takeoverState: { in: [...TRANSFERRED_TAKEOVER_STATES] } },
+        ],
+      },
+      select: { githubRepoId: true },
+    });
+    return rows.flatMap((row) => (row.githubRepoId ? [row.githubRepoId] : []));
+  },
+
   // ── The CI-Actions intent (MOTIR-1907) ────────────────────────────────────
 
   /**
@@ -1674,6 +1734,42 @@ export const projectRepoRepository = {
    *  what the takeover saga holds. */
   async findPreviewLifecycleSubjectInTx(id: string, tx: Prisma.TransactionClient) {
     return tx.projectRepo.findUnique({ where: { id }, select: PREVIEW_LIFECYCLE_SUBJECT_SELECT });
+  },
+
+  /**
+   * The workspace's rows with something of a preview left at a provider: a push
+   * namespace or an enablement on record, a live preview, or a closed one whose
+   * teardown did not finish (MOTIR-13739). What a workspace delete tears down
+   * first, and what must read empty before the workspace's row goes. Only previews
+   * of THIS workspace count: a repository linked by two workspaces has them once.
+   */
+  async listHoldingPreviewsByWorkspace(workspaceId: string, tx: Prisma.TransactionClient) {
+    return tx.projectRepo.findMany({
+      where: {
+        workspaceId,
+        hostingTarget: { not: null },
+        OR: [
+          { previewPushNamespace: { not: null } },
+          { previewEnabledAt: { not: null } },
+          {
+            githubRepo: {
+              previewDeployments: {
+                some: {
+                  workspaceId,
+                  OR: [
+                    { state: { in: [...LIVE_PREVIEW_STATES] } },
+                    { flyAppName: { not: null } },
+                    { neonBranchId: { not: null } },
+                  ],
+                },
+              },
+            },
+          },
+        ],
+      },
+      select: PREVIEW_LIFECYCLE_SUBJECT_SELECT,
+      orderBy: { createdAt: 'asc' },
+    });
   },
 
   /**

@@ -49,6 +49,13 @@ function defaultBranch(repositoryDir: string): string {
   return head.out.slice('origin/'.length);
 }
 
+/** The commit the checkout stands on. */
+export function headCommit(repositoryDir: string): string {
+  const head = git(repositoryDir, ['rev-parse', 'HEAD']);
+  if (!head.ok) return fail('commit_failed', 'The checkout has no commit', head);
+  return head.out;
+}
+
 export const commitToDefaultBranch: CommitToDefaultBranch = ({ repositoryDir, paths, message }) => {
   const branch = defaultBranch(repositoryDir);
   const current = git(repositoryDir, ['symbolic-ref', '--short', '-q', 'HEAD']);

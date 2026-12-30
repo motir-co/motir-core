@@ -1,4 +1,4 @@
-// Acceptance E2E — the plan overlay while the model provider is at its limit (Story MOTIR-9540 ·
+// Regression E2E — the plan overlay while the model provider is at its limit (Story MOTIR-9540 ·
 // Subtask MOTIR-9625).
 //
 // THE RECORDED WALK (chapters 1–6) is two plans of one person. The first plan's planner reports a
@@ -10,12 +10,11 @@
 // further tests, unchaptered so they publish nothing, read the same banners under a zh reader and
 // prove a non-rate failure draws no provider-limit element.
 //
-// THE RECEIPT IS CI's. This repository's acceptance lane carries
-// `./.github/actions/upload-acceptance-video` (`.github/workflows/acceptance-tests.yml`), so a green
-// pull-request run publishes this walk as MOTIR-9540's acceptance video; no MCP publish is made.
+// Promoted from the acceptance lane by MOTIR-13780: a card's box plans on its bare Start,
+// never on typed text, so the walk presses Start. MOTIR-9540 keeps its recorded receipt.
 //
 // ── What is real, and the seams ─────────────────────────────────────────────
-// Runs under playwright.acceptance.config.ts, where motir-ai's JOBS boundary is replaced UNDER the
+// Runs under playwright.regression.config.ts, where motir-ai's JOBS boundary is replaced UNDER the
 // routes by `lib/test-ai-jobs-mock.ts`. No motir-ai, gateway or provider runs, so a provider 429
 // cannot be produced here: the retry loop, its attempts and its delays are motir-ai's and are
 // asserted by its story test gate (MOTIR-9623). The planner is PLAYED, as
@@ -38,7 +37,7 @@
 // pacing only, after the assertion that proved the state. No `waitForTimeout`.
 import { readFileSync, writeFileSync } from 'node:fs';
 import type { Browser, Page } from '@playwright/test';
-import { test, expect, FIRST_PAINT_MS } from './_helpers/acceptance-video';
+import { test, expect, FIRST_PAINT_MS } from './_helpers/promoted-regression';
 import { resetDatabase, db, adminDb } from './_helpers/db-reset';
 import { markEveryAddWritten } from '../helpers/walkWritten';
 import { signIn } from './_helpers/shell-session';
@@ -53,6 +52,7 @@ import type { PlanReviewDto } from '@/lib/dto/planReview';
 import type { AiJobsFixture, PlanJobOutcome, SubmittedJob } from '@/lib/test-ai-jobs-mock';
 import en from '@/messages/en.json';
 import zh from '@/messages/zh.json';
+import { startFromCard } from './_helpers/card-planning';
 
 test.describe.configure({ timeout: 420_000 });
 
@@ -185,7 +185,6 @@ const AUTHOR: Report = { step: 'author' };
 
 const workspace = (page: Page) => page.getByRole('dialog', { name: /plan|计划/i });
 const rail = (page: Page) => page.getByRole('complementary', { name: 'Motir AI' });
-const composer = (page: Page) => rail(page).getByRole('textbox');
 const entrance = (page: Page) => page.getByRole('main').getByTestId('work-item-plan-entrance');
 const liveState = (page: Page) => workspace(page).getByTestId('plan-live-state');
 const retrying = (page: Page) => rail(page).getByTestId('provider-limit-retrying');
@@ -282,18 +281,6 @@ async function openFromCard(page: Page, key: string): Promise<void> {
   await expect(rail(page)).toBeVisible();
 }
 
-/** Send a turn from a CARD — the 200 of the plan route is the submit accepted. */
-async function sendFromCard(page: Page, text: string, send: string): Promise<void> {
-  const sent = page.waitForResponse(
-    (r) =>
-      /\/api\/work-items\/[^/]+\/ai\/plan$/.test(new URL(r.url()).pathname) &&
-      r.request().method() === 'POST',
-  );
-  await composer(page).fill(text);
-  await rail(page).getByRole('button', { name: send }).click();
-  expect((await sent).status()).toBe(200);
-}
-
 /** The plan job `n` writes into, and who asks on its behalf. */
 async function planOfJob(n: number, email: string): Promise<{ planId: string; asker: Asker }> {
   const plan = await adminDb.plan.findFirstOrThrow({ where: { sourceJobId: jobId(n) } });
@@ -342,7 +329,6 @@ test('a plan waiting on the model provider says so and carries on; refused for g
   await stubAiAccess(page);
   await signIn(page, email, PLANNING_ANCHOR_PASSWORD);
   const { tab, close } = await secondTab(browser, baseURL!, email);
-  const SEND = en.planningWorkspace.conversation.send;
 
   let first!: Awaited<ReturnType<typeof planOfJob>>;
   let second!: Awaited<ReturnType<typeof planOfJob>>;
@@ -354,7 +340,7 @@ test('a plan waiting on the model provider says so and carries on; refused for g
       async () => {
         setPlanOutcome(0, HELD);
         await openFromCard(page, seed.storyKey);
-        await sendFromCard(page, 'Split this story into the cards that ship it.', SEND);
+        await startFromCard(page);
         first = await planOfJob(0, email);
 
         const writing = planPolled(page, first.planId, (b) => stepKeys(b).includes('author-1'));
@@ -442,7 +428,7 @@ test('a plan waiting on the model provider says so and carries on; refused for g
       async () => {
         setPlanOutcome(1, HELD);
         await openFromCard(page, seed.subtaskKey);
-        await sendFromCard(page, 'Break this subtask down.', SEND);
+        await startFromCard(page);
         second = await planOfJob(1, email);
         sessionId = (await latestSession()).id;
 
@@ -531,7 +517,7 @@ test('in Chinese, the retrying banner and the stopped wording render from the zh
 
   setPlanOutcome(0, HELD);
   await openFromCard(page, seed.subtaskKey);
-  await sendFromCard(page, '把这个子任务拆开。', zh.planningWorkspace.conversation.send);
+  await startFromCard(page);
   const { planId, asker } = await planOfJob(0, email);
   const sessionId = (await latestSession()).id;
 
@@ -572,7 +558,7 @@ test('a failure that is not the provider’s limit shows the usual failed face a
   const polls = recordPolls(page, () => planId);
   setPlanOutcome(0, HELD);
   await openFromCard(page, seed.subtaskKey);
-  await sendFromCard(page, 'Break this subtask down.', en.planningWorkspace.conversation.send);
+  await startFromCard(page);
   const plan = await planOfJob(0, email);
   planId = plan.planId;
   const sessionId = (await latestSession()).id;

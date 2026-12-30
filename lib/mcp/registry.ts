@@ -1,3 +1,4 @@
+import { START_REVIEW_RUN_TOOL_NAME, registerStartReviewRun } from './tools/reviewRun';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { McpContextResolver, McpGrantResolver } from './context';
 import { permissionGatedServer } from './permissionGate';
@@ -303,6 +304,7 @@ export const MCP_TOOL_NAMES = [
   UNLINK_PULL_REQUEST_TOOL_NAME,
   CREATE_PROJECT_REPOSITORY_TOOL_NAME,
   FIND_WORK_ITEMS_FOR_PULL_REQUEST_TOOL_NAME,
+  START_REVIEW_RUN_TOOL_NAME,
   SUBMIT_REVIEW_VERDICT_TOOL_NAME,
   DISMISS_REVIEW_TOOL_NAME,
   SEARCH_WORK_ITEMS_TOOL_NAME,
@@ -525,6 +527,8 @@ export function registerMcpTools(
   registerWorkItemContinue(target, resolveContext);
   // The RUN tools (MOTIR-7451) — any agent reports its own run of a card.
   registerWorkItemRun(target, resolveContext);
+  // …and its own REVIEW of one (MOTIR-13771), reported and closed by the same tools.
+  registerStartReviewRun(target, resolveContext);
   registerAddLesson(target, resolveContext);
   registerSearchLessons(target, resolveContext);
   registerReinforceLesson(target, resolveContext);

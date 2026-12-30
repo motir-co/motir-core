@@ -74,6 +74,7 @@ export type PersonalDataDelegate =
   | 'directDeploy'
   | 'directChange'
   | 'directChangeTurn'
+  | 'generationJob'
   | 'account'
   | 'session'
   | 'passkey'
@@ -870,6 +871,18 @@ export const PERSONAL_DATA_SECTIONS: readonly PersonalDataSection[] = [
     // MOTIR-13574): their own words. Motir's replies name no author, so none is exported.
     basis: 'The messages you sent to change your apps.',
     where: (userId) => ({ authorUserId: userId }),
+  },
+  {
+    table: 'generation_job',
+    model: 'generationJob',
+    tier: 'tenant',
+    // Each build or change of an app the person asked to stop (Story MOTIR-13273 ·
+    // MOTIR-13746): a SetNull-preserved attribution of an act to a person, with when they
+    // asked and how the run ended. The job's two credentials are never exported, and the
+    // resume snapshot is the generator's own working state, not data about the person.
+    basis: 'The builds you asked to stop, with when you asked and how each ended.',
+    redact: ['reportTokenHash', 'writeCredentialCiphertext', 'resumeSnapshot'],
+    where: (userId) => ({ stopRequestedByUserId: userId }),
   },
 ];
 

@@ -1,0 +1,80 @@
+name: Cache with a bounded restore
+description: >-
+  `actions/cache@v4`, except that a restore which has not finished in time is
+  ended and the job carries on as if the cache had missed (MOTIR-13774).
+
+  `actions/cache` has no limit on the whole restore, only one of 10 minutes on
+  each part of the download. On run 52624177919 two restores stalled for those 10
+  minutes and a third for 74, until its job was cancelled with no test run.
+
+  FOR WORKFLOWS ONLY. A composite action runs `./bound`, its own `actions/cache`
+  and `./settle` instead: when this action is nested in another one, the runner
+  runs the save at the end of the job with the OUTER action's `inputs`, `path` is
+  empty, and nothing is saved ("Input required and not supplied: path").
+
+  Every cache restore in this repository is bounded in one of those two ways, and
+  `tests/ci-cache-restore-bound.test.ts` holds that. A step's own
+  `timeout-minutes` is not used because a step of a composite action cannot have
+  one, and because what a cut-short restore leaves behind has to be removed.
+
+inputs:
+  path:
+    description: The files and directories to cache, one per line. No wildcards.
+    required: true
+  key:
+    description: The key to restore and save under.
+    required: true
+  restore-keys:
+    description: Key prefixes to fall back to, one per line.
+    required: false
+    default: ''
+  save:
+    description: >-
+      'false' only restores, as `actions/cache/restore` does, for a caller that
+      saves with `actions/cache/save` itself.
+    required: false
+    default: 'true'
+
+outputs:
+  cache-hit:
+    description: "'true' only when the exact key was restored in full."
+    value: ${{ steps.settle.outputs.cache-hit }}
+  cache-primary-key:
+    description: The key asked for.
+    value: ${{ inputs.key }}
+
+runs:
+  using: composite
+  steps:
+    - name: Bound the cache restore
+      uses: ./.github/actions/cache/bound
+      with:
+        path: ${{ inputs.path }}
+        key: ${{ inputs.key }}
+
+    - name: Restore the cache
+      id: restore
+      if: inputs.save == 'true'
+      continue-on-error: true
+      uses: actions/cache@v4
+      with:
+        path: ${{ inputs.path }}
+        key: ${{ inputs.key }}
+        restore-keys: ${{ inputs.restore-keys }}
+
+    - name: Restore the cache without saving it
+      id: restore-only
+      if: inputs.save != 'true'
+      continue-on-error: true
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ inputs.path }}
+        key: ${{ inputs.key }}
+        restore-keys: ${{ inputs.restore-keys }}
+
+    - name: Settle the cache restore
+      id: settle
+      uses: ./.github/actions/cache/settle
+      with:
+        outcome: ${{ inputs.save == 'true' && steps.restore.outcome || steps.restore-only.outcome }}
+        cache-hit: ${{ steps.restore.outputs.cache-hit || steps.restore-only.outputs.cache-hit }}

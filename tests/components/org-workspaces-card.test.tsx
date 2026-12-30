@@ -4,6 +4,17 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderWithIntl as render } from '../helpers/renderWithIntl';
 import { ToastProvider } from '@/components/ui/Toast';
 import type { OrgWorkspacePageDTO, OrgWorkspaceRowDTO } from '@/lib/dto/workspaces';
+import de from '@/messages/de.json';
+import en from '@/messages/en.json';
+import es from '@/messages/es.json';
+import fr from '@/messages/fr.json';
+import itCatalog from '@/messages/it.json';
+import ja from '@/messages/ja.json';
+import ko from '@/messages/ko.json';
+import nl from '@/messages/nl.json';
+import pl from '@/messages/pl.json';
+import pt from '@/messages/pt.json';
+import zh from '@/messages/zh.json';
 import { AUTHED_LANDING_PATH } from '@/lib/navigation/landing';
 
 // The org WORKSPACES card (MOTIR-6312 ·
@@ -37,12 +48,15 @@ const row = (id: string, name: string, members = 2, projects = 1): OrgWorkspaceR
   slug: id,
   memberCount: members,
   projectCount: projects,
+  hostedRepoCount: 0,
   createdAt: '2026-09-25T00:00:00.000Z',
   viewerIsMember: true,
 });
 
 const page = (rows: OrgWorkspaceRowDTO[], total = rows.length, nextCursor: string | null = null) =>
   ({ workspaces: rows, total, nextCursor }) satisfies OrgWorkspacePageDTO;
+
+const catalogs = { de, en, es, fr, it: itCatalog, ja, ko, nl, pl, pt, zh };
 
 const fetchMock = vi.fn();
 
@@ -57,6 +71,11 @@ function renderCard(initialPage: OrgWorkspacePageDTO, activeWorkspaceId: string 
       />
     </ToastProvider>,
   );
+}
+
+async function openRemove(name: string) {
+  fireEvent.click(screen.getByRole('button', { name: `Remove ${name}` }));
+  return screen.findByRole('dialog');
 }
 
 const json = (body: unknown, status = 200) =>
@@ -135,11 +154,6 @@ describe('the list', () => {
 });
 
 describe('Remove (1g)', () => {
-  async function openRemove(name: string) {
-    fireEvent.click(screen.getByRole('button', { name: `Remove ${name}` }));
-    return screen.findByRole('dialog');
-  }
-
   it('unlocks only on the exact, case-sensitive name, and states what goes', async () => {
     renderCard(page([row('w1', 'Motir', 3, 2), row('w2', 'Taq')]));
     await openRemove('Motir');
@@ -156,8 +170,15 @@ describe('Remove (1g)', () => {
       target: { value: 'Motir' },
     });
     expect((confirm as HTMLButtonElement).disabled).toBe(false);
-    // Not the org's last workspace → no yellow note.
+    // Not the org's last workspace → no yellow note, and the repositories and
+    // their code index stay with the organization.
     expect(screen.queryByTestId('remove-last-workspace-note')).toBeNull();
+    expect(
+      screen.getByText(
+        'The GitHub and GitLab repositories connected to Acme, and the code index Motir built from them, stay with the organization for its other workspaces.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/connections are removed/)).toBeNull();
   });
 
   it('removes through DELETE, drops the row, refetches its page and refreshes the server counts', async () => {
@@ -206,6 +227,13 @@ describe('Remove (1g)', () => {
     expect(screen.getByTestId('remove-last-workspace-note').textContent).toContain(
       'This is Acme’s only workspace',
     );
+    // Nothing is left to hold the connections, so the dialog says they go.
+    expect(
+      screen.getByText(
+        'Acme’s GitHub and GitLab connections are removed with this workspace, so its repositories are no longer connected to Motir.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/stay with the organization/)).toBeNull();
     fireEvent.change(screen.getByLabelText('Type Solo to confirm'), { target: { value: 'Solo' } });
     expect(
       (screen.getByRole('button', { name: 'Remove workspace' }) as HTMLButtonElement).disabled,
@@ -226,6 +254,46 @@ describe('Remove (1g)', () => {
     // Nothing was removed: the dialog stays open over the unchanged list.
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Remove names the repositories Motir hosts that go with the workspace (MOTIR-13767)', () => {
+  const NOTE = 'remove-hosted-repos-note';
+
+  it.each([
+    [1, '1 repository Motir hosts is deleted. Take one over first to keep its code.'],
+    [3, '3 repositories Motir hosts are deleted. Take one over first to keep its code.'],
+  ])('%i hosted', async (hostedRepoCount, sentence) => {
+    renderCard(page([{ ...row('w1', 'Motir'), hostedRepoCount }, row('w2', 'Taq')]));
+    await openRemove('Motir');
+    expect(screen.getByTestId(NOTE).textContent).toBe(sentence);
+  });
+
+  it('says nothing about them for a workspace with none', async () => {
+    renderCard(page([{ ...row('w1', 'Motir'), hostedRepoCount: 2 }, row('w2', 'Taq')]));
+    await openRemove('Taq');
+    expect(screen.queryByTestId(NOTE)).toBeNull();
+  });
+
+  it.each(Object.entries(catalogs))('states the count in %s', async (locale, messages) => {
+    // 5 takes Polish's own plural branch (`many`).
+    render(
+      <ToastProvider>
+        <OrgWorkspacesCard
+          orgId="org_acme"
+          orgName="Acme"
+          initialPage={page([{ ...row('w1', 'Motir'), hostedRepoCount: 5 }])}
+          activeWorkspaceId={null}
+        />
+      </ToastProvider>,
+      { locale, messages },
+    );
+    const name = messages.orgAdmin.workspaces.removeAria.replace('{workspace}', 'Motir');
+    fireEvent.click(screen.getByRole('button', { name }));
+    const note = await screen.findByTestId(NOTE);
+    expect(note.querySelector('b')?.textContent).toContain('5');
+    expect(note.textContent).toContain('Motir');
+    expect(note.textContent).not.toMatch(/[{}<>]/);
   });
 });
 

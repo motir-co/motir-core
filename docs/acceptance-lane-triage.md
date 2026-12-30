@@ -586,3 +586,22 @@ Story MOTIR-9816 changed what two done stories' receipts show on the build page.
 | `acceptance-build-directly-build.spec.ts` | MOTIR-8364  | **MOVED** → `regression-build-directly-build.spec.ts`. Every assertion kept; the finished build's list of allowed words also holds the empty change conversation's.                                                                             |
 | `acceptance-direct-deploy.spec.ts`        | MOTIR-13272 | **MOVED** → `regression-direct-deploy.spec.ts`. A finished change is written with its record and job, and its going online, live, failed, who-can and retry states are asserted on the change's turn, beside a heading that still reads online. |
 | `acceptance-change-conversation.spec.ts`  | MOTIR-9816  | **NEW.** The change conversation from the first question to a live change and its history, in en and zh, with the refusals, stalls, failures and read-only states.                                                                              |
+
+## MOTIR-13273 — 2026-12-29
+
+Story MOTIR-13273 puts what a run is writing now on the build page. The activity list (MOTIR-13751) stands under the stage rows of a first build and of a change alike, and a change's turn now states the credits its run recorded (MOTIR-13747). The receipt stays the record of MOTIR-9816 as it was accepted; its spec moves to the regression lane. MOTIR-13273's own receipt is a new spec.
+
+| Spec                                         | Story       | Disposition                                                                                                                                                                |
+| -------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `acceptance-change-conversation.spec.ts`     | MOTIR-9816  | **MOVED** → `regression-change-conversation.spec.ts`. Every assertion kept; the four rows are read as the stage rows, and the ended turns read the run's recorded credits. |
+| `acceptance-build-stop-and-check-in.spec.ts` | MOTIR-13273 | **NEW.** The activity list, Stop build and the 80% check-in on a first build and on a change, in en and zh, with Finish up and the read-only person.                       |
+
+## MOTIR-13780 — 2026-12-30
+
+The box a card's Plan / Re-plan button opens now reads typed text before anything starts: a question is answered, a change is offered with its requirement, and only Confirm plans it. Start with nothing typed still plans at once. Three done stories' receipts typed the first message of a run in that box. The receipts stay records of the stories as they were accepted; their specs move to the regression lane, where that step presses Start. The new behaviour is walked by `regression-plan-offer.spec.ts` (chapter 5).
+
+| Spec                                          | Story       | Disposition                                                                                                                                      |
+| --------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `acceptance-provider-limit-banner.spec.ts`    | MOTIR-9540  | **MOVED** → `regression-provider-limit-banner.spec.ts`. Every assertion kept; each run is started with Start.                                    |
+| `acceptance-waiting-plan-far-request.spec.ts` | MOTIR-11515 | **MOVED** → `regression-waiting-plan-far-request.spec.ts`. Every assertion kept; the run whose plan waits is started with Start.                 |
+| `acceptance-requirement-pane.spec.ts`         | MOTIR-9430  | **MOVED** → `regression-requirement-pane.spec.ts`. Every assertion kept; the last chapter presses Start on the card, where it typed "plan this". |

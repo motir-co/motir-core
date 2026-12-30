@@ -256,13 +256,15 @@ async function expectRunningAt(page: Page, copy: Copy, stage: GenerationStage) {
 
 /** Nothing but the progress page's own words, its clock and `extra`. */
 async function expectOnlyProgressWords(page: Page, copy: Copy, extra: string[] = []) {
-  const { progress, stopped, deploy, appPage } = copy.apps;
+  const { progress, activity, stopped, deploy, appPage } = copy.apps;
   const known = new Set([
     ...[deploy.trail, deploy.stage, deploy.ready, deploy.heading.online],
     ...Object.values(deploy.preview),
     ...[OWN_USE, MULTI].map((idea) => filled(deploy.idea, 'idea', idea)),
     ...[appPage.addressLabel, appPage.reload, appPage.openInNewTab],
     ...Object.values(progress).flatMap((v) => (typeof v === 'string' ? [v] : Object.values(v))),
+    copy.apps.stop.label,
+    ...[activity.label, activity.now, ...Object.values(activity.stage)],
     ...Object.values(stopped),
     ...extra,
   ]);

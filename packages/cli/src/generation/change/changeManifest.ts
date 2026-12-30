@@ -26,7 +26,6 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 function entries(value: unknown, kind: 'entities' | 'screens', seen: Set<string>) {
   if (!Array.isArray(value)) throw invalid(`The app's manifest has no list of ${kind}.`);
-  if (value.length === 0) throw invalid(`The app's manifest names none of its ${kind}.`);
   return value.map((entry, index): ChangeManifestEntry => {
     const where = `${kind} entry ${index + 1} of the app's manifest`;
     if (!isObject(entry)) throw invalid(`The ${where} is not an object.`);
@@ -58,9 +57,18 @@ export function parseChangeManifest(raw: string): ChangeManifest {
     throw invalid("The app's manifest names a hosting use case that is not text.");
   }
   const seen = new Set<string>();
+  const entities = entries(parsed.entities, 'entities', seen);
+  const screens = entries(parsed.screens, 'screens', seen);
+  // An app finished up before anything was written has neither (MOTIR-13749); its first
+  // change adds both. One without the other is not a manifest any build leaves.
+  if ((entities.length === 0) !== (screens.length === 0)) {
+    throw invalid(
+      `The app's manifest names none of its ${entities.length === 0 ? 'entities' : 'screens'}.`,
+    );
+  }
   return {
     hostingUseCase: typeof useCase === 'string' && useCase.trim() !== '' ? useCase.trim() : null,
-    entities: entries(parsed.entities, 'entities', seen),
-    screens: entries(parsed.screens, 'screens', seen),
+    entities,
+    screens,
   };
 }

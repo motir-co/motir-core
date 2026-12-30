@@ -989,6 +989,30 @@ function resolveAnchor(
   return primary ? { anchorId: primary.id, targetKeys: extraPlanningTargetKeys(targets) } : null;
 }
 
+/** The cards a turn about a card is FOR, by key, the primary first (MOTIR-13780): the
+ *  composer's own set, else the cards the held conversation is about. */
+function askTargetKeys(
+  targets: readonly PlanningTarget[] | undefined,
+  session: { targetKeys: readonly string[] } | null,
+): readonly string[] {
+  return targets ? targets.map((t) => t.identifier) : (session?.targetKeys ?? []);
+}
+
+/**
+ * Whether a send about a card is ASKED before anything is planned (MOTIR-13780). The box
+ * that sent it says so; with no opinion, a conversation about a card that has only asked
+ * so far keeps asking, whichever door reopened it.
+ */
+function asksFirst(
+  door: 'ask' | 'start' | undefined,
+  session: Pick<PlanChangeSessionDto, 'targetKeys' | 'turns'> | null,
+): boolean {
+  if (door) return door === 'ask';
+  if (!session || session.targetKeys.length === 0) return false;
+  const said = session.turns.filter((turn) => turn.role === 'user');
+  return said.length > 0 && said.every((turn) => turn.intent === 'ask');
+}
+
 /**
  * Tell the page an ASKED plan's gate was decided here (MOTIR-6037), so its To-approve row
  * settles in place under the overlay rather than reading *Decided elsewhere* on the next
@@ -1170,6 +1194,10 @@ export function usePlanChangeConversation({
    *  it: a debug turn's re-run must diagnose the same triage bug, not file a new
    *  one. Null for an unanchored turn, and whenever `lastAskTurnRef` is. */
   const lastAskAnchorRef = useRef<string | null>(null);
+  /** The words of an ask about a card whose submit has not come back (MOTIR-13780), so a
+   *  Retry asks them again rather than planning the conversation's accumulated intent.
+   *  Null once a job answers for them, and on every other kind of send. */
+  const unsentAskRef = useRef<{ body: string; targetKeys: readonly string[] } | null>(null);
   /**
    * A stop is IN FLIGHT — the re-entry guard for {@link stop} (MOTIR-4068).
    *
@@ -2340,6 +2368,7 @@ export function usePlanChangeConversation({
       // A plan run is not an ask: a retry after it must not re-run an earlier ask turn
       // (one an anchored thread sent against its waiting plan, MOTIR-11488).
       lastAskTurnRef.current = null;
+      unsentAskRef.current = null;
       const submit =
         submitter ??
         (anchor
@@ -2561,6 +2590,7 @@ export function usePlanChangeConversation({
       try {
         const submitted = await awaitSubmit(submitter(controller.signal));
         if (!mountedRef.current) return;
+        unsentAskRef.current = null;
 
         // REDIRECTED AT THE DOOR — no ask job was opened at all. Two turns reach
         // this: a reply to the planner's pending question (the affordance
@@ -2937,10 +2967,18 @@ export function usePlanChangeConversation({
        * conversation existed. Rides only the PROJECT send that has no session yet, so
        * the session it starts is created on; a held session reads its own switch.
        */
+      /**
+       * `door` (MOTIR-13780) — what a send about a CARD does when no plan waits and the
+       * planner asked nothing. `ask`: the text was typed in the box the card's Plan /
+       * Re-plan button opened, so it is asked and only a Confirm plans it. `start`: the
+       * box's bare Start was pressed, so it plans at once. Absent, the thread decides
+       * ({@link asksFirst}). Ignored on the project thread.
+       */
       options: {
         anchorKey?: string | null;
         answerOptionId?: string | null;
         grillMe?: boolean;
+        door?: 'ask' | 'start';
       } = {},
     ) => {
       const body = text.trim();
@@ -3195,6 +3233,42 @@ export function usePlanChangeConversation({
         await runAsk(
           (signal) => submitAskTurn(body, signal, false, heldForAsk, null, null),
           null,
+          anchor,
+        );
+        return;
+      }
+
+      // TYPED IN THE BOX A CARD'S PLAN BUTTON OPENED (Bug MOTIR-13780): the text is ASKED
+      // about the card, never planned from. A question is answered; a change comes back as
+      // an offer with its requirement, and only its Confirm plans. A seeded first send
+      // keeps its own door, as an answer to the planner's question does.
+      const seededSend = !heldForAsk && Boolean(seedRef.current || guideSeedRef.current);
+      const cards = askTargetKeys(targets, stateRef.current.session);
+      if (
+        anchor &&
+        cards.length > 0 &&
+        !isAnswer &&
+        !seededSend &&
+        asksFirst(options.door, stateRef.current.session)
+      ) {
+        setState((s) => ({
+          ...s,
+          phase: 'streaming',
+          jobId: null,
+          ...firstAct('submitted'),
+          errorCode: null,
+          outOfCredits: false,
+          stopping: false,
+          stopped: false,
+          queued: [],
+        }));
+        stoppingRef.current = false;
+        unsentAskRef.current = { body, targetKeys: cards };
+        const grillMe = !heldForAsk && options.grillMe === true;
+        await runAsk(
+          (signal) =>
+            submitAskTurn(body, signal, false, heldForAsk, null, null, null, grillMe, cards),
+          cards[0]!,
           anchor,
         );
         return;
@@ -3459,6 +3533,34 @@ export function usePlanChangeConversation({
     // pointed at what actually failed.
     // An ANCHORED thread's ask against its waiting plan (MOTIR-11488) retries the same
     // way: `lastAskTurnRef` is set only by an ask and cleared by every plan run.
+    // AN ASK ABOUT A CARD THAT NEVER CAME BACK (MOTIR-13780) is asked again, never
+    // planned. The server may have kept the words before its submit failed, so the thread
+    // is read first and a kept turn is re-run instead of said twice.
+    const unsent = unsentAskRef.current;
+    const heldId = stateRef.current.session?.id ?? null;
+    if (unsent && heldId) {
+      await runAsk(
+        async (signal) => {
+          const kept = (await getPlanChangeSession(heldId, signal)).turns.at(-1);
+          return kept?.role === 'user' && kept.intent === 'ask' && kept.body === unsent.body
+            ? rerunAskTurn(kept.id, { sessionId: heldId }, signal)
+            : submitAskTurn(
+                unsent.body,
+                signal,
+                false,
+                heldId,
+                null,
+                null,
+                null,
+                false,
+                unsent.targetKeys,
+              );
+        },
+        unsent.targetKeys[0] ?? null,
+        anchor,
+      );
+      return;
+    }
     if (lastAskTurnRef.current) {
       const turnId = lastAskTurnRef.current;
       // …and with the ANCHOR it was sent with (MOTIR-7050), so the re-read is

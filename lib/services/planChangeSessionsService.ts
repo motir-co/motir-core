@@ -791,6 +791,10 @@ async function resumeOrStartWithin(
   scope: PlanChangeScope,
   now: Date,
   tx: Prisma.TransactionClient,
+  /** Whether the turn TAKES the scope's cards. A question about a card plans nothing,
+   *  so it leaves the card as it stands for everyone (MOTIR-13780); the start or the
+   *  Confirm that follows takes it. */
+  holdTargets = true,
 ): Promise<string> {
   await planChangeSessionRepository.lockScopeForUser(
     pctx.projectId,
@@ -824,7 +828,9 @@ async function resumeOrStartWithin(
     sessionId = heldBy.id;
   } else if (resumable) {
     sessionId = resumable.id;
-    await planTargetLockService.acquireForScopeWithin(sessionId, scope.targetKeys, pctx, now, tx);
+    if (holdTargets) {
+      await planTargetLockService.acquireForScopeWithin(sessionId, scope.targetKeys, pctx, now, tx);
+    }
   } else {
     const created = await planChangeSessionRepository.create(
       {
@@ -843,7 +849,9 @@ async function resumeOrStartWithin(
     // caller's own open session holds was TAKEN BACK above, and an ended session
     // released its leases when it ended — so whatever refuses this acquire is
     // another person's.
-    await planTargetLockService.acquireForScopeWithin(sessionId, scope.targetKeys, pctx, now, tx);
+    if (holdTargets) {
+      await planTargetLockService.acquireForScopeWithin(sessionId, scope.targetKeys, pctx, now, tx);
+    }
   }
   return sessionId;
 }
@@ -1821,6 +1829,10 @@ export const planChangeSessionsService = {
        *  session this turn lands on. Only `true` writes — a new session starts off, and
        *  a resumed one is never switched off by a choice made before it was found. */
       grillMe?: boolean;
+      /** The turn is ASKED, not planned (MOTIR-13780): it is recorded `ask` from its
+       *  first write, so a submit that fails still reads as a question, and the scope's
+       *  cards are not taken. */
+      asked?: boolean;
     } = {},
   ): Promise<PlanChangeSessionDto> {
     const trimmed = body.trim();
@@ -1832,7 +1844,7 @@ export const planChangeSessionsService = {
     return withWorkspaceContext(
       { userId: pctx.userId, workspaceId: pctx.workspaceId, projectId: pctx.projectId },
       async (tx) => {
-        const sessionId = await resumeOrStartWithin(pctx, scope, now, tx);
+        const sessionId = await resumeOrStartWithin(pctx, scope, now, tx, !opts.asked);
         await adoptPreSessionGrillMeWithin(sessionId, opts.grillMe, pctx, now, tx);
 
         const row = await appendWithin(
@@ -1844,6 +1856,7 @@ export const planChangeSessionsService = {
             authorId: pctx.userId,
             isAnswer: opts.isAnswer === true,
             anchorKey: opts.anchorKey ?? null,
+            ...(opts.asked ? { intent: 'ask' as const } : {}),
           },
           {},
           tx,

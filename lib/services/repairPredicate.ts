@@ -13,6 +13,7 @@ import { isConflictedAtCurrentHead, isOutOfDateAtCurrentHead } from '@/lib/githu
 import type { PrCiState } from '@/lib/github/prCiState';
 import {
   checkRowsAtHead,
+  failingCheckNames,
   isCiUndecidedAtHead,
   prCiStateAtHead,
   pullRequestHead,
@@ -179,13 +180,7 @@ function toRepairPullRequest(m: {
     ci,
     // The names behind the verdict, from the SAME rows `prCiStateAtHead`
     // judged — the head's own — so a give-up can say which check is still red.
-    failingChecks: [
-      ...new Set(
-        checkRowsAtHead(row.pullRequest)
-          .filter((c) => c.conclusion === 'failure')
-          .map((c) => c.checkName),
-      ),
-    ].sort(),
+    failingChecks: failingCheckNames(checkRowsAtHead(row.pullRequest)),
     queueExit:
       exit === null
         ? null

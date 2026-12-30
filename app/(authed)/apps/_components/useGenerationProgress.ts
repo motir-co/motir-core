@@ -13,7 +13,12 @@ import { useServerRetry } from './useServerRetry';
 // TRANSPORT is not: the live-signal seam is keyed on a plan and a job is not one, so this
 // is a plain interval on the same cadence.
 
-const TERMINAL: readonly BuildProgressState[] = ['succeeded', 'failed', 'stopped_for_no_credit'];
+const TERMINAL: readonly BuildProgressState[] = [
+  'succeeded',
+  'failed',
+  'stopped_for_no_credit',
+  'stopped',
+];
 
 /** The job has ended: nothing it reports can change. `stalled` is not an end. */
 export function isTerminalProgress(state: BuildProgressState): boolean {

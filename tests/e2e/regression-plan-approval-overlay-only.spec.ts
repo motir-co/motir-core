@@ -66,6 +66,7 @@ import { dispatchRunService } from '@/lib/services/dispatchRunService';
 import { projectAiSettingsService } from '@/lib/services/projectAiSettingsService';
 import { workItemsService } from '@/lib/services/workItemsService';
 import en from '@/messages/en.json';
+import { cardConversation } from './_helpers/card-planning';
 
 test.describe.configure({ timeout: 240_000 });
 
@@ -87,7 +88,6 @@ const verb = (scope: Locator, name: string) => scope.getByRole('button', { name,
 
 const rail = (page: Page) => page.getByRole('complementary', { name: 'Motir AI' });
 const composer = (page: Page) => rail(page).getByRole('textbox');
-const entrance = (page: Page) => page.getByRole('main').getByTestId('work-item-plan-entrance');
 const restartControl = (page: Page) => rail(page).getByTestId('planning-restart-control');
 // The confirm dialog is portalled out of the rail (MOTIR-11261).
 const restartConfirm = (page: Page) =>
@@ -175,9 +175,7 @@ async function noConversationNote(page: Page): Promise<void> {
 
 /** Open *Plan with AI* from the card, and prove the overlay MOUNTED first. */
 async function openFromCard(page: Page, key: string): Promise<void> {
-  await page.goto(`/items/${key}`);
-  await expect(entrance(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
-  await entrance(page).click();
+  await page.goto(cardConversation(key));
   await page.waitForURL(overlayOpen);
   await expect(workspace(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
   await expect(rail(page)).toBeVisible();

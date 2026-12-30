@@ -212,7 +212,14 @@ export const previewEnablementService = {
     }
 
     const port = getHostingDeployPort(target);
-    const namespace = await port.ensurePushNamespace({ repositoryId, kind: 'preview' });
+    // No push follows: the first is asked for when a pull request is announced.
+    // Saying so keeps an hourly retry of an enablement that cannot finish from
+    // holding an empty AWS account's network (MOTIR-13738).
+    const namespace = await port.ensurePushNamespace({
+      repositoryId,
+      kind: 'preview',
+      pushFollows: false,
+    });
     if (subject.previewPushNamespace !== namespace.pushNamespace) {
       await writeRecord(subject, {
         previewPushNamespace: namespace.pushNamespace,
@@ -311,8 +318,15 @@ export const previewEnablementService = {
    * and throws {@link PreviewDisableError} naming the first step that failed; a
    * re-run repeats every step, each of which treats "already gone" as done. A row
    * that could never have been enabled is answered with no call at all.
+   *
+   * `keepPushNamespace` leaves the push namespace on the record. A caller that
+   * destroys the namespace's app AFTER this needs it: cleared here, a run that
+   * failed in between could never name that app again.
    */
-  async disable(repositoryId: string): Promise<PreviewDisableOutcome> {
+  async disable(
+    repositoryId: string,
+    options: { keepPushNamespace?: boolean } = {},
+  ): Promise<PreviewDisableOutcome> {
     const subject = await readSubject(repositoryId);
     if (!subject) return 'not_found';
     if (!mayHoldPreviewCredential(subject)) return 'nothing_to_disable';
@@ -337,7 +351,7 @@ export const previewEnablementService = {
     });
     await step('clear_record', () =>
       writeRecord(subject, {
-        previewPushNamespace: null,
+        previewPushNamespace: options.keepPushNamespace ? namespace : null,
         previewEnabledAt: null,
         previewCredentialExpiresAt: null,
       }),

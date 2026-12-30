@@ -42,6 +42,7 @@ import {
 } from '@/lib/services/planningSessionGateService';
 import type { AiJobsFixture, AskJobOutcome, PlanJobOutcome } from '@/lib/test-ai-jobs-mock';
 import en from '@/messages/en.json';
+import { startFromCard } from './_helpers/card-planning';
 
 test.describe.configure({ timeout: 300_000 });
 
@@ -371,19 +372,12 @@ test('a question-only conversation is never waiting on you, ends on the lease, a
   await chapter('Planning from the card — the conversation reaches planning', async () => {
     queuePlan({ status: 'succeeded', turn: { message: 'Here is a plan for the canvas seam.' } });
     await openFromCard(page, seed.storyKey);
-    const sent = page.waitForResponse(
-      (r) =>
-        /\/api\/work-items\/[^/]+\/ai\/plan$/.test(new URL(r.url()).pathname) &&
-        r.request().method() === 'POST',
-    );
     const recorded = page.waitForResponse(
       (r) =>
         new URL(r.url()).pathname === '/api/ai/plan-change/session/planner-turn' &&
         r.request().method() === 'POST',
     );
-    await composer(page).fill('Split this story so the canvas can ship alone.');
-    await rail(page).getByRole('button', { name: en.planningWorkspace.conversation.send }).click();
-    expect((await sent).status()).toBe(200);
+    await startFromCard(page);
     expect((await recorded).status()).toBe(200);
     plannedId = (await latestOwnSession()).id;
     expect(plannedId).not.toBe(questionId);

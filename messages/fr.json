@@ -6988,8 +6988,10 @@
       "errorDescription": "Une erreur s’est produite lors de la récupération des espaces de travail de cette organisation. Veuillez réessayer.",
       "removeTitle": "Supprimer {workspace} ?",
       "removeDesc": "Cette action supprime définitivement l’espace de travail et tout son contenu : {projects, plural, one {# projet} other {# projets}} avec leurs éléments de travail, Sprints et tableaux. {members, plural, one {Son # membre perd} other {Ses # membres perdent}} l’accès à cet espace ; ils restent dans {org}.",
-      "removeCodeIndex": "L’index de code que Motir a construit à partir des dépôts de cet espace de travail est supprimé immédiatement — la suppression d’un espace de travail n’offre aucun délai de récupération.",
+      "removeCodeIndex": "Les dépôts GitHub et GitLab connectés à {org} et l’index de code que Motir a construit à partir de ceux-ci restent dans l’organisation, pour ses autres espaces de travail.",
+      "removeCodeIndexLastWorkspace": "Les connexions GitHub et GitLab de {org} sont supprimées avec cet espace de travail : ses dépôts ne seront plus connectés à Motir.",
       "removeLastWorkspace": "Il s’agit du seul espace de travail de {org}. Après sa suppression, l’organisation n’aura plus d’espace de travail jusqu’à ce que quelqu’un en crée un.",
+      "removeHostedRepos": "<b>{count, plural, one {# dépôt hébergé par Motir} other {# dépôts hébergés par Motir}}</b> {count, plural, one {est supprimé} other {sont supprimés}}. Reprenez-en un avant pour conserver son code.",
       "removeConfirmLabel": "Saisissez {workspace} pour confirmer",
       "removeConfirmButton": "Supprimer l’espace de travail",
       "removed": "{workspace} a été supprimé",
@@ -9414,14 +9416,13 @@
       "startPlan": "Lancer la planification",
       "startReplan": "Lancer la replanification",
       "starting": "Lancement…",
-      "helpEmpty": "Vous voulez ajouter des conditions, comme « seulement l’API, pas d’UI » ? Saisissez-les d’abord ci-dessous, elles partiront avec le lancement.",
-      "helpEmptyReplan": "Vous savez ce qui ne va pas ? Saisissez-le d’abord ci-dessous, il partira avec le lancement.",
-      "helpTypedPlan": "Lance la planification avec votre saisie comme conditions supplémentaires. Envoyer fait de même.",
-      "helpTypedReplan": "Lance la replanification avec votre saisie comme conditions supplémentaires. Envoyer fait de même.",
+      "helpEmpty": "Vous avez une question, ou des conditions comme « seulement l’API, pas d’UI » ? Saisissez-les ci-dessous. Rien n’est planifié à partir de là avant votre confirmation.",
+      "helpEmptyReplan": "Vous savez ce qui ne va pas, ou vous avez une question ? Saisissez-le ci-dessous. Rien n’est planifié à partir de là avant votre confirmation.",
+      "helpTyped": "Motir AI lit d’abord votre message. Une question reçoit une réponse. Un changement reçoit une exigence à confirmer.",
       "startedPlan": "Planification lancée",
       "startedReplan": "Replanification lancée",
-      "placeholderPlan": "Ajouter des conditions (facultatif)…",
-      "placeholderReplan": "Qu’est-ce qui ne va pas ? (facultatif)…"
+      "placeholderPlan": "Posez une question ou ajoutez des conditions (facultatif)…",
+      "placeholderReplan": "Posez une question ou dites ce qui ne va pas (facultatif)…"
     },
     "refusalSeed": {
       "heading": "{key} · {title}",
@@ -10655,6 +10656,7 @@
         "body": "Après l'autorisation, choisissez lesquels de vos projets GitLab synchroniser — directement ici dans Motir, pas sur un écran séparé. Motir ne touche qu'aux projets que vous connectez, et vous pouvez déconnecter n'importe lequel à tout moment."
       },
       "cta": "Connecter GitLab",
+      "another": "Connecter un autre compte GitLab",
       "foot": "Vous serez redirigé vers GitLab pour donner votre autorisation, puis vous choisirez des projets ici."
     },
     "identity": {
@@ -17677,7 +17679,7 @@
       },
       "stale": {
         "subject": "Une version plus récente a été publiée pendant votre lecture.",
-        "pullRequests": "De nouveaux commits sont arrivés sur les pull requests pendant votre lecture.",
+        "pullRequests": "Les pull requests ont changé pendant votre lecture.",
         "criteria": "Les critères d'acceptation ont été modifiés pendant votre lecture.",
         "several": "Plusieurs choses ont changé pendant votre lecture : {things}.",
         "next": "Votre décision n'a pas été enregistrée. Consultez la version actuelle, puis décidez de nouveau.",
@@ -18671,7 +18673,13 @@
         "tag": "Revue à lancer",
         "reason": "<b>En attente d’une relecture.</b> Votre approbation est sollicitée une fois qu’elle a réussi.",
         "creditsNote": "Relire avec l’agent Motir est payé sur les crédits IA de votre organisation. motir review s’exécute dans votre propre agent.",
-        "open": "Ouvrir {key} : {sentence}"
+        "open": "Ouvrir {key} : {sentence}",
+        "reviewingHosted": "<b>Relecture dans l’agent Motir.</b> Votre approbation est sollicitée une fois qu’elle a réussi.",
+        "reviewingOwn": "<b>Relecture dans {agent}.</b> Votre approbation est sollicitée une fois qu’elle a réussi.",
+        "reviewingOwnNoAgent": "<b>Relecture dans un agent.</b> Votre approbation est sollicitée une fois qu’elle a réussi.",
+        "reviewingMeta": "Lancée <when></when> · <run>Voir l’exécution</run>",
+        "reviewingRunName": "Voir l’exécution de la relecture de {key}",
+        "reviewingSentence": "Une relecture de <title>{name}</title> est en cours"
       },
       "dismiss": {
         "button": "Écarter la revue",
@@ -18684,7 +18692,7 @@
         "cancel": "Annuler",
         "submitting": "Écart en cours…",
         "error": "La revue n’a pas pu être écartée. Rien n’a changé. Réessayez.",
-        "stale": "De nouveaux commits sont arrivés depuis que vous avez lu cette revue, donc rien n’a été écarté. Affichez la version actuelle et relisez-la.",
+        "stale": "Les pull requests de l’élément de travail ont changé depuis que vous avez lu cette revue, donc rien n’a été écarté. Affichez la version actuelle et relisez-la.",
         "already": "Cette revue a déjà été écartée. Affichez la version actuelle pour la voir.",
         "notStanding": "Cette revue ne tient plus, il n’y a donc rien à écarter. Affichez la version actuelle.",
         "reread": "Afficher la version actuelle",
@@ -20262,6 +20270,44 @@
       },
       "listLabel": "Historique des modifications",
       "credits": "{count} crédits"
+    },
+    "activity": {
+      "label": "Activité de la construction",
+      "now": "Maintenant",
+      "stage": {
+        "reading_idea": "Lecture de votre idée.",
+        "designing_domain": "Définition de ce dont votre application a besoin : ses éléments, ses écrans et ses actions.",
+        "writing_schema": "Écriture de la structure qui stocke vos données.",
+        "writing_screens": "Écriture des écrans que vous utiliserez.",
+        "finishing": "Finalisation et enregistrement de votre application.",
+        "change_entities_schema": "Mise à jour de la structure qui stocke vos données.",
+        "change_screens": "Mise à jour des écrans que vous utiliserez.",
+        "change_domain_logic": "Mise à jour de ce que fait votre application : ses actions et celles assistées par l’IA."
+      }
+    },
+    "stop": {
+      "label": "Arrêter la construction",
+      "confirmTitle": "Arrêter cette construction ?",
+      "confirmBody": "La construction s’arrête à la fin de l’étape en cours. Les étapes déjà terminées et ce qu’elles ont coûté sont conservés.",
+      "confirmAction": "Arrêter la construction",
+      "cancel": "Annuler",
+      "actionFailed": "L’arrêt n’a pas abouti. La construction continue.",
+      "retry": "Réessayer",
+      "stoppedHeading": "Cette construction a été arrêtée",
+      "stoppedFinished": "Étapes terminées : {stages}.",
+      "stoppedFinishedNone": "Aucune étape n’était encore terminée.",
+      "stoppedCost": "Dépensé jusqu’ici : {credits} crédits.",
+      "stoppedCostUnknown": "Dépensé jusqu’ici : non enregistré.",
+      "stoppedBy": "Arrêtée par {name}."
+    },
+    "checkIn": {
+      "title": "La construction a atteint 80 % de son budget",
+      "body": "La construction se met en pause à la fin de l’étape en cours et ne dépense rien pendant l’attente. « Continuer » reprend là où elle s’est mise en pause ; « Terminer » saute les étapes restantes et achève ce qui existe.",
+      "keepBuilding": "Continuer",
+      "finishUp": "Terminer",
+      "pausedStatus": "En pause, en attente de votre réponse.",
+      "actionFailed": "Votre réponse n’a pas été transmise. La construction est toujours en pause.",
+      "retry": "Réessayer"
     }
   },
   "expiredApp": {

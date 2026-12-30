@@ -6,8 +6,12 @@
 // A launch from a card's Plan / Re-plan button (`WorkItemPlanEntrance`) opens the
 // rail on a planner message that ASKS, with one Start button — instead of an
 // empty conversation that waits for the person to type "plan it". This module is
-// the prompt's PURE core: the one first turn both controls send, and the state the
-// prompt is in, DERIVED FROM THE THREAD so a reload draws the same thing.
+// the prompt's PURE core: the one turn Start sends, and the state the prompt is in,
+// DERIVED FROM THE THREAD so a reload draws the same thing.
+//
+// TYPED TEXT IS NOT A START (Bug MOTIR-13780). It is asked about the card: a question is
+// answered, and a change comes back as an offer to confirm. The prompt therefore stays
+// live while the thread has only asked, and is spent once planning started.
 //
 // It is framework-free on purpose, like `launcher.ts`: the rail and the tests
 // read the same derivation.
@@ -32,11 +36,12 @@ export interface PlanStartPromptSpec {
 /**
  * The state the prompt is drawn in (design panels 2–6):
  *
- * - `live` — no user turn yet: the question, Start, and the help line.
- * - `starting` — Start (or Send) was pressed and the turn is not accepted yet:
- *   the button's loading state, the composer held.
- * - `spent` — the thread's FIRST user turn is the start turn: the question stays
- *   as the record of what was asked, with the *Planning started* chip.
+ * - `live` — nothing has been planned yet, whatever was asked: the question, Start,
+ *   and the help line.
+ * - `starting` — Start was pressed and the turn is not accepted yet: the button's
+ *   loading state, the composer held.
+ * - `spent` — planning started from here, by Start or by a confirmed offer: the
+ *   question stays as the record of what was asked, with the *Planning started* chip.
  */
 export type PlanStartPhase = 'live' | 'starting' | 'spent';
 
@@ -46,35 +51,38 @@ export function planStartClaimKey(identifier: string): string {
   return `confirm-start:${identifier}`;
 }
 
-/**
- * The ONE first turn Start and Send both send (design panel 4): the start line
- * alone, or — when the person typed conditions — the line, a blank line, then
- * their text verbatim. The shipped multi-line user bubble keeps the break.
- */
-export function composeStartTurn(startLine: string, extra: string): string {
-  const typed = extra.trim();
-  return typed === '' ? startLine : `${startLine}\n\n${typed}`;
-}
-
-/** Whether a sent turn is this prompt's start turn — with or without conditions. */
+/** Whether a sent turn is this prompt's start turn. A thread started before
+ *  MOTIR-13780 may carry typed conditions under the line, and is still a started one. */
 export function isStartTurn(body: string, startLine: string): boolean {
   return body === startLine || body.startsWith(`${startLine}\n\n`);
+}
+
+/** A user turn as the phase reads it: its words, and whether it was only ASKED. */
+export interface PlanStartUserTurn {
+  body: string;
+  intent?: string | null;
+}
+
+/** Whether a user turn went to the planner. An asked turn planned nothing. */
+export function isPlanningTurn(turn: PlanStartUserTurn): boolean {
+  return turn.intent !== 'ask';
 }
 
 /**
  * The prompt's phase, or `null` when the rail draws today's opener instead.
  *
- * `null` for a thread whose first user turn is NOT the start turn: that is a
- * conversation the person began some other way, and the prompt would be a
- * question nobody asked. A thread whose first turn IS the start turn is `spent`
- * whatever this page did, which is what makes a reload draw the same chip.
+ * Live while no user turn went to the planner, so the person can ask and still start.
+ * Spent once one did in a conversation this box began: its first turn is the start turn,
+ * or a question asked here first. That is read from the thread, which is what makes a
+ * reload draw the same chip. `null` for a thread that began by planning some other way:
+ * the prompt would be a question nobody asked.
  */
 export function planStartPhase(input: {
-  userTurnBodies: readonly string[];
+  userTurns: readonly PlanStartUserTurn[];
   startLine: string;
   starting: boolean;
 }): PlanStartPhase | null {
-  const [first] = input.userTurnBodies;
-  if (first === undefined) return input.starting ? 'starting' : 'live';
-  return isStartTurn(first, input.startLine) ? 'spent' : null;
+  const [first] = input.userTurns;
+  if (!first || !input.userTurns.some(isPlanningTurn)) return input.starting ? 'starting' : 'live';
+  return !isPlanningTurn(first) || isStartTurn(first.body, input.startLine) ? 'spent' : null;
 }

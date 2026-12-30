@@ -290,9 +290,11 @@ function imageRun(sha = SHA, on = delivery): Record<string, unknown> {
   };
 }
 
-/** Run every job event captured since `from` through its own job. */
+/** Run every job event captured since `from` through its own job, and the ones
+ *  those jobs enqueue. */
 async function drain(from = 0): Promise<void> {
-  for (const event of jobs.events.slice(from)) {
+  for (let next = from; next < jobs.events.length; next += 1) {
+    const event = jobs.events[next]!;
     const fn =
       event.name === 'preview/effect.requested'
         ? previewEffect

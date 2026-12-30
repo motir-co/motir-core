@@ -739,6 +739,8 @@ describe('MCP story suite — real /api/mcp endpoint', () => {
         // MOTIR-7451 — the run tools, the same three `work_item:edit` writes.
         start_work_item_run: { key: item1, harness: 'Scoped Agent' },
         report_action: { key: item1, action: 'scoped step' },
+        // MOTIR-13771 — `work_item:edit` too: REFUSED at the gate.
+        start_review_run: { key: item1, harness: 'Scoped Agent', requestKey: 'scoped' },
         close_work_item_run: { key: item1, runId: 'run_scoped', outcome: 'completed' },
         // MOTIR-3361 — the caller's OWN project. A write-scoped tool, so the
         // read-only-token loop asserts it is REFUSED at the scope gate rather

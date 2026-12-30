@@ -67,6 +67,7 @@ import type { AskJobOutcome } from '@/lib/test-ai-jobs-mock';
 import type { SharpenTargetFixture } from '@/lib/test-sharpen-mock';
 import en from '@/messages/en.json';
 import zh from '@/messages/zh.json';
+import { startFromCard } from './_helpers/card-planning';
 
 test.describe.configure({ timeout: 300_000 });
 
@@ -437,7 +438,7 @@ test('a defect report is answered with no grilling', async ({ page }) => {
   expect(sharpenSubmits('conversation')).toHaveLength(0);
 });
 
-test('"plan this" on a card starts planning at once, never holding an offer', async ({ page }) => {
+test('Start on a card starts planning at once, never holding an offer', async ({ page }) => {
   const grills = recordConversationGrills(page);
   await page.goto(`/items/${seed.notifKey}`);
   await expect(entrance(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
@@ -445,12 +446,7 @@ test('"plan this" on a card starts planning at once, never holding an offer', as
   await page.waitForURL(overlayOpen);
   await expect(rail(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
   await turnGrillOn(page);
-  const started = page.waitForResponse(
-    (r) => /\/api\/work-items\/[^/]+\/ai\/plan$/.test(pathOf(r)) && r.request().method() === 'POST',
-  );
-  await composer(page).fill('plan this');
-  await sendButton(page).click();
-  expect((await started).status()).toBe(200);
+  await startFromCard(page);
   await expect.poll(() => planEntries().length).toBe(1);
   // The run's OWN grilling is let through: a Sharpen session over its plan.
   await expect.poll(() => sharpenSubmits('plan').length).toBeGreaterThan(0);

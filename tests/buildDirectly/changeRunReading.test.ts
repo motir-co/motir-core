@@ -23,7 +23,13 @@ import { createTestUser } from '../fixtures/userFixtures';
 import { makeWorkItemFixture, type WorkItemFixture } from '../fixtures/workItemFixtures';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
-import { countRows, seedEvents, seedJob, seedRepository } from './buildProgressFixtures';
+import {
+  countRows,
+  seedEvents,
+  seedJob,
+  seedRepository,
+  seedRunCredit,
+} from './buildProgressFixtures';
 import { TAKEN_DOWN } from './changeStartFixtures';
 
 const NOW = Date.parse('2026-12-27T12:00:00.000Z');
@@ -87,8 +93,8 @@ describe('deriveChangeRunState', () => {
     );
   });
 
-  it('reads a job that ended short as it ended, whatever the clock or a deploy says', () => {
-    for (const jobPhase of ['failed', 'stopped_for_no_credit'] as const) {
+  it('reads a job that ended short or waits on an answer as it is, whatever the clock or a deploy says', () => {
+    for (const jobPhase of ['failed', 'stopped_for_no_credit', 'stopped', 'paused'] as const) {
       for (const deployState of [null, 'going_online', 'online', 'failed'] as const) {
         expect(
           deriveChangeRunState(signs({ jobPhase, deployState, jobStartedAtMs: NOW - WAIT * 9 })),
@@ -150,6 +156,8 @@ describe('currentStageOf and failingStageOf', () => {
     'succeeded',
     'failed',
     'stopped_for_no_credit',
+    'stopped',
+    'paused',
   ];
 
   it('names the last change stage, or the deploy once the job succeeded', () => {
@@ -292,6 +300,7 @@ describe('the change run read', () => {
       failingStage: null,
       deploy: null,
       creditsSpent: null,
+      stoppedByName: null,
       canRetryDeploy: false,
       canRetryChange: false,
     });
@@ -488,15 +497,51 @@ describe('the change run read', () => {
     expect((await read(jobId))!.state).toBe('stalled');
   });
 
-  it('takes the credits figure from the change record that names the job, for an older change too', async () => {
-    const older = await changeJob({ status: 'failed', endedAt: new Date() });
-    await recordFor(older, 12);
+  it("takes the credits figure from the run's own credit record, never the change record", async () => {
+    const jobId = await changeJob();
+    await recordFor(jobId, 12);
+    expect((await read(jobId))!.creditsSpent).toBeNull();
     await adminDb.buildRecord.deleteMany();
-    const current = await changeJob();
-    await recordFor(current);
-    expect((await read(older))!.creditsSpent).toBe(12);
-    expect((await read(current))!.creditsSpent).toBeNull();
+    await seedRunCredit(fx, jobId, 0);
+    expect((await read(jobId))!.creditsSpent).toBe(0);
+    await adminDb.directRunCredit.updateMany({ data: { creditsSpent: 31 } });
+    expect((await read(jobId))!.creditsSpent).toBe(31);
   });
+
+  it.each(['stopped', 'paused'] as const)(
+    'reads a %s change as itself however long ago, with nothing failing and nothing to retry',
+    async (status) => {
+      const old = new Date(Date.now() - WAIT * 9);
+      const stop = { stopRequestedByUserId: fx.ownerId, stopRequestedAt: old };
+      const jobId = await changeJob({
+        status,
+        startedAt: old,
+        endedAt: status === 'stopped' ? old : null,
+        ...stop,
+      });
+      await seedEvents(fx, jobId, [
+        { stage: 'change_entities_schema', createdAt: old },
+        { stage: 'finishing', createdAt: old },
+      ]);
+      const owner = await adminDb.user.findUniqueOrThrow({ where: { id: fx.ownerId } });
+      const reading = await read(jobId);
+      expect(reading).toMatchObject({
+        status,
+        state: status,
+        currentStage: 'change_entities_schema',
+        failingStage: null,
+        deploy: null,
+        stoppedByName: status === 'stopped' ? owner.name : null,
+        canRetryDeploy: false,
+        canRetryChange: false,
+      });
+      expect(reading!.events).toHaveLength(1);
+      expect(await read(jobId)).toEqual(reading);
+
+      const silent = await changeJob({ status, startedAt: old });
+      expect(await read(silent)).toMatchObject({ currentStage: null, stoppedByName: null });
+    },
+  );
 
   it.each(TAKEN_DOWN)('offers neither retry once the app %s', async (_name, data) => {
     const failedJob = await changeJob({ status: 'failed', endedAt: new Date() });

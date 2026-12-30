@@ -365,6 +365,21 @@ describe('the review doors with review off (MOTIR-11948; Â§ 33.4 Panels 4f, 4câ€
     expect(band().textContent).toContain('Reviewing in yue-laptop');
   });
 
+  it('a review run with the motir review skill draws Reviewing in its harness (MOTIR-13771)', () => {
+    renderFrame(
+      {
+        gate: AWAITING,
+        reviewPath: off({
+          itemReviewRun: { ...RUN, origin: 'local', agentName: 'Claude Code', byViewer: true },
+        }),
+      },
+      DOORS,
+    );
+    expect(band().dataset.state).toBe('own-reviewing');
+    expect(band().textContent).toContain('Reviewing in Claude Code');
+    expect(screen.queryByTestId('stub-doors')).toBeNull();
+  });
+
   it('a review that ended with no verdict: the reason, then the doors again', () => {
     renderFrame(
       {

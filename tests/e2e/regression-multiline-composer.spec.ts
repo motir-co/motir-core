@@ -49,6 +49,7 @@ import { resetDatabase, db } from './_helpers/db-reset';
 import { signIn } from './_helpers/shell-session';
 import { seedPlanningAnchorTree, PLANNING_ANCHOR_PASSWORD } from './_helpers/planning-anchor-seed';
 import en from '@/messages/en.json';
+import { cardConversation } from './_helpers/card-planning';
 
 test.describe.configure({ timeout: 240_000 });
 
@@ -61,7 +62,6 @@ const workspace = (page: Page) => page.getByRole('dialog', { name: /plan/i });
 const rail = (page: Page) => page.getByRole('complementary', { name: 'Motir AI' });
 const composer = (page: Page) => rail(page).getByRole('textbox');
 const sendButton = (page: Page) => rail(page).getByRole('button', { name: 'Send' });
-const entrance = (page: Page) => page.getByRole('main').getByTestId('work-item-plan-entrance');
 /**
  * The CANVAS pane — the resizable frame's first track. It carries no test id of
  * its own, and the frame is the only thing that owns the two-track geometry.
@@ -206,9 +206,7 @@ test('a request to Motir AI can be a paragraph — on the planning surface', asy
   let oneRow = 0;
 
   await chapter('The composer opens as one line', async () => {
-    await page.goto(`/items/${seed.storyKey}`);
-    await expect(entrance(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
-    await entrance(page).click();
+    await page.goto(cardConversation(seed.storyKey));
     await page.waitForURL(overlayOpen);
     await expect(workspace(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
     await expect(rail(page)).toBeVisible();

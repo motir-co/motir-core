@@ -363,7 +363,7 @@ async function openDoor(
     const stream = await holdRunStream(page);
     await signIn(page, seed.reader.email, PLAN_PROGRESS_PASSWORD);
     await openFromCard(page, seed.storyKey);
-    const planId = await askFromCard(page, seed.reader.email, 'Split the at-work work into cards.');
+    const planId = await askFromCard(page, seed.reader.email);
     const run: HostedRun = await hostedRunOf(planId, seed.reader.ctx);
     await expect(views(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
     await showCanvas(page);

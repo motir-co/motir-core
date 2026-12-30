@@ -497,6 +497,12 @@ export const ko: McpSummaryTranslations = {
     summary: '계획된 Sprint를 시작하여 프로젝트의 활성 Sprint로 만듭니다.',
     source: "Start a planned sprint, making it the project's active one.",
   },
+  start_review_run: {
+    summary:
+      '작업 항목에 대한 자체 리뷰를 시작했음을 harness와 model을 지정하여 알려, 작업 항목에 리뷰 중임이 표시되게 합니다. 아무것도 클레임하지 않고 상태도 바꾸지 않습니다.',
+    source:
+      'Say your own review of a card has begun, naming your harness and model, so the card shows it is being reviewed. It claims nothing and moves no status.',
+  },
   start_work_item_run: {
     summary:
       '보유 중인 작업 항목의 자체 실행을 열고 harness와 model을 지정하여, Runs와 작업 항목에 표시되게 합니다.',

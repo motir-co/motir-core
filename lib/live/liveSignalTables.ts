@@ -43,6 +43,14 @@ export const LIVE_SIGNAL_TABLES = {
   // A pull request moved to another target branch reads another rule (a change of `base_ref` only).
   github_pull_request:
     'the review of the To approve rows (reviewStateRepository.watermarkReviewsOfCards)',
+  // The *Reviewing* tag on a review-to-run row (MOTIR-13763;
+  // `20261229210000_live_signal_dispatch_run`). A REVIEW run only, on its insert, its delete and
+  // a change of `status`: every other run, and every heartbeat, is silent.
+  dispatch_run:
+    'the running reviews on Waiting on you (approvalGateRepository.watermarkRunningReviewsRoutedTo)',
+  // The leg that says WHICH card a review run is on: an insert under a review run only.
+  dispatch_run_card:
+    'the running reviews on Waiting on you (approvalGateRepository.watermarkRunningReviewsRoutedTo)',
 } as const satisfies Record<string, string>;
 
 export type LiveSignalTable = keyof typeof LIVE_SIGNAL_TABLES;

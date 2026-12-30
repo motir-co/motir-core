@@ -58,6 +58,10 @@ import { normalizeIdentifier, sessionBranchField, workItemKeyField } from './wor
 // (`no_open_run` — start one). Neither writes anything. A malformed call is a tool
 // error carrying its code.
 //
+// ⚠️ A REVIEW RUN IS OPENED BY ANOTHER DOOR (`reviewRun.ts`, MOTIR-13771) and reported and
+// closed by these two, by its `runId`. It is never found from the card, takes `action`
+// alone, and the every-call heartbeat passes it by.
+//
 // All three are EXEMPT from payload derivation (`payloads/exemptions.ts`): they
 // answer a receipt and a liveness shape, never the v1 `DispatchRun` resource,
 // whose READ stays unreachable from MCP (`MCP_UNREACHABLE_RESOURCES.DispatchRun`).
@@ -72,27 +76,32 @@ const AGENT_CLOSE_OUTCOMES = dispatchStopReasonSchema.options.filter((o) => o !=
   ...Exclude<DispatchStopReason, 'abandoned'>[],
 ];
 
+/** The harness and model an agent names itself by — shared with `start_review_run`. */
+export const harnessField = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .describe(
+    'The agent harness you are running in, as its makers name it — e.g. "Claude Code", ' +
+      '"Codex", "Kimi CLI". Say what you are, honestly; it is what the run and the card record.',
+  );
+
+export const modelField = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .optional()
+  .describe(
+    'The model you are running on, by its id (e.g. "gpt-5-codex"). Omit it when you do not ' +
+      'know it rather than guessing.',
+  );
+
 const startInputSchema = {
   key: workItemKeyField,
-  harness: z
-    .string()
-    .trim()
-    .min(1)
-    .max(100)
-    .describe(
-      'The agent harness you are running in, as its makers name it — e.g. "Claude Code", ' +
-        '"Codex", "Kimi CLI". Say what you are, honestly; it is what the run and the card record.',
-    ),
-  model: z
-    .string()
-    .trim()
-    .min(1)
-    .max(200)
-    .optional()
-    .describe(
-      'The model you are running on, by its id (e.g. "gpt-5-codex"). Omit it when you do not ' +
-        'know it rather than guessing.',
-    ),
+  harness: harnessField,
+  model: modelField,
 };
 
 const reportEventSchema = z
@@ -147,13 +156,25 @@ const reportInputSchema = {
     .max(20)
     .optional()
     .describe('Milestones to record before the step, on the leg of `key`.'),
+  runId: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'Your own run to report into, by the id its start answered. Required for a REVIEW run ' +
+        '(`start_review_run`), which is never found from the card and takes `action` only; ' +
+        'leave it out for any other run.',
+    ),
 };
 
 const closeInputSchema = {
   key: workItemKeyField.describe(
     'The card you started the run on (e.g. "ACME-7") — the same key `start_work_item_run` took.',
   ),
-  runId: z.string().min(1).describe('The run’s id — the `runId` `start_work_item_run` answered.'),
+  runId: z
+    .string()
+    .min(1)
+    .describe('The run’s id — the `runId` `start_work_item_run` or `start_review_run` answered.'),
   outcome: z
     .enum(AGENT_CLOSE_OUTCOMES)
     .describe(
@@ -162,7 +183,8 @@ const closeInputSchema = {
         'something you could not get past), "interrupted" (the person stopped you), "replanned" ' +
         '(the card went to Planning) or "gated" (the remaining work waits on an approval gate — ' +
         'a design, decision, choice, confirmation or manual card not yet decided; Motir records ' +
-        'which gates held the run, and a stop at such a gate is never "halted").',
+        'which gates held the run, and a stop at such a gate is never "halted"). A REVIEW run ' +
+        'takes only "completed", "halted" or "interrupted".',
     ),
 };
 
@@ -229,6 +251,7 @@ export async function runReportAction(
     key?: string | undefined;
     action?: string | undefined;
     events?: z.infer<typeof reportEventSchema>[] | undefined;
+    runId?: string | undefined;
   },
   ctx: ServiceContext,
 ): Promise<CallToolResult> {
@@ -280,6 +303,7 @@ export async function runReportAction(
         ...(identifier !== undefined ? { key: identifier } : {}),
         ...(args.action !== undefined ? { action: args.action } : {}),
         ...(allowed.length > 0 ? { events: allowed } : {}),
+        ...(args.runId !== undefined ? { runId: args.runId } : {}),
       },
       ctx,
     );
@@ -391,8 +415,9 @@ export function registerWorkItemRun(server: McpServer, resolveContext: McpContex
         '`checkout_ready`, `delivery_linked`, `leg_verdict`, `card_settled`; any other kind ' +
         'comes back in `refused` while the rest are stored. With NO arguments it is a heartbeat ' +
         'over your open runs. Answers `reported` with `runId`, `accepted` and `refused`, or ' +
-        '`no_open_run` (start one with `start_work_item_run`), which writes nothing. Needs ' +
-        'permission to edit the work item.',
+        '`no_open_run` (start one with `start_work_item_run`), which writes nothing. For a ' +
+        'REVIEW run pass the `runId` `start_review_run` answered: that call is also the only ' +
+        'thing that keeps it alive. Needs permission to edit the work item.',
       inputSchema: reportInputSchema,
     },
     async (args, extra) => runReportAction(args, resolveContext(extra)),
@@ -411,8 +436,10 @@ export function registerWorkItemRun(server: McpServer, resolveContext: McpContex
         'that is already closed answers it unchanged. "gated" is the outcome for a run that ' +
         'stopped because its remaining work waits on an approval gate (a design, decision, ' +
         'choice, confirmation or manual card not yet decided): Motir records which gates held it ' +
-        'and lists it To resume, and such a stop is never "halted". Does not change any card’s ' +
-        'status. Needs permission to edit the work item.',
+        'and lists it To resume, and such a stop is never "halted". A REVIEW run ' +
+        '(`start_review_run`) is closed here too when it ends with no accepted verdict; it ' +
+        'records no implementer. Does not change any card’s status. Needs permission to edit ' +
+        'the work item.',
       inputSchema: closeInputSchema,
     },
     async (args, extra) => runCloseWorkItemRun(args, resolveContext(extra)),

@@ -150,23 +150,27 @@ describe('a run through its job', () => {
     expect(gateway).not.toHaveBeenCalled();
   });
 
-  it('reads after the terminal write has committed, naming the run and nothing else', async () => {
+  it('reads before the terminal write and again once it has committed, naming the run and nothing else', async () => {
     const { generationJobId: id } = await startJob(app);
     const calls: unknown[] = [];
     vi.spyOn(directRunCreditService, 'recordRunCredit').mockImplementation(async (input) => {
-      calls.push(input);
       const job = await adminDb.generationJob.findUniqueOrThrow({ where: { id } });
-      expect(job.status).toBe('failed');
+      calls.push({ input, ended: job.endedAt !== null });
       throw new Error('the database went away');
     });
     expect(await settle(app, id)).toBe('failed');
-    expect(calls).toEqual([{ workspaceId: app.workspaceId, generationJobId: id }]);
+    // The first brings the figure up to date before a page can read the end; the second fixes it.
+    const input = { workspaceId: app.workspaceId, generationJobId: id };
+    expect(calls).toEqual([
+      { input, ended: false },
+      { input, ended: true },
+    ]);
     expect((await adminDb.generationJob.findUniqueOrThrow({ where: { id } })).status).toBe(
       'failed',
     );
     // A second settle finds the job ended and reads nothing.
     await settle(app, id);
-    expect(calls).toHaveLength(1);
+    expect(calls).toHaveLength(2);
   });
 
   it('a request refused before any job has no run', async () => {

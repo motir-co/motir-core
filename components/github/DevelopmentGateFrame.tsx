@@ -1009,7 +1009,7 @@ export function DevelopmentGateFrame({
   const offRun = offPath?.itemReviewRun ? itemRunRef(offPath.itemReviewRun) : null;
   const offDoors = offPath?.viewerIsRouted ? reviewDoors : null;
   const offPart: ReactNode = !offPath ? null : offRun?.status === 'running' ? (
-    offRun.origin === 'instance' ? (
+    offRun.origin !== 'hosted' ? (
       <OwnAgentReviewingBand run={offRun} identifier={itemIdentifier} />
     ) : (
       <ReviewingBand run={offRun} count={count} />
@@ -1044,7 +1044,7 @@ export function DevelopmentGateFrame({
   const reviewBand: ReactNode = isAgentReview ? (
     gate.state === 'awaiting' ? (
       reviewInFlight && reviewRun ? (
-        reviewRun.origin === 'instance' ? (
+        reviewRun.origin !== 'hosted' ? (
           <OwnAgentReviewingBand run={reviewRun} identifier={itemIdentifier} />
         ) : (
           <ReviewingBand run={reviewRun} count={reviewCount} />

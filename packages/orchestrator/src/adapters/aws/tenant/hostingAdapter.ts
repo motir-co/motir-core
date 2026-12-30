@@ -141,6 +141,14 @@ export interface AwsHostingDeps {
    *  account not ready — on purpose, so nothing else deploys into it. Absent,
    *  `openUpstream` reaches only a ready account. */
   readonly handoverAccountOf?: (organizationId: string) => Promise<string | null>;
+  /** The organisation's network is about to be used (MOTIR-13738): restart its
+   *  idle period, and return only once no removal of it is being asked for
+   *  (`tenantNetworkSweepService.beginUse`). Required: without it the idle sweep
+   *  could delete a network a deploy has begun to use. */
+  readonly beginNetworkUse: (organizationId: string) => Promise<void>;
+  /** The organisation's network stands, told after every ensure of it
+   *  (MOTIR-13742): what failed for want of a removed network can be run again. */
+  readonly networkReady: (organizationId: string) => Promise<void>;
   /** The organisation a repository row belongs to. */
   readonly organizationOf: (repositoryId: string) => Promise<string>;
   /** Whether the repository is a customer repository (D1), which is never hosted. */
@@ -419,6 +427,8 @@ export function createAwsHostingDeployPort(deps: AwsHostingDeps): AwsHostingDepl
       organizationId,
       clients,
       runner: createStackRunner(clients.cloudformation, runnerOptions),
+      beginNetworkUse: () => deps.beginNetworkUse(organizationId),
+      networkReady: () => deps.networkReady(organizationId),
     };
   }
 
@@ -476,7 +486,7 @@ export function createAwsHostingDeployPort(deps: AwsHostingDeps): AwsHostingDepl
       return { appRef, pushNamespace };
     },
 
-    async ensurePushNamespace({ repositoryId, kind }) {
+    async ensurePushNamespace({ repositoryId, kind, pushFollows = true }) {
       await refuseCustomer(repositoryId);
       const pushNamespace = registryPushNamespace(repositoryId, kind);
       const account = await accountOf(repositoryId);
@@ -485,6 +495,13 @@ export function createAwsHostingDeployPort(deps: AwsHostingDeps): AwsHostingDepl
       if (!account) throw new RegistryNotReadyError(registryNames(repositoryId).stackName);
       const ids = await deps.githubIdsOf(repositoryId);
       if (!ids) throw new GithubRepositoryIdsMissingError(repositoryId);
+      // The push roles trust the GitHub OIDC provider in the network stack, so a
+      // push into an account whose idle network was removed needs it back first
+      // (MOTIR-13738). The roles themselves are made without it.
+      if (pushFollows) {
+        await ensureTenantNetwork(account);
+        log('network ensured', pushNamespace);
+      }
       const { outputs } = await ensureRegistry({
         runner: account.runner,
         organizationId: account.organizationId,

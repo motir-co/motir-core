@@ -46,6 +46,7 @@ function stubDeps(overrides: Partial<GitOffboardingDeps> = {}): {
       calls.uninstalled.push(id);
       return 'uninstalled';
     },
+    async refreshGitlabTokens() {},
     async removeGitlabWebhook(_token, projectId) {
       calls.webhooksRemoved.push(projectId);
     },

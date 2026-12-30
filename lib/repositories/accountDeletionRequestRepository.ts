@@ -35,6 +35,7 @@ export interface UpdateAccountDeletionRequestInput {
   status?: AccountDeletionRequest['status'];
   cancelledAt?: Date | null;
   completedAt?: Date | null;
+  lastError?: string | null;
 }
 
 export const accountDeletionRequestRepository = {
@@ -185,7 +186,8 @@ export const accountDeletionRequestRepository = {
    *     and so cannot be inside one). A crash between the two leaves a
    *     `completed` request whose workspaces still stand, and the first arm can
    *     never see it again. `lib/users/accountErasure.ts`'s
-   *     `ERASURE_RESUME_WINDOW_DAYS` is where the bound is argued.
+   *     `ERASURE_RESUME_WINDOW_DAYS` is where the bound is argued. A request
+   *     that RECORDED a failure is {@link findUnfinished}'s instead.
    *
    * ⚠️ `tx` REQUIRED, like every read here — the table is RLS-gated and the
    * sweep binds `app.system_admin` (the policy's other arm). On the `db`
@@ -203,7 +205,7 @@ export const accountDeletionRequestRepository = {
       where: {
         OR: [
           { status: 'scheduled', erasureDueAt: { lte: input.now } },
-          { status: 'completed', completedAt: { gte: input.resumeFloor } },
+          { status: 'completed', lastError: null, completedAt: { gte: input.resumeFloor } },
         ],
       },
       orderBy: [{ erasureDueAt: 'asc' }, { id: 'asc' }],
@@ -211,8 +213,29 @@ export const accountDeletionRequestRepository = {
     });
   },
 
-  /** Move one request to a terminal state (cancelled / completed). Write → `tx`
-   *  required. Keyed by `id` — the caller has just locked that row. */
+  /**
+   * `completed` requests whose workspaces are not all gone yet, by the failure
+   * they recorded and whatever their age (MOTIR-13739), least recently tried
+   * first.
+   *
+   * ⚠️ A READ OF ITS OWN, NOT A THIRD ARM of {@link findDueOrResumable}. That
+   * batch is ordered by deadline and these are the oldest deadlines there are,
+   * so enough of them would fill every tick and no newly due account would be
+   * erased. Each failed attempt writes the row, so `updatedAt` rotates them.
+   */
+  async findUnfinished(
+    take: number,
+    tx: Prisma.TransactionClient,
+  ): Promise<AccountDeletionRequest[]> {
+    return tx.accountDeletionRequest.findMany({
+      where: { status: 'completed', lastError: { not: null } },
+      orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
+      take,
+    });
+  },
+
+  /** Move one request to a terminal state (cancelled / completed), or
+   *  record how its post-commit half went. Write → `tx` required. Keyed by `id` — the caller has just locked that row. */
   async update(
     id: string,
     data: UpdateAccountDeletionRequestInput,

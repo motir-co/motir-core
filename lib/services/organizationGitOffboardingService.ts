@@ -1,3 +1,4 @@
+import type { GithubInstallation } from '@/generated/prisma/client';
 import { motirOwnedOrgLogins, ownedOrgTargetFor } from '@/lib/ciMetering/ownedOrgs';
 import type { GithubOrgTarget } from '@/lib/github/orgTarget';
 import { isMotirHostedOwner } from '@/lib/git/hostOwnership';
@@ -8,6 +9,7 @@ import { removeProjectWebhook } from '@/lib/gitlab/projectWebhook';
 import { decryptToken } from '@/lib/gitlab/tokenCrypto';
 import { githubInstallationRepository } from '@/lib/repositories/githubInstallationRepository';
 import { githubRepoRepository } from '@/lib/repositories/githubRepoRepository';
+import { gitlabConnectionService } from '@/lib/services/gitlabConnectionService';
 import { withSystemContext } from '@/lib/workspaces/context';
 
 // THE ORGANIZATION GIT OFFBOARDING (Story MOTIR-6306 · MOTIR-6397;
@@ -24,7 +26,8 @@ import { withSystemContext } from '@/lib/workspaces/context';
 //        it: this org's rows went in 1, and the installation passes to that org;
 //   3. every GitLab connection the org owns — Motir's project webhooks taken off
 //      and the stored tokens revoked (both best-effort), then the row, whose
-//      repository rows cascade.
+//      repository rows cascade. A project another connection still holds keeps
+//      its webhook: it has one, shared by every connection to it (MOTIR-13764).
 //
 // ⚠️ `isMotirHostedOwner` IS THE ONLY DISCRIMINATOR, and it is asserted PER
 // REPOSITORY immediately before the delete call (bug MOTIR-4892 is why nothing
@@ -72,6 +75,9 @@ export interface GitOffboardingCounts {
 export interface GitOffboardingDeps {
   deleteRepo: typeof repoDeletionClient.deleteRepo;
   uninstallInstallation: typeof appInstallationsClient.uninstallInstallation;
+  /** Make a GitLab connection's stored tokens current: they last about two hours, and an
+   *  erasure runs weeks after anyone last used the connection. */
+  refreshGitlabTokens: (installationId: string) => Promise<unknown>;
   removeGitlabWebhook: typeof removeProjectWebhook;
   revokeGitlabToken: typeof revokeToken;
   /** Every org Motir owns (MOTIR-8974) — the provisioning org and each fleet
@@ -85,6 +91,7 @@ export interface GitOffboardingDeps {
 const LIVE_DEPS: GitOffboardingDeps = {
   deleteRepo: (input) => repoDeletionClient.deleteRepo(input),
   uninstallInstallation: (id) => appInstallationsClient.uninstallInstallation(id),
+  refreshGitlabTokens: (id) => gitlabConnectionService.getAccessToken(id),
   removeGitlabWebhook: removeProjectWebhook,
   revokeGitlabToken: revokeToken,
   hostOwners: motirOwnedOrgLogins,
@@ -109,6 +116,84 @@ function readToken(encrypted: string | null): string | null {
   } catch {
     return null;
   }
+}
+
+/** The connection's tokens, made current first. When GitLab refuses the refresh, or the row
+ *  holds no refresh token, whatever is stored still gets its try. */
+async function currentGitlabTokens(
+  installation: GithubInstallation,
+  deps: GitOffboardingDeps,
+): Promise<{ accessToken: string | null; refreshToken: string | null }> {
+  const { installationId } = installation;
+  try {
+    await deps.refreshGitlabTokens(installationId);
+  } catch (err) {
+    console.error(`[git-offboarding] GitLab token refresh failed (${installationId})`, err);
+  }
+  // Read again: a refresh replaces both tokens.
+  const row =
+    (await withSystemContext((tx) =>
+      githubInstallationRepository.findByInstallationId(installationId, tx),
+    )) ?? installation;
+  return {
+    accessToken: readToken(row.accessTokenEncrypted),
+    refreshToken: readToken(row.refreshTokenEncrypted),
+  };
+}
+
+/** The projects of a GitLab connection whose Motir webhook nothing else needs. */
+async function listReleasedGitlabProjectIds(installation: GithubInstallation): Promise<string[]> {
+  return withSystemContext(async (tx) => {
+    const repos = await githubRepoRepository.listByInstallation(installation.id, tx);
+    const projectIds = repos.map((repo) => repo.repoId);
+    const stillNeeded = await githubRepoRepository.listGitlabProjectIdsConnectedElsewhere(
+      projectIds,
+      installation.installationId,
+      tx,
+    );
+    return projectIds.filter((id) => !stillNeeded.includes(id));
+  });
+}
+
+/** Take a GitLab connection off its host, best-effort, then delete its row. */
+async function offboardGitlabConnection(
+  installation: GithubInstallation,
+  deps: GitOffboardingDeps,
+): Promise<void> {
+  const { accessToken, refreshToken } = await currentGitlabTokens(installation, deps);
+  if (accessToken) {
+    for (const projectId of await listReleasedGitlabProjectIds(installation)) {
+      try {
+        await deps.removeGitlabWebhook(accessToken, projectId);
+      } catch (err) {
+        console.error(`[git-offboarding] GitLab webhook removal failed (${projectId})`, err);
+      }
+    }
+    await deps.revokeGitlabToken(accessToken);
+  }
+  if (refreshToken) await deps.revokeGitlabToken(refreshToken);
+  await withSystemContext((tx) =>
+    githubInstallationRepository.deleteByInstallationId(installation.installationId, tx),
+  );
+}
+
+/**
+ * Delete ONE Motir-hosted repository on GitHub, in its own org: a fleet account's
+ * repository through that account's installation (MOTIR-8974), any other through its
+ * mirror's. Shared with the single-workspace delete (`workspaceHostedRepositoryService`,
+ * MOTIR-13741). The caller has asserted `isMotirHostedOwner` and deletes the row after.
+ */
+export async function deleteHostedRepository(
+  repo: { owner: string; name: string },
+  mirrorInstallationId: string,
+  deps: Pick<GitOffboardingDeps, 'deleteRepo' | 'ownedOrgTarget'>,
+): Promise<void> {
+  const target = await deps.ownedOrgTarget(repo.owner);
+  await deps.deleteRepo({
+    installationId: target?.installationId ?? mirrorInstallationId,
+    owner: repo.owner,
+    repo: repo.name,
+  });
 }
 
 export const organizationGitOffboardingService = {
@@ -137,14 +222,7 @@ export const organizationGitOffboardingService = {
       }
       const onGithub = repo.provider === 'github';
       if (onGithub && isMotirHostedOwner(repo.owner, hostOwners)) {
-        // In the repository's own org: a fleet account's repository through that
-        // account's installation (MOTIR-8974).
-        const target = await deps.ownedOrgTarget(repo.owner);
-        await deps.deleteRepo({
-          installationId: target?.installationId ?? repo.installation.installationId,
-          owner: repo.owner,
-          repo: repo.name,
-        });
+        await deleteHostedRepository(repo, repo.installation.installationId, deps);
         counts.hostedReposDeleted += 1;
       } else {
         counts.customerRepoRowsRemoved += 1;
@@ -158,25 +236,7 @@ export const organizationGitOffboardingService = {
     );
     for (const installation of installations) {
       if (installation.provider === 'gitlab') {
-        const projectIds = await withSystemContext(async (tx) =>
-          (await githubRepoRepository.listByInstallation(installation.id, tx)).map((r) => r.repoId),
-        );
-        const accessToken = readToken(installation.accessTokenEncrypted);
-        if (accessToken) {
-          for (const projectId of projectIds) {
-            try {
-              await deps.removeGitlabWebhook(accessToken, projectId);
-            } catch (err) {
-              console.error(`[git-offboarding] GitLab webhook removal failed (${projectId})`, err);
-            }
-          }
-          await deps.revokeGitlabToken(accessToken);
-        }
-        const refreshToken = readToken(installation.refreshTokenEncrypted);
-        if (refreshToken) await deps.revokeGitlabToken(refreshToken);
-        await withSystemContext((tx) =>
-          githubInstallationRepository.deleteByInstallationId(installation.installationId, tx),
-        );
+        await offboardGitlabConnection(installation, deps);
         counts.gitlabConnectionsRemoved += 1;
         continue;
       }

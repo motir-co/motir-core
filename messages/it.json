@@ -6988,8 +6988,10 @@
       "errorDescription": "Si è verificato un errore durante il recupero delle aree di lavoro di questa organizzazione. Riprova.",
       "removeTitle": "Rimuovere {workspace}?",
       "removeDesc": "L’area di lavoro e tutto ciò che contiene verranno eliminati definitivamente: {projects, plural, one {# progetto} other {# progetti}} con i relativi elementi di lavoro, sprint e bacheche. {members, plural, one {# membro perde} other {# membri perdono}} l’accesso, ma {members, plural, one {resta} other {restano}} in {org}.",
-      "removeCodeIndex": "L’indice del codice che Motir ha creato dai repository di questa area di lavoro viene rimosso subito: la rimozione di un’area di lavoro non prevede un periodo di recupero.",
+      "removeCodeIndex": "I repository GitHub e GitLab connessi a {org} e l’indice del codice che Motir ha creato da essi restano all’organizzazione, per le sue altre aree di lavoro.",
+      "removeCodeIndexLastWorkspace": "Le connessioni GitHub e GitLab di {org} vengono rimosse insieme a questa area di lavoro, quindi i suoi repository non saranno più connessi a Motir.",
       "removeLastWorkspace": "Questa è l’unica area di lavoro di {org}. Dopo averla rimossa, l’organizzazione resterà senza aree di lavoro finché qualcuno non ne crea una.",
+      "removeHostedRepos": "<b>{count, plural, one {# repository ospitato da Motir} other {# repository ospitati da Motir}}</b> {count, plural, one {viene eliminato} other {vengono eliminati}}. Prendine prima il controllo per conservarne il codice.",
       "removeConfirmLabel": "Digita {workspace} per confermare",
       "removeConfirmButton": "Rimuovi area di lavoro",
       "removed": "{workspace} rimossa",
@@ -9414,14 +9416,13 @@
       "startPlan": "Avvia pianificazione",
       "startReplan": "Avvia ripianificazione",
       "starting": "Avvio in corso…",
-      "helpEmpty": "Vuoi aggiungere delle condizioni, come «solo l’API, niente UI»? Scrivile prima qui sotto e partiranno con l’avvio.",
-      "helpEmptyReplan": "Sai cosa non va? Scrivilo prima qui sotto e partirà con l’avvio.",
-      "helpTypedPlan": "Avvia la pianificazione con quello che hai scritto come condizioni aggiuntive. Invia fa lo stesso.",
-      "helpTypedReplan": "Avvia la ripianificazione con quello che hai scritto come condizioni aggiuntive. Invia fa lo stesso.",
+      "helpEmpty": "Hai una domanda o delle condizioni, come «solo l’API, niente UI»? Scrivile qui sotto. Non verrà pianificato nulla finché non confermi.",
+      "helpEmptyReplan": "Sai cosa non va o hai una domanda? Scrivilo qui sotto. Non verrà pianificato nulla finché non confermi.",
+      "helpTyped": "Motir AI legge prima il tuo messaggio. Una domanda riceve una risposta. Una modifica riceve un requisito da confermare.",
       "startedPlan": "Pianificazione avviata",
       "startedReplan": "Ripianificazione avviata",
-      "placeholderPlan": "Aggiungi condizioni (facoltativo)…",
-      "placeholderReplan": "Cosa non va? (facoltativo)…"
+      "placeholderPlan": "Chiedi o aggiungi condizioni (facoltativo)…",
+      "placeholderReplan": "Chiedi o di’ cosa non va (facoltativo)…"
     },
     "refusalSeed": {
       "heading": "{key} · {title}",
@@ -10655,6 +10656,7 @@
         "body": "Dopo l’autorizzazione, scegli quali progetti GitLab sincronizzare, direttamente qui in Motir e non in una schermata separata. Motir interviene solo sui progetti che colleghi e puoi scollegarli in qualsiasi momento."
       },
       "cta": "Collega GitLab",
+      "another": "Collega un altro account GitLab",
       "foot": "Verrai indirizzato su GitLab per l’autorizzazione, poi sceglierai i progetti qui."
     },
     "identity": {
@@ -17677,7 +17679,7 @@
       },
       "stale": {
         "subject": "È stata pubblicata una versione più recente mentre leggevi.",
-        "pullRequests": "Nuovi commit sono arrivati sulle pull request mentre leggevi.",
+        "pullRequests": "Le pull request sono cambiate mentre leggevi.",
         "criteria": "I criteri di accettazione sono stati modificati mentre leggevi.",
         "several": "Diverse cose sono cambiate mentre leggevi: {things}.",
         "next": "La tua decisione non è stata registrata. Guarda la versione attuale, poi decidi di nuovo.",
@@ -18671,7 +18673,13 @@
         "tag": "Revisione da eseguire",
         "reason": "<b>In attesa di una revisione.</b> La tua approvazione viene richiesta quando la revisione è superata.",
         "creditsNote": "Revisiona con l’agente Motir è pagato con i crediti IA della tua organizzazione. motir review viene eseguito nel tuo agente.",
-        "open": "Apri {key}: {sentence}"
+        "open": "Apri {key}: {sentence}",
+        "reviewingHosted": "<b>Revisione nell’agente Motir.</b> La tua approvazione viene richiesta quando la revisione è superata.",
+        "reviewingOwn": "<b>Revisione in {agent}.</b> La tua approvazione viene richiesta quando la revisione è superata.",
+        "reviewingOwnNoAgent": "<b>Revisione in un agente.</b> La tua approvazione viene richiesta quando la revisione è superata.",
+        "reviewingMeta": "Avviata <when></when> · <run>Vedi l’esecuzione</run>",
+        "reviewingRunName": "Vedi l’esecuzione della revisione di {key}",
+        "reviewingSentence": "Una revisione di <title>{name}</title> è in corso"
       },
       "dismiss": {
         "button": "Respingi la revisione",
@@ -18684,7 +18692,7 @@
         "cancel": "Annulla",
         "submitting": "Respingimento in corso…",
         "error": "Impossibile respingere la revisione. Non è cambiato nulla. Riprova.",
-        "stale": "Sono arrivati nuovi commit da quando hai letto questa revisione, quindi non è stato respinto nulla. Mostra la versione attuale e rileggila.",
+        "stale": "Le pull request dell'elemento di lavoro sono cambiate da quando hai letto questa revisione, quindi non è stato respinto nulla. Mostra la versione attuale e rileggila.",
         "already": "Questa revisione è già stata respinta. Mostra la versione attuale per vederla.",
         "notStanding": "Questa revisione non è più valida, quindi non c'è niente da respingere. Mostra la versione attuale.",
         "reread": "Mostra la versione attuale",
@@ -20262,6 +20270,44 @@
       },
       "listLabel": "Cronologia delle modifiche",
       "credits": "{count} crediti"
+    },
+    "activity": {
+      "label": "Attività della realizzazione",
+      "now": "Ora",
+      "stage": {
+        "reading_idea": "Lettura della tua idea.",
+        "designing_domain": "Definizione di ciò che serve alla tua app: elementi, schermate e azioni.",
+        "writing_schema": "Scrittura della struttura che conserva i tuoi dati.",
+        "writing_screens": "Scrittura delle schermate che userai.",
+        "finishing": "Completamento e salvataggio della tua app.",
+        "change_entities_schema": "Aggiornamento della struttura che conserva i tuoi dati.",
+        "change_screens": "Aggiornamento delle schermate che userai.",
+        "change_domain_logic": "Aggiornamento di ciò che fa la tua app: le sue azioni e quelle basate sull’IA."
+      }
+    },
+    "stop": {
+      "label": "Interrompi la realizzazione",
+      "confirmTitle": "Interrompere questa realizzazione?",
+      "confirmBody": "La realizzazione si ferma alla fine della fase in corso. Le fasi già completate e il loro costo vengono conservati.",
+      "confirmAction": "Interrompi la realizzazione",
+      "cancel": "Annulla",
+      "actionFailed": "L’interruzione non è riuscita. La realizzazione è ancora in corso.",
+      "retry": "Riprova",
+      "stoppedHeading": "Questa realizzazione è stata interrotta",
+      "stoppedFinished": "Fasi completate: {stages}.",
+      "stoppedFinishedNone": "Nessuna fase era ancora stata completata.",
+      "stoppedCost": "Spesi finora: {credits} crediti.",
+      "stoppedCostUnknown": "Spesi finora: non registrati.",
+      "stoppedBy": "Interrotta da {name}."
+    },
+    "checkIn": {
+      "title": "La realizzazione ha raggiunto l’80% del budget",
+      "body": "La realizzazione va in pausa alla fine della fase in corso e non spende nulla mentre attende. «Continua» riprende da dove si era fermata; «Concludi» salta le fasi rimanenti e completa ciò che esiste.",
+      "keepBuilding": "Continua",
+      "finishUp": "Concludi",
+      "pausedStatus": "In pausa, in attesa della tua risposta.",
+      "actionFailed": "La tua risposta non è stata inviata. La realizzazione è ancora in pausa.",
+      "retry": "Riprova"
     }
   },
   "expiredApp": {

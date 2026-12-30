@@ -46,7 +46,7 @@ import { CODE_GRAPH_FORWARD_DEADLINE_MS, codeGraphForwardWaitMs } from './codeGr
 //   step  pr-head-diff-v2     the host's two listings between the stamped head and
 //                             the live head, and the push-or-refresh decision over
 //                             them
-//   step  pr-handoff-v2       read the pull request once more, mint the URL at the
+//   step  pr-handoff-v3       read the pull request once more, mint the URL at the
 //                             head and hand off: ONE memo, holding only
 //                             `{ jobId, commitSha, handedAt }`, or why nothing was
 //                             handed off
@@ -93,6 +93,12 @@ import { CODE_GRAPH_FORWARD_DEADLINE_MS, codeGraphForwardWaitMs } from './codeGr
 // deferral), so the handoff step reads the pull request again just before it sends and
 // ends the run on one that is no longer open.
 //
+// ⚠️ A HEAD THAT MOVED SINCE THE MEMO IS NOT HANDED OFF (MOTIR-13766). That push has a run
+// of its own, which does not wait for this one. The code graph keeps one waiting request
+// per branch and the last to arrive wins, so sending the memo's commit after the newer
+// run's would move the branch back. The same read before the handoff compares the head's
+// ref and sha with the memo's, and a difference ends the run `head_moved`.
+//
 // ⚠️ THE CHANGED PATHS ARE TWO LISTINGS. GitHub's `listChangedFiles` is the
 // three-dot `compare/{base}...{head}` — what `head` changed since it left `base`.
 // For a default-branch push the stamped head is an ancestor and that is the whole
@@ -120,6 +126,8 @@ export type PrHeadSkipReason =
   | 'gone'
   | 'fork_head'
   | 'no_open_pull_request'
+  /** The branch was pushed after the live read; the newer push's run hands it off. */
+  | 'head_moved'
   /** The default branch published nothing in the whole wait (MOTIR-13710). */
   | 'default_branch_not_indexed';
 
@@ -148,7 +156,7 @@ type NotLiveReason = 'not_open' | 'draft' | 'gone' | 'fork_head';
 /** The handoff step's memo: the accepted job, or why nothing was handed off. */
 export type PrHeadHandoff =
   | ({ handed: true } & IndexHandoffMemo)
-  | { handed: false; reason: NotLiveReason | 'no_open_pull_request' };
+  | { handed: false; reason: NotLiveReason | 'no_open_pull_request' | 'head_moved' };
 
 /** The comparison step's memo: the push fields, or a refresh of the branch and why. */
 export type PrHeadComparison =
@@ -412,9 +420,11 @@ async function compareHead(
 
 /**
  * The handoff step's body: read the pull request again, end the run if it is no
- * longer open, then mint the source URL AT the head and hand off a branch head. The URL is the code-graph source door (MOTIR-12694), which the worker
- * resolves to a fresh archive link when it claims the job. The URL lives only in this function's scope; a `429 rate_limited` answer
- * defers from inside the step, unrecorded, so the next pass mints afresh.
+ * longer open or its head is no longer the one compared, then mint the source URL AT
+ * the head and hand off a branch head. The URL is the code-graph source door
+ * (MOTIR-12694), which the worker resolves to a fresh archive link when it claims the
+ * job. The URL lives only in this function's scope; a `429 rate_limited` answer defers
+ * from inside the step, unrecorded, so the next pass mints afresh.
  */
 async function handOff(
   data: CodeGraphPrHeadIndexData,
@@ -425,6 +435,9 @@ async function handOff(
   // `live` is a memo that a retry or a deferral can make hours old.
   const now = await readLiveHead(data, target);
   if (!now.open) return { handed: false, reason: now.reason };
+  if (now.headSha !== live.headSha || now.headRef !== live.headRef) {
+    return { handed: false, reason: 'head_moved' };
+  }
   const pullRequest: CodeGraphIndexPullRequest = {
     number: data.pullRequestNumber,
     state: 'open',
@@ -502,7 +515,7 @@ export const codeGraphPrHeadIndex = defineJob(
       compareHead(data, target, stampedHead, live.headSha),
     );
 
-    const handed = await ctx.step.run('pr-handoff-v2', () =>
+    const handed = await ctx.step.run('pr-handoff-v3', () =>
       handOff(data, target, live, comparison),
     );
     if (!handed.handed) return { handed: false, reason: handed.reason };

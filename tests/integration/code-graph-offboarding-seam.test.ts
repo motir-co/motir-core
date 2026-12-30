@@ -117,6 +117,7 @@ async function seedGitlab(workspaceId: string) {
     data: {
       installationId: `gitlab-ws-${workspaceId}`,
       workspaceId,
+      organizationId: await organizationIdOf(workspaceId),
       accountLogin: 'acme',
       accountType: 'User',
       provider: 'gitlab',
@@ -208,10 +209,13 @@ describe('each lifecycle trigger writes the scope §14.3 gives it', () => {
       actorUserId: owner.id,
       name: 'Core',
     });
-    await seedGitlab(workspace.id);
+    const conn = await seedGitlab(workspace.id);
 
     const before = Date.now();
-    await gitlabConnectionService.disconnect({ userId: owner.id, workspaceId: workspace.id });
+    await gitlabConnectionService.disconnect(
+      { userId: owner.id, workspaceId: workspace.id },
+      conn.id,
+    );
 
     const rows = await queueRows();
     expect(rows.map((r) => r.repoRef).sort()).toEqual(['acme/api', 'acme/web']);

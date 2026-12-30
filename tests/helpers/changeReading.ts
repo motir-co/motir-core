@@ -29,6 +29,7 @@ export function changeReading(
     failingStage: null,
     deploy: null,
     creditsSpent: null,
+    stoppedByName: null,
     canRetryDeploy: false,
     canRetryChange: false,
     ...over,

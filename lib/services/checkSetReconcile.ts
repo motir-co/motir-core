@@ -1,9 +1,14 @@
 import type { Prisma } from '@/generated/prisma/client';
 import { liveRowsAtLatestSha, type PrCheckRunSlice } from '@/lib/github/prCiState';
-import { liveCheckRows, type SuiteScopedCheckRow } from '@/lib/github/checkSuites';
+import {
+  heldCancelledRuns,
+  liveCheckRows,
+  type SuiteScopedCheckRow,
+} from '@/lib/github/checkSuites';
 import {
   readCommitActionsSuites,
   readCommitCheckRuns,
+  readCommitWorkflowRuns,
   type ReportedCheckRun,
 } from '@/lib/github/checkRuns';
 import { githubCheckRunRepository } from '@/lib/repositories/githubCheckRunRepository';
@@ -189,7 +194,37 @@ export async function readReportedCheckSet(args: {
     args.name,
     args.commitSha,
   );
-  return suites === null ? runs : [...runs, ...suites];
+  if (suites === null) return runs;
+  return [...runs, ...(await withWorkflowIdentity(args, runs, suites))];
+}
+
+/**
+ * Name the workflow behind each roll-up when the commit holds a run cancelled before its
+ * first check (MOTIR-13770) — a third round trip, paid at such a commit and at no other.
+ * An unanswered read leaves the roll-ups as they were: the workflow stays unknown, and
+ * the cancelled run holds the verdict.
+ */
+async function withWorkflowIdentity(
+  args: { installationId: string; owner: string; name: string; commitSha: string },
+  runs: ReportedCheckRun[],
+  suites: ReportedCheckRun[],
+): Promise<ReportedCheckRun[]> {
+  const reported = new Set(runs.map((run) => run.checkSuiteId));
+  if (!suites.some((s) => s.suiteCancelled === true && !reported.has(s.checkSuiteId))) {
+    return suites;
+  }
+  const workflows = await readCommitWorkflowRuns(
+    args.installationId,
+    args.owner,
+    args.name,
+    args.commitSha,
+  );
+  if (workflows === null) return suites;
+  const bySuite = new Map(workflows.map((workflow) => [workflow.checkSuiteId, workflow]));
+  return suites.map((suite) => {
+    const workflow = bySuite.get(suite.checkSuiteId);
+    return workflow ? { ...suite, workflow } : suite;
+  });
 }
 
 /** The commit's CHECK RUNS alone — for a reader that wants checks and never a
@@ -244,9 +279,13 @@ export async function readReportedCheckRuns(args: {
  * running is a set of terminal rows too. The To fix rebuild reads the marker, so a check that
  * starts later at that head answers the head's own verdict rather than an older commit's.
  *
- * Returns how many rows it created and how many it settled — both zero meaning
- * the recorded set was already whole and current, the answer in the healthy case — and
- * whether it confirmed the commit decided.
+ * ⚠️ AND IT RECORDS WHAT THE HOST SAYS ABOUT A CANCELLED RUN (MOTIR-13770): that a roll-up
+ * is one, and which workflow each run belongs to. Neither changes a conclusion. A commit a
+ * cancelled run still holds is NOT marked decided, so the sweep keeps asking about it.
+ *
+ * Returns how many rows it created, how many it settled and how many it identified — all
+ * zero meaning the recorded set was already whole and current, the answer in the healthy
+ * case — and whether it confirmed the commit decided.
  */
 export async function reconcileRecordedCheckSet(args: {
   pullRequestId: string;
@@ -254,7 +293,7 @@ export async function reconcileRecordedCheckSet(args: {
   reported: ReportedCheckRun[];
   recorded: { checkName: string; checkSuiteId: string; conclusion: string }[];
   tx: Prisma.TransactionClient;
-}): Promise<{ created: number; settled: number; decided: boolean }> {
+}): Promise<{ created: number; settled: number; identified: number; decided: boolean }> {
   const recordedByIdentity = new Map(
     args.recorded.map((row) => [identity(row.checkName, row.checkSuiteId), row]),
   );
@@ -265,10 +304,20 @@ export async function reconcileRecordedCheckSet(args: {
   // a terminal one here would make this read a second writer of a verdict the
   // webhook owns. A finished one still SETTLES the pending row this created —
   // the lost-completion arm below — which is why the reader reports it at all.
+  //
+  // ⚠️ AND ONE FINISHED ROLL-UP IS CREATED TOO: A RUN CANCELLED BEFORE ITS FIRST CHECK
+  // (MOTIR-13770). It has no check row that could stand for it, so until its own delivery
+  // lands the recorded set would read whole and green without it, and the card would be
+  // promoted over a workflow that never ran. Its delivery converges on the row created here.
+  const reportedChecks = new Set(
+    args.reported.filter((run) => run.suiteAggregate !== true).map((run) => run.checkSuiteId),
+  );
   const missing = args.reported.filter(
     (run) =>
       !recordedByIdentity.has(identity(run.checkName, run.checkSuiteId)) &&
-      (run.suiteAggregate !== true || run.conclusion === 'pending'),
+      (run.suiteAggregate !== true ||
+        run.conclusion === 'pending' ||
+        (run.suiteCancelled === true && !reportedChecks.has(run.checkSuiteId))),
   );
   const created = await githubCheckRunRepository.createMissing(
     missing.map((run) => ({
@@ -277,6 +326,7 @@ export async function reconcileRecordedCheckSet(args: {
       checkName: run.checkName,
       checkSuiteId: run.checkSuiteId,
       ...(run.suiteAggregate === true ? { suiteAggregate: true } : {}),
+      ...(run.suiteCancelled === true ? { suiteCancelled: true } : {}),
       conclusion: run.conclusion,
       // A finished run's own finish time, so a late pending delivery about it is
       // ordered against the row this writes exactly as against a webhook's (MOTIR-10456).
@@ -313,9 +363,12 @@ export async function reconcileRecordedCheckSet(args: {
       checkSuiteId: run.checkSuiteId,
       conclusion: run.conclusion,
       conclusionAt: run.completedAt,
+      ...(run.suiteCancelled === true ? { suiteCancelled: true } : {}),
     })),
     args.tx,
   );
+
+  const identified = await identifyCancelledRuns(args);
 
   // Decided only when the host has nothing running AND the recorded set agrees once the
   // writes above landed: a commit status (the legacy API, which this read does not cover)
@@ -327,13 +380,38 @@ export async function reconcileRecordedCheckSet(args: {
       args.commitSha,
       args.tx,
     );
-    if (shaSetClaimsComplete(recorded)) {
+    const held = heldCancelledRuns(liveCheckRows(recorded)).length > 0;
+    if (shaSetClaimsComplete(recorded) && !held) {
       await githubPullRequestRepository.markCiDecided(args.pullRequestId, args.commitSha, args.tx);
       decided = true;
     }
   }
 
-  return { created, settled, decided };
+  return { created, settled, identified, decided };
+}
+
+/** Write what the host says about the commit's cancelled runs and the workflows behind its
+ *  roll-ups (MOTIR-13770). Nothing to say, the ordinary case, writes nothing. */
+async function identifyCancelledRuns(args: {
+  pullRequestId: string;
+  commitSha: string;
+  reported: ReportedCheckRun[];
+  tx: Prisma.TransactionClient;
+}): Promise<number> {
+  const { pullRequestId, commitSha, reported, tx } = args;
+  const marked = await githubCheckRunRepository.markSuitesCancelled(
+    pullRequestId,
+    commitSha,
+    reported.filter((run) => run.suiteCancelled === true).map((run) => run.checkSuiteId),
+    tx,
+  );
+  const named = await githubCheckRunRepository.identifyWorkflows(
+    pullRequestId,
+    commitSha,
+    reported.flatMap((run) => (run.workflow ? [run.workflow] : [])),
+    tx,
+  );
+  return marked + named;
 }
 
 /** One pull request's commit to re-read from the host, with what the read needs. */
@@ -356,7 +434,7 @@ export interface CheckSetReReadTarget {
  * workspace. A network read inside `withSystemContext` would hold a connection open on
  * GitHub's latency.
  *
- * Answers whether the recorded set CHANGED (a row created or settled) — `false` when the
+ * Answers whether the recorded set CHANGED (a row created, settled or identified) — `false` when the
  * host could not be reached (`null`), which leaves the set exactly as recorded.
  */
 export async function reReadCheckSetFromHost(
@@ -381,7 +459,7 @@ export async function reReadCheckSetFromHost(
       tx,
     });
   });
-  return wrote.created + wrote.settled > 0;
+  return wrote.created + wrote.settled + wrote.identified > 0;
 }
 
 /**

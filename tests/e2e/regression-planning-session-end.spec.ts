@@ -40,6 +40,7 @@ import { workspacesService } from '@/lib/services/workspacesService';
 import { projectsService } from '@/lib/services/projectsService';
 import { addToProjectAs } from '../helpers/workspaceRoleFixtures';
 import en from '@/messages/en.json';
+import { cardConversation } from './_helpers/card-planning';
 
 test.describe.configure({ timeout: 240_000 });
 
@@ -51,7 +52,6 @@ const held = en.approvalGate.statusHeld;
 const workspace = (page: Page) => page.getByRole('dialog', { name: /plan/i });
 const rail = (page: Page) => page.getByRole('complementary', { name: 'Motir AI' });
 const composer = (page: Page) => rail(page).getByRole('textbox');
-const entrance = (page: Page) => page.getByRole('main').getByTestId('work-item-plan-entrance');
 const endMarker = (page: Page) => rail(page).getByTestId('planning-session-end');
 const failedClosed = (page: Page) => rail(page).getByTestId('planning-failed-closed');
 const startSlot = (page: Page) => rail(page).getByTestId('planning-session-ended');
@@ -131,9 +131,7 @@ async function sessionRow(id: string) {
 
 /** Open *Plan with AI* from the card, and prove the overlay MOUNTED first. */
 async function openFromCard(page: Page, key: string): Promise<void> {
-  await page.goto(`/items/${key}`);
-  await expect(entrance(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
-  await entrance(page).click();
+  await page.goto(cardConversation(key));
   await page.waitForURL(overlayOpen);
   await expect(workspace(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
   await expect(rail(page)).toBeVisible();

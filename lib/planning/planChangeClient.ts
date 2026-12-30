@@ -587,6 +587,10 @@ export async function submitAskTurn(
   /** Grill me switched on BEFORE the session existed (MOTIR-11801): rides only the
    *  send with no `sessionId`, and the session that send starts is created on. */
   grillMe = false,
+  /** The cards the conversation is FOR, the primary first (MOTIR-13780): the turn was
+   *  typed in the box a card's Plan / Re-plan button opened, so it lands on the
+   *  conversation about those cards and plans nothing without a Confirm. */
+  targetKeys: readonly string[] = [],
 ): Promise<AskSubmitResponse | AskRedirectResponse> {
   return post<AskSubmitResponse | AskRedirectResponse>(
     '/api/ai/ask',
@@ -598,6 +602,7 @@ export async function submitAskTurn(
       ...(seedGateId && !sessionId ? { seedGateId } : {}),
       ...(anchorKey ? { anchorKey } : {}),
       ...(grillMe && !sessionId ? { grillMe: true } : {}),
+      ...(targetKeys.length > 0 ? { targetKeys } : {}),
     },
     signal,
   );

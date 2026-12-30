@@ -17,8 +17,10 @@ import type { GitlabSelectableProjectDTO } from '@/lib/dto/gitlab';
 // Server Actions for the GitLab settings surface (Story 7.23 · MOTIR-1478, moved to the ORG tier by MOTIR-4680). HTTP/
 // transport layer (CLAUDE.md 4-layer): read the session + workspace context, call
 // exactly ONE service method, revalidate. No db.* / $transaction here — the
-// service owns those. GitLab connections are WORKSPACE-scoped (unlike GitHub's
-// user identity), so every action resolves the acting member's active workspace.
+// service owns those. GitLab connections are the ORGANISATION's
+// (MOTIR-13764), so every action resolves the acting member's active workspace and the
+// service resolves the organisation from it. A connection id comes from the client, and the
+// service answers one that is not the organisation's as absent.
 //
 // The list/connect actions return a typed result the client picker (Panel 2b)
 // renders — a `kind` discriminator the client translates via `useTranslations`,
@@ -37,17 +39,20 @@ export type ProjectActionError =
   | 'organization_closing';
 
 /**
- * Disconnect the workspace's whole GitLab connection. The settings page is a
+ * Disconnect one of the organisation's GitLab connections. The settings page is a
  * Server Component read straight from the service, so a `revalidatePath` re-runs
- * the read and the page flips to the not-connected panel (the page-state
+ * the read and the page drops the account (the page-state
  * contract's server-surface case — no client island to tick).
  */
-export async function disconnectGitlabAction(): Promise<void> {
+export async function disconnectGitlabAction(connectionId: string): Promise<void> {
   const session = await getSession();
   if (!session) redirect('/sign-in');
   const ctx = await getWorkspaceContext();
   if (!ctx) return;
-  await gitlabConnectionService.disconnect({ userId: ctx.userId, workspaceId: ctx.workspaceId });
+  await gitlabConnectionService.disconnect(
+    { userId: ctx.userId, workspaceId: ctx.workspaceId },
+    connectionId,
+  );
   revalidatePath(GITLAB_SETTINGS_PATH);
 }
 
@@ -57,7 +62,9 @@ export async function disconnectGitlabAction(): Promise<void> {
  * `error: 'unavailable'` (the picker shows the reconnect hint). Not revalidating:
  * a read, and the picker holds the result in client state.
  */
-export async function listGitlabProjectsAction(): Promise<
+export async function listGitlabProjectsAction(
+  connectionId: string,
+): Promise<
   { ok: true; projects: GitlabSelectableProjectDTO[] } | { ok: false; error: ProjectActionError }
 > {
   const session = await getSession();
@@ -65,10 +72,10 @@ export async function listGitlabProjectsAction(): Promise<
   const ctx = await getWorkspaceContext();
   if (!ctx) return { ok: false, error: 'not_connected' };
   try {
-    const projects = await gitlabConnectionService.listSelectableProjects({
-      userId: ctx.userId,
-      workspaceId: ctx.workspaceId,
-    });
+    const projects = await gitlabConnectionService.listSelectableProjects(
+      { userId: ctx.userId, workspaceId: ctx.workspaceId },
+      connectionId,
+    );
     return { ok: true, projects };
   } catch (err) {
     if (err instanceof GitlabConnectionNotFoundError) return { ok: false, error: 'not_connected' };
@@ -78,11 +85,12 @@ export async function listGitlabProjectsAction(): Promise<
 }
 
 /**
- * Connect one GitLab project to the workspace (persist the selection). The
+ * Connect one GitLab project to the organisation (persist the selection). The
  * projects card is server-rendered, so on success we `revalidatePath` and the
  * client also `router.refresh()`es — the new row appears.
  */
 export async function connectGitlabProjectAction(
+  connectionId: string,
   repoId: string,
 ): Promise<{ ok: true } | { ok: false; error: ProjectActionError }> {
   const session = await getSession();
@@ -92,6 +100,7 @@ export async function connectGitlabProjectAction(
   try {
     await gitlabConnectionService.connectProject(
       { userId: ctx.userId, workspaceId: ctx.workspaceId },
+      connectionId,
       repoId,
     );
     revalidatePath(GITLAB_SETTINGS_PATH);

@@ -14,6 +14,16 @@ import {
 // shares it; no app or release destroy deletes it. The runner's look-before-act
 // makes a second ensure, for this repository or another, a no change.
 //
+// WHEN IT GOES (MOTIR-13738): it is billed whether or not anything runs in it, so
+// Motir's hourly sweep (`tenantNetworkSweepService`, through `networkRemoval.ts`)
+// deletes it from an account that has held no release and no database for the
+// whole idle period (`TENANT_NETWORK_IDLE_MS`, 7 days). Nothing else deletes it.
+// The next ensure builds it again. Every ensure first calls the account's
+// `beginNetworkUse`, which restarts that period and waits out a removal being
+// asked for at that moment, so the sweep never deletes a network a deploy has
+// begun to use; a delete already running is waited for by the runner, which then
+// creates the stack.
+//
 // It also carries the account's FRONT DOOR (MOTIR-11846): a CloudFront
 // distribution whose VPC origin is the internal load balancer, the `https`
 // address a container release is reached at. The load balancer admits only
@@ -32,6 +42,11 @@ export interface TenantAccountContext {
   readonly organizationId: string;
   readonly clients: TenantClients;
   readonly runner: StackRunner;
+  /** Told before the network is ensured, so the idle sweep leaves it alone
+   *  (`AwsHostingDeps.beginNetworkUse`). A teardown ensures none and passes none. */
+  readonly beginNetworkUse?: () => Promise<void>;
+  /** Told once the network stands (`AwsHostingDeps.networkReady`). */
+  readonly networkReady?: () => Promise<void>;
 }
 
 /** The network stack's outputs, as plain values. */
@@ -83,8 +98,9 @@ export function stackOutput(
   return value;
 }
 
-/** The account's network, applied once. */
+/** The account's network, applied once — and again after the idle sweep removed it. */
 export async function ensureTenantNetwork(account: TenantAccountContext): Promise<TenantNetwork> {
+  await account.beginNetworkUse?.();
   const prefixListId = await account.clients.ec2.managedPrefixListId(
     CLOUDFRONT_ORIGIN_FACING_PREFIX_LIST,
   );
@@ -98,6 +114,7 @@ export async function ensureTenantNetwork(account: TenantAccountContext): Promis
     },
     tags: { [TAG_ORGANIZATION]: account.organizationId, [TAG_REPOSITORY]: SHARED_REPOSITORY_TAG },
   });
+  await account.networkReady?.();
   const read = (output: string) => stackOutput(NETWORK_STACK_NAME, outputs, output);
   const list = (output: string) => read(output).split(',');
   return {

@@ -1,9 +1,6 @@
+import { reviewAgentNameOf } from '@/lib/agentReview/reviewAgentName';
 import type { ApprovalGate, Prisma } from '@/generated/prisma/client';
-import {
-  gateIdOfReviewRunKey,
-  reviewItemRunKeyPrefix,
-  reviewRunKeyPrefix,
-} from '@/lib/agentReview/reviewRunKey';
+import { reviewItemRunKeyPrefix } from '@/lib/agentReview/reviewRunKey';
 import { REVIEW_NO_VERDICT_REASON } from '@/lib/agentReview/reviewState';
 import type { WorkItemDeliveryWithChecks } from '@/lib/repositories/workItemDeliveryRepository';
 
@@ -50,8 +47,8 @@ export interface ItemReviewRunRow {
   dispatchRunId: string;
   /** {@link REVIEW_NO_VERDICT_REASON} on `could_not_run`; null while in flight. */
   reason: string | null;
-  /** The run itself — who opened it, when, and in whose agent (`instance`) or Motir's
-   *  (`hosted`) — so the review part can say what is reviewing (MOTIR-11948). */
+  /** The run itself — who opened it, when, and in whose agent (`instance`, or `local` for
+   *  the `motir review` skill, MOTIR-13771) or Motir's (`hosted`) — so the review part can say what is reviewing (MOTIR-11948). */
   origin: 'hosted' | 'instance' | 'local';
   startedAt: Date;
   createdById: string | null;
@@ -191,29 +188,6 @@ export const reviewStateRepository = {
   },
 
   /**
-   * Which of these `agent_review` gates have a hosted review run IN FLIGHT — every review
-   * run of a gate is opened under `agent-review:<gateId>:…` (`reviewRunKey.ts`).
-   */
-  async listGateIdsWithRunningReview(
-    workspaceId: string,
-    gateIds: readonly string[],
-    tx: Prisma.TransactionClient,
-  ): Promise<Set<string>> {
-    if (gateIds.length === 0) return new Set();
-    const runs = await tx.dispatchRun.findMany({
-      where: {
-        workspaceId,
-        status: 'running',
-        OR: gateIds.map((id) => ({ idempotencyKey: { startsWith: reviewRunKeyPrefix(id) } })),
-      },
-      select: { idempotencyKey: true },
-    });
-    return new Set(
-      runs.map((run) => gateIdOfReviewRunKey(run.idempotencyKey)).filter((id) => id !== null),
-    );
-  },
-
-  /**
    * THE REVIEWS WITH NO GATE of a set of items, each at one version (Story MOTIR-11941 ·
    * MOTIR-11952; `approval-gates.md` §12.18) — every such run is opened under
    * `reviewItemRunKeyPrefix(workItemId, version)`. Per item, the LATEST run under its prefix
@@ -222,9 +196,13 @@ export const reviewStateRepository = {
    * entry after one that submitted a verdict — so a later run under a new request id is
    * what the answer follows.
    *
+   * ⚠️ A RUNNING review answers `in_flight` whatever gate or version its key names
+   * (MOTIR-13771): a review goes on after a push, and it is the item's one review either way.
+   * Only an ENDED run is matched on the version, because one that ended on earlier commits
+   * says nothing about these.
+   *
    * TWO QUERIES for the whole page, whatever its size: the runs, then the verdict events of
-   * the ended latest runs. `workspaceId` is in the `where` as well as the RLS binding, as
-   * {@link listGateIdsWithRunningReview} has it.
+   * the ended latest runs. `workspaceId` is in the `where` as well as the RLS binding.
    */
   async listItemReviewRuns(
     workspaceId: string,
@@ -237,11 +215,15 @@ export const reviewStateRepository = {
       workItemId: item.workItemId,
       prefix: reviewItemRunKeyPrefix(item.workItemId, item.subjectVersion),
     }));
+    const ofItems = { workItemId: { in: items.map((item) => item.workItemId) } };
     const runs = await tx.dispatchRun.findMany({
       where: {
         workspaceId,
         command: 'review',
-        OR: prefixes.map(({ prefix }) => ({ idempotencyKey: { startsWith: prefix } })),
+        OR: [
+          ...prefixes.map(({ prefix }) => ({ idempotencyKey: { startsWith: prefix } })),
+          { status: 'running', cards: { some: ofItems } },
+        ],
       },
       select: {
         id: true,
@@ -250,13 +232,18 @@ export const reviewStateRepository = {
         origin: true,
         startedAt: true,
         createdById: true,
+        agent: true,
         agentInstance: { select: { name: true } },
+        cards: { where: ofItems, select: { workItemId: true } },
       },
       orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
     });
     const latest = new Map<string, (typeof runs)[number]>();
     for (const { workItemId, prefix } of prefixes) {
-      const run = runs.find((r) => r.idempotencyKey?.startsWith(prefix));
+      const run =
+        runs.find(
+          (r) => r.status === 'running' && r.cards.some((card) => card.workItemId === workItemId),
+        ) ?? runs.find((r) => r.idempotencyKey?.startsWith(prefix));
       if (run) latest.set(workItemId, run);
     }
     const ended = [...latest.values()].filter((run) => run.status !== 'running').map((r) => r.id);
@@ -277,7 +264,7 @@ export const reviewStateRepository = {
         origin: run.origin,
         startedAt: run.startedAt,
         createdById: run.createdById,
-        agentName: run.agentInstance?.name ?? null,
+        agentName: reviewAgentNameOf(run),
       };
       if (run.status === 'running') {
         out.set(workItemId, { state: 'in_flight', reason: null, ...facts });

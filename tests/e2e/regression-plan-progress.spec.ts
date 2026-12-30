@@ -208,7 +208,7 @@ test('a plan is followed from the Workbench Planning tab back to its canvas, its
 
   await chapter('Ask Motir AI for a plan — two cards are drafted at once', async () => {
     await openFromCard(page, seed.storyKey);
-    planId = await askFromCard(page, seed.reader.email, 'Split the progress work into cards.');
+    planId = await askFromCard(page, seed.reader.email);
     run = await hostedRunOf(planId, ctx);
     // Nothing proposed yet: the marker reads the design's *Starting…*.
     await expect(views(page)).toBeVisible({ timeout: FIRST_PAINT_MS });

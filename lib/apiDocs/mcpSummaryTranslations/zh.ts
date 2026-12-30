@@ -466,6 +466,12 @@ export const zh: McpSummaryTranslations = {
     summary: '启动一个计划中的 Sprint，使其成为项目的当前 Sprint。',
     source: "Start a planned sprint, making it the project's active one.",
   },
+  start_review_run: {
+    summary:
+      '说明你自己对一个工作项的评审已经开始，并注明你的 harness 和 model，使该工作项显示正在评审。它不认领任何内容，也不更改状态。',
+    source:
+      'Say your own review of a card has begun, naming your harness and model, so the card shows it is being reviewed. It claims nothing and moves no status.',
+  },
   start_work_item_run: {
     summary:
       '为你持有的工作项开启你自己的运行，注明你的 harness 和 model，使其显示在 Runs 和该工作项上。',

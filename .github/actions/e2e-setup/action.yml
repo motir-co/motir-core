@@ -38,20 +38,48 @@ runs:
   using: composite
   steps:
     - uses: ./.github/actions/pnpm
+    # Three steps a cache, not `./.github/actions/cache`: nested in this action, that
+    # one would never save (see its description).
+    - name: Bound the restore
+      uses: ./.github/actions/cache/bound
+      with:
+        path: node_modules
+        key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
     - name: Cache node_modules
-      id: cache-node-modules-e2e
+      id: restore-node-modules-e2e
+      continue-on-error: true
       uses: actions/cache@v4
       with:
         path: node_modules
         key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
+    - name: Settle the restore
+      id: cache-node-modules-e2e
+      uses: ./.github/actions/cache/settle
+      with:
+        outcome: ${{ steps.restore-node-modules-e2e.outcome }}
+        cache-hit: ${{ steps.restore-node-modules-e2e.outputs.cache-hit }}
+    - name: Bound the restore
+      uses: ./.github/actions/cache/bound
+      with:
+        path: |
+          node_modules/.prisma
+          node_modules/@prisma/client
+        key: ${{ runner.os }}-prisma-client-${{ hashFiles('prisma/schema.prisma') }}
     - name: Cache Prisma client
-      id: cache-prisma-e2e
+      id: restore-prisma-e2e
+      continue-on-error: true
       uses: actions/cache@v4
       with:
         path: |
           node_modules/.prisma
           node_modules/@prisma/client
         key: ${{ runner.os }}-prisma-client-${{ hashFiles('prisma/schema.prisma') }}
+    - name: Settle the restore
+      id: cache-prisma-e2e
+      uses: ./.github/actions/cache/settle
+      with:
+        outcome: ${{ steps.restore-prisma-e2e.outcome }}
+        cache-hit: ${{ steps.restore-prisma-e2e.outputs.cache-hit }}
     - run: pnpm install --frozen-lockfile
       shell: bash
       if: steps.cache-node-modules-e2e.outputs.cache-hit != 'true'
@@ -112,12 +140,24 @@ runs:
     # @playwright/test bump invalidates it; the OS apt deps aren't cacheable,
     # so we still run install-deps on a hit (fast) and the full --with-deps
     # download only on a miss.
+    - name: Bound the restore
+      uses: ./.github/actions/cache/bound
+      with:
+        path: ~/.cache/ms-playwright
+        key: ${{ runner.os }}-playwright-${{ hashFiles('pnpm-lock.yaml') }}
     - name: Cache Playwright browsers
-      id: playwright-cache
+      id: restore-playwright
+      continue-on-error: true
       uses: actions/cache@v4
       with:
         path: ~/.cache/ms-playwright
         key: ${{ runner.os }}-playwright-${{ hashFiles('pnpm-lock.yaml') }}
+    - name: Settle the restore
+      id: playwright-cache
+      uses: ./.github/actions/cache/settle
+      with:
+        outcome: ${{ steps.restore-playwright.outcome }}
+        cache-hit: ${{ steps.restore-playwright.outputs.cache-hit }}
     # MOTIR-1679 (the actual root cause): the GitHub ubuntu-24.04 runner image
     # preconfigures packages.microsoft.com apt sources (azure-cli + MS prod).
     # Those repos intermittently serve a BROKEN InRelease signature

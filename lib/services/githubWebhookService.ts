@@ -294,18 +294,18 @@ export type GithubWebhookResult =
   | MergeGroupResult;
 
 /**
- * The PREVIEW LIFECYCLE's share of a delivery (Story MOTIR-5766 · MOTIR-5776):
- * a pull request's head or close, a preview-image run's completion. It runs
- * BESIDE the event's own handler, never instead of it, and best-effort: a
- * failure here must not fail the status sync or the CI meter on the same
- * delivery, and the reaper finishes whatever a lost transition left.
+ * The PREVIEW LIFECYCLE's share of a `pull_request` delivery (Story MOTIR-5766 ·
+ * MOTIR-5776): a new head or a close. It runs BESIDE the event's own handler,
+ * never instead of it, and best-effort: a failure here must not fail the status
+ * sync on the same delivery, and the reaper finishes whatever a lost transition
+ * left. (A preview-image run is not best-effort: see the `workflow_run` case.)
  */
-async function runPreviewLifecycle(eventType: string, run: () => Promise<unknown>): Promise<void> {
+async function runPreviewPullRequest(body: Record<string, unknown>): Promise<void> {
   try {
-    await run();
+    await previewLifecycleService.onPullRequest(body);
   } catch (err) {
     console.error('[githubWebhookService] preview lifecycle failed; delivery acked', {
-      eventType,
+      eventType: 'pull_request',
       error: err instanceof Error ? err.message : 'unknown',
     });
   }
@@ -357,9 +357,7 @@ export const githubWebhookService = {
       case 'installation_repositories':
         return this.handleInstallationRepositories(body);
       case 'pull_request': {
-        await runPreviewLifecycle('pull_request', () =>
-          previewLifecycleService.onPullRequest(body),
-        );
+        await runPreviewPullRequest(body);
         const result = await this.handlePullRequest(body, deliveryId);
         // AFTER the handling, so its early returns and its answer stay as they are; it
         // never throws (MOTIR-12056).
@@ -391,9 +389,12 @@ export const githubWebhookService = {
         // delivery's result, a completed `production-image` run of a Motir
         // repository also starts its release (MOTIR-10031), and a
         // `preview-image` run moves its pull request's preview (MOTIR-5776).
-        await runPreviewLifecycle('workflow_run', () => previewLifecycleService.onImageRun(body));
         const metered = await this.handleWorkflowRun(body);
         await this.handleProductionImageRun(body);
+        // LAST, and its failure fails the delivery (MOTIR-13779): how a preview's
+        // image run ended is told once and the reaper cannot learn it, so the inbox
+        // has to run the delivery again. The two above find their work done then.
+        await previewLifecycleService.onImageRun(body);
         return metered;
       }
       case 'workflow_job':

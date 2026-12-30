@@ -2,10 +2,11 @@ import type { Prisma } from '@/generated/prisma/client';
 import { dispatchRunRepository } from '@/lib/repositories/dispatchRunRepository';
 
 // ONE REVIEW OF AN ITEM AT A TIME, ACROSS EVERY DOOR (Story MOTIR-11941 · MOTIR-11945;
-// `approval-gates.md` §12.18). Two doors open a review run — *Review with Motir agent* (a
-// hosted run) and *Review in my agent* (a run in the person's own agent) — and each keys its
-// run differently: a hosted press by its attempt number, an own-agent press by the person's
-// request key. A deterministic key collapses two presses of ONE door; it cannot collapse a
+// `approval-gates.md` §12.18). Three doors open a review run — *Review with Motir agent* (a
+// hosted run), *Review in my agent* (a run in one of the person's My agents) and the
+// `motir review` skill (a run its own session reports, MOTIR-13771) — and each keys its run
+// differently: a hosted press by its attempt number, an own-agent press by the person's
+// request key, a skill's by its session and a random attempt. A deterministic key collapses two presses of ONE door; it cannot collapse a
 // press of each door, nor two own-agent presses with different request keys. So every review
 // open decides and inserts under one lock on the ITEM:
 //
@@ -15,7 +16,8 @@ import { dispatchRunRepository } from '@/lib/repositories/dispatchRunRepository'
 //      answers that run (`created: false`);
 //   3. otherwise any RUNNING `review` run with a leg on the item refuses the open.
 //
-// Called from `dispatchRunService.open`'s `beforeOpen`, inside the open's own transaction,
+// Called from `dispatchRunService.open`'s `beforeOpen`, or by `skillReviewRunService.start`
+// ahead of its insert — either way inside the open's own transaction,
 // so the lock is released by the commit that makes the new run visible to the next open.
 
 /**

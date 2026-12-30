@@ -1,7 +1,16 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, screen } from '@testing-library/react';
+import de from '@/messages/de.json';
 import en from '@/messages/en.json';
+import es from '@/messages/es.json';
+import fr from '@/messages/fr.json';
+import itCatalog from '@/messages/it.json';
+import ja from '@/messages/ja.json';
+import ko from '@/messages/ko.json';
+import nl from '@/messages/nl.json';
+import pl from '@/messages/pl.json';
+import pt from '@/messages/pt.json';
 import zh from '@/messages/zh.json';
 import { CODE_GRAPH_RETENTION_WINDOW_DAYS } from '@/lib/codeGraph/offboarding';
 import { renderWithIntl } from '../helpers/renderWithIntl';
@@ -28,14 +37,19 @@ vi.mock('@/app/(authed)/_project-actions', () => ({ archiveProjectAction: vi.fn(
 
 afterEach(cleanup);
 
+const catalogs = { de, en, es, fr, it: itCatalog, ja, ko, nl, pl, pt, zh };
+
 // ── 1. the copy exists, in both catalogs ─────────────────────────────────────
 
 describe('every surface with a code graph discloses what happens to it', () => {
   const surfaces = [
     { name: 'project archive', get: (m: typeof en) => m.settings.archive.modalCodeIndex },
-    // The workspace-tier delete moved to the org Workspaces card's REMOVE (MOTIR-6312),
-    // and its immediate-no-recovery sentence moved with it.
+    // The workspace-tier delete moved to the org Workspaces card's REMOVE (MOTIR-6312).
     { name: 'workspace remove', get: (m: typeof en) => m.orgAdmin.workspaces.removeCodeIndex },
+    {
+      name: 'last workspace remove',
+      get: (m: typeof en) => m.orgAdmin.workspaces.removeCodeIndexLastWorkspace,
+    },
     { name: 'GitHub repo selection', get: (m: typeof en) => m.github.repos.codeIndex },
   ];
 
@@ -49,7 +63,7 @@ describe('every surface with a code graph discloses what happens to it', () => {
 
 // ── 2. ⚠️ the two arms say DIFFERENT things ──────────────────────────────────
 
-describe('the windowed arms and the immediate arm do not read alike', () => {
+describe('the windowed arms and the workspace-remove arm do not read alike', () => {
   it('the windowed surfaces interpolate the window and never hardcode it', () => {
     // The failure this prevents is one level down from the decision itself: a
     // duration written into a translation string will not move when the constant
@@ -64,19 +78,30 @@ describe('the windowed arms and the immediate arm do not read alike', () => {
     }
   });
 
-  it('the WORKSPACE-REMOVE copy promises no window at all', () => {
-    // A workspace delete is a hard cascade with no surface left to undo into, so
-    // it has no grace period. Copy that flattened the two arms into one
-    // reassuring sentence would promise a recovery window that does not exist for
-    // the most destructive action the product offers — worse than saying nothing,
-    // because the user would rely on it.
-    const message = en.orgAdmin.workspaces.removeCodeIndex;
-    expect(message).toMatch(/immediately/i);
-    expect(message).not.toContain('{days}');
-    expect(message).not.toMatch(/\b\d+\s*days?\b/);
+  it.each(Object.entries(catalogs))(
+    'the WORKSPACE-REMOVE copy names the organization that keeps the index, and no window (%s)',
+    (_locale, catalog) => {
+      // A code graph belongs to the ORGANIZATION (MOTIR-4657), so removing one of
+      // its workspaces removes no index, now or later. A window here would be one
+      // that never runs out.
+      const { removeCodeIndex, removeCodeIndexLastWorkspace } = catalog.orgAdmin.workspaces;
+      for (const message of [removeCodeIndex, removeCodeIndexLastWorkspace]) {
+        expect(message).toContain('{org}');
+        expect(message).toContain('GitHub');
+        // GitLab's projects are handed over too (MOTIR-13764).
+        expect(message).toContain('GitLab');
+        expect(message).not.toContain('{days}');
+        expect(message).not.toMatch(/\d/);
+      }
+    },
+  );
 
-    expect(zh.orgAdmin.workspaces.removeCodeIndex).toContain('立即');
-    expect(zh.orgAdmin.workspaces.removeCodeIndex).not.toContain('{days}');
+  it('the WORKSPACE-REMOVE copy never says the index is removed', () => {
+    // The sentence that was TRUE while a graph belonged to a project (MOTIR-13765).
+    expect(en.orgAdmin.workspaces.removeCodeIndex).toMatch(/code index .* stay with/);
+    expect(en.orgAdmin.workspaces.removeCodeIndex).not.toMatch(/immediately|removed/i);
+    expect(zh.orgAdmin.workspaces.removeCodeIndex).toContain('保留');
+    expect(zh.orgAdmin.workspaces.removeCodeIndex).not.toContain('删除');
   });
 
   it('the archive copy no longer claims the archive deletes nothing', () => {

@@ -502,6 +502,12 @@ export const pt: McpSummaryTranslations = {
     summary: 'Inicie uma Sprint planejada, tornando-a a ativa do Projeto.',
     source: "Start a planned sprint, making it the project's active one.",
   },
+  start_review_run: {
+    summary:
+      'Diga que a sua própria revisão de um item de trabalho começou, nomeando seu harness e modelo, para que o item mostre que está sendo revisado. Não reserva nada e não muda nenhum status.',
+    source:
+      'Say your own review of a card has begun, naming your harness and model, so the card shows it is being reviewed. It claims nothing and moves no status.',
+  },
   start_work_item_run: {
     summary:
       'Abra sua própria Execução de um item de trabalho que você detém, nomeando seu harness e modelo, para que apareça em Execuções e no item de trabalho.',

@@ -211,7 +211,10 @@ export const hostedRepositoryRemovalService = {
       try {
         // Only on a repository Motir holds: a taken-over one is the person's,
         // and Motir does not touch its settings (the apps it runs still go).
-        if (holding === 'motir') await previewEnablementService.disable(rowId);
+        // The push namespace stays recorded, so a retry can still name its app.
+        if (holding === 'motir') {
+          await previewEnablementService.disable(rowId, { keepPushNamespace: true });
+        }
         await previewLifecycleService.teardownRepository(rowId, {
           pushNamespace: row.previewPushNamespace,
         });

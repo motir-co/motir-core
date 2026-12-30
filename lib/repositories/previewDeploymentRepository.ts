@@ -32,6 +32,8 @@ export type PreviewDeploymentPatch = Partial<
     | 'neonProjectId'
     | 'neonBranchId'
     | 'githubDeploymentId'
+    | 'announcedDeploymentId'
+    | 'imageRerunRunId'
   >
 >;
 
@@ -122,6 +124,39 @@ export const previewDeploymentRepository = {
       data: patch,
     });
     return rows[0] ?? null;
+  },
+
+  /**
+   * Give a row the GitHub deployment made for its head, whatever its state: the
+   * one status posted next must find it. Null, with nothing written, once the row
+   * is on another head or already has a deployment.
+   */
+  async attachDeployment(
+    id: string,
+    made: { headSha: string; githubDeploymentId: string },
+    tx: Prisma.TransactionClient,
+  ): Promise<PreviewDeployment | null> {
+    const rows = await tx.previewDeployment.updateManyAndReturn({
+      where: { id, headSha: made.headSha, githubDeploymentId: null },
+      data: { githubDeploymentId: made.githubDeploymentId },
+    });
+    return rows[0] ?? null;
+  },
+
+  /**
+   * The image run `runId` a `building` row waits on is being run again: the row
+   * waits on it no more, and its head has had its one re-run (MOTIR-13742). Writes
+   * nothing once the row waits on another run, or on none.
+   */
+  async finishImageRerun(
+    id: string,
+    rerun: { runId: string; headSha: string },
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    await tx.previewDeployment.updateMany({
+      where: { id, state: 'building', headSha: rerun.headSha, imageRerunRunId: rerun.runId },
+      data: { imageRerunRunId: null, imageRerunSha: rerun.headSha },
+    });
   },
 
   /**

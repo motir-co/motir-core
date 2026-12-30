@@ -10,9 +10,10 @@ import { PREVIEW_START_POLL_MS, PREVIEW_START_POLLS } from '@/lib/services/previ
 
 /**
  * One effect of a committed transition: the deployment and its `in_progress`
- * (`announce`), the `failure` of a build that did not push (`report_failure`), or
- * a closed preview's teardown. Each re-reads the row and acts only while it is in
- * the state that ordered it, so a redelivered or overtaken event does nothing.
+ * (`announce`), the `success` of a ready preview (`report_ready`), the `failure`
+ * of a failed one (`report_failure`), or a closed preview's teardown. Each
+ * re-reads the row and acts only while it is in the state that ordered it, so a
+ * redelivered or overtaken event does nothing.
  */
 export const previewEffect = defineJob(
   {
@@ -32,8 +33,9 @@ export const previewEffect = defineJob(
  * Start a head's release and wait for its health check — a BOUNDED wait of
  * `PREVIEW_START_POLLS` × `PREVIEW_START_POLL_MS`, each sleep the engine's durable
  * yield so a waiting start holds no worker slot, each read its own memoized step
- * so a resume never deploys twice. Then settle: `ready` + `success`, or `failed` +
- * `failure`. A start the job never settles (a lost worker) is the reaper's.
+ * so a resume never deploys twice. Then settle the row `ready` or `failed`; the
+ * status GitHub shows is posted by the `previewEffect` that move queues. A start
+ * the job never settles (a lost worker) is the reaper's.
  */
 export const previewStart = defineJob(
   {

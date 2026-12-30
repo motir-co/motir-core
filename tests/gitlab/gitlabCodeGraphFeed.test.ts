@@ -9,6 +9,7 @@ import { githubInstallationRepository } from '@/lib/repositories/githubInstallat
 import { githubRepoRepository } from '@/lib/repositories/githubRepoRepository';
 import { encryptToken } from '@/lib/gitlab/tokenCrypto';
 import { withSystemContext } from '@/lib/workspaces/context';
+import { gitlabConnectionRowId } from '../helpers/gitlabConnection';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 import { spyOnJobDispatch, dispatchedEvents } from '../helpers/jobs';
@@ -215,7 +216,11 @@ describe('gitlabConnectionService — connect → full code-graph index (MOTIR-1
     stubProjects();
     const sendSpy = spySend();
 
-    await gitlabConnectionService.connectProject(ctx, PROJECT_ID);
+    await gitlabConnectionService.connectProject(
+      ctx,
+      await gitlabConnectionRowId(ctx.workspaceId),
+      PROJECT_ID,
+    );
 
     // The row is persisted…
     const repo = await withSystemContext((tx) =>
@@ -240,7 +245,11 @@ describe('gitlabConnectionService — connect → full code-graph index (MOTIR-1
     stubProjects();
     const sendSpy = spySend();
 
-    await gitlabConnectionService.connectProject(ctx, PROJECT_ID);
+    await gitlabConnectionService.connectProject(
+      ctx,
+      await gitlabConnectionRowId(ctx.workspaceId),
+      PROJECT_ID,
+    );
 
     expect(callsFor(sendSpy, 'system.code-graph-index')).toHaveLength(0);
   });
