@@ -307,10 +307,13 @@ describe('an account that is leaving, or not there yet', () => {
   });
 });
 
-describe('when the network was missing (MOTIR-13742)', () => {
+describe('when the network was missing (MOTIR-13742, MOTIR-13775)', () => {
   it('runs from the removal to the next ensure, and is kept until the next removal', async () => {
     const t = await idleTenant();
-    expect(await row(t)).toMatchObject({ networkMissingSince: null, networkReadyAt: null });
+    expect(await row(t)).toMatchObject({
+      networkMissingSince: null,
+      networkReadyAt: expect.any(Date),
+    });
     clock += TENANT_NETWORK_IDLE_MS;
     const removedAt = now();
     await sweep();
@@ -342,7 +345,7 @@ describe('when the network was missing (MOTIR-13742)', () => {
 
   it.each([
     ['no account', null, 0, false],
-    ['a network never removed', { missing: null, ready: null }, 0, false],
+    ['a network never seen missing', { missing: null, ready: null }, 0, false],
     ['a network not back yet', { missing: 0, ready: null }, 9_000, true],
     ['a start before it came back', { missing: 0, ready: 5_400 }, 4_000, true],
     ['a start in the second it came back', { missing: 0, ready: 5_400 }, 5_000, false],
@@ -361,11 +364,48 @@ describe('when the network was missing (MOTIR-13742)', () => {
     ).toBe(missing);
   });
 
-  it('marks nothing for an account whose network was never removed', async () => {
+  it('runs from the pass that finds a ready account never had one, to its first deploy', async () => {
     const t = await tenant();
-    const before = await row(t);
-    await tenantNetworkSweepService.networkReady(t.organizationId);
-    expect(await row(t)).toEqual(before);
+    const seenAt = now();
+    expect(await sweepOne()).toBe('no_network');
+    expect(await row(t)).toMatchObject({ networkMissingSince: seenAt, networkReadyAt: null });
+    clock += HOUR;
+    expect(await sweepOne()).toBe('no_network');
+    expect((await row(t)).networkMissingSince).toEqual(seenAt);
+
+    await deploy(t);
+    const built = await row(t);
+    expect(built.networkReadyAt).toEqual(expect.any(Date));
+    expect(networkWasMissing(built, now())).toBe(false);
+  });
+
+  it('is not marked by a pass that read the account before a deploy built the network', async () => {
+    const t = await tenant();
+    const outcome = await sweepOne({
+      read: async (accountId) => {
+        const reading = await removal().read(accountId);
+        await deploy(t);
+        return reading;
+      },
+    });
+    expect(outcome).toBe('no_network');
+    expect(networkOf(t)).toBe('CREATE_COMPLETE');
+    const after = await row(t);
+    expect(after.networkMissingSince).toBeNull();
+    expect(networkWasMissing(after, new Date(T0))).toBe(false);
+  });
+
+  it('is not marked while the network stands, in use or idle', async () => {
+    const t = await idleTenant();
+    await adminDb.hostingTenantAccount.update({
+      where: { id: t.id },
+      data: { networkReadyAt: null },
+    });
+    expect(await sweepOne()).toBe('idle');
+    expect((await row(t)).networkMissingSince).toBeNull();
+    await deploy(t);
+    expect(await sweepOne()).toBe('in_use');
+    expect((await row(t)).networkMissingSince).toBeNull();
   });
 });
 

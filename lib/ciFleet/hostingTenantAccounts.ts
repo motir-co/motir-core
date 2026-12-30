@@ -124,9 +124,9 @@ export const TENANT_NETWORK_IDLE_MS = 7 * 24 * 60 * 60_000;
 
 /**
  * Whether something that started at `startedAt` found the account's network gone:
- * the idle sweep removed it and it is not back yet, or it came back only after
- * that (MOTIR-13742). Always false for an account whose network was never
- * removed. GitHub's times are whole seconds, so the return is compared as one: a
+ * none was ever built (MOTIR-13775) or the idle sweep removed it, and it does not
+ * stand yet, or did only after that (MOTIR-13742). Always false for an account
+ * whose network was never seen missing. GitHub's times are whole seconds, so the return is compared as one: a
  * start in the very second the network came back did not miss it.
  */
 export function networkWasMissing(

@@ -581,8 +581,9 @@ export const previewLifecycleService = {
       // A `failed` row takes a SUCCESS for its head: the workflow was run again
       // and the image is there now — what an AWS preview whose first push came
       // before the account's network was back needs (MOTIR-13738).
-      // So does one that failed because the network was gone, and is to be run
-      // again once it is back (MOTIR-13742): the head's first such run only.
+      // So does one that failed because the account had no network, removed or
+      // never built, and is to be run again once it stands (MOTIR-13742,
+      // MOTIR-13775): the head's first such run only.
       if (!row || row.headSha !== event.headSha) return { outcome: 'stale' as const };
       const rerunRunId =
         event.rawConclusion === 'failure' &&
@@ -695,8 +696,9 @@ export const previewLifecycleService = {
   /**
    * The workflow is about to push this head's image as a role that trusts the
    * GitHub OIDC provider in the account's network stack, which an idle AWS account
-   * has given up (MOTIR-13738). Nothing else asks for the network until an image
-   * has been pushed, so an announce brings it back, and so does each retry of it.
+   * has given up (MOTIR-13738) and a new one never had (MOTIR-13775). Nothing else
+   * asks for the network until an image has been pushed, so an announce brings it
+   * up, and so does each retry of it.
    */
   async restorePushNetwork(row: PreviewDeployment, subject: Subject): Promise<void> {
     if (!isEnabled(subject) || subject.hostingTarget !== 'aws') return;

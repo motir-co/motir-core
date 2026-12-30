@@ -7,6 +7,7 @@ import { resetDatabaseFakes } from '@/lib/orchestrator/database';
 import { getHostingDeployPort, resetHostingFakes } from '@/lib/orchestrator/hosting';
 import { knownFailureReason } from '@/lib/preview/failureReason';
 import { PREVIEW_IMAGE_WORKFLOW_PATH } from '@/lib/preview/lifecycleEvents';
+import { hostingTenantAccountService } from '@/lib/services/hostingTenantAccountService';
 import { previewLifecycleService } from '@/lib/services/previewLifecycleService';
 import { projectRepoSetService } from '@/lib/services/projectRepoSetService';
 import { tenantNetworkSweepService } from '@/lib/services/tenantNetworkSweepService';
@@ -20,7 +21,8 @@ import { captureJobEvents, JobTestEngine, type CapturedJobEvent } from '../helpe
 // fails, and Motir runs it again once the network is back. The deploy port is the
 // orchestrator's fake, whose push namespace takes the network's return with it as
 // the AWS adapter does; GitHub is `fetch`, serving ONE workflow run whose attempts
-// start and end as each test says.
+// start and end as each test says. An account that never had a network is the same
+// case (MOTIR-13775).
 
 const ORG = 'motir-projects';
 const REPO = 'acme-web';
@@ -314,7 +316,9 @@ describe('the first pull request after the network was removed', () => {
     await drain();
     expect((await preview()).state).toBe('failed');
 
-    await adminDb.hostingTenantAccount.updateMany({ data: { networkMissingSince: at(5) } });
+    await adminDb.hostingTenantAccount.updateMany({
+      data: { networkMissingSince: at(5), networkReadyAt: null },
+    });
     expect(await ends('failure', at(6))).toMatchObject({ outcome: 'building' });
     await drain();
     expect(reruns).toBe(1);
@@ -322,9 +326,63 @@ describe('the first pull request after the network was removed', () => {
   });
 });
 
+describe('the first pull request in an account that never had a network (MOTIR-13775)', () => {
+  /** Neither the account's bring-up nor its previews' switch builds one. */
+  const arrivals: [string, () => Promise<void>][] = [
+    [
+      'an account that has just become ready',
+      async () => {
+        await adminDb.hostingTenantAccount.updateMany({ data: { state: 'bootstrapping' } });
+        await hostingTenantAccountService.runReconcile({
+          now: () => at(-60),
+          bootstrap: async () => undefined as never,
+          checkQuotas: async () => undefined as never,
+        });
+      },
+    ],
+    [
+      'an account that was ready before, once the sweep has seen it has none',
+      async () => {
+        await tenantNetworkSweepService.runSweep({
+          now: () => at(-60),
+          aws: async () => ({
+            read: async () => ({ usedBy: [], network: null }),
+            requestDelete: async () => null,
+          }),
+        });
+      },
+    ],
+  ];
+
+  it.each(arrivals)('%s: gets a healthy preview with no push', async (_what, arrive) => {
+    await repository('aws', false);
+    await arrive();
+    await push('opened');
+    expect(await ends('failure', at(1))).toMatchObject({ outcome: 'building' });
+    await drain();
+    expect(reruns).toBe(1);
+    expect(await ends('success', at(21))).toMatchObject({ outcome: 'starting' });
+    await drain();
+    expect((await preview()).state).toBe('ready');
+    expect(statuses).toEqual(['in_progress', 'success']);
+  });
+
+  it.each(arrivals)('%s: is run again once per head', async (_what, arrive) => {
+    await repository('aws', false);
+    await arrive();
+    await push('opened');
+    await ends('failure', at(1));
+    await drain();
+    expect(await ends('failure', at(21))).toMatchObject({ outcome: 'failed' });
+    await drain();
+    expect(reruns).toBe(1);
+    expect(statuses).toEqual(['in_progress', 'failure']);
+  });
+});
+
 describe('a failure that is not for want of the network', () => {
   it.each([
-    ['an account whose network was never removed', false, 'failure', 1, {}],
+    ['an account whose network stands', false, 'failure', 1, {}],
     ['a run that started after the network came back', true, 'failure', 21, {}],
     ['a run that was cancelled', true, 'cancelled', 1, {}],
     ['a run that cannot be named', true, 'failure', 1, { id: null }],
