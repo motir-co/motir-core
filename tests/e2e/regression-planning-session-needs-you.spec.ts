@@ -27,6 +27,7 @@ import { seedPlanningAnchorTree, PLANNING_ANCHOR_PASSWORD } from './_helpers/pla
 import { E2E_CORE_CALLBACK_SECRET } from './_helpers/log-bug-as-ai';
 import type { AiJobsFixture, PlanJobOutcome, SubmittedJob } from '@/lib/test-ai-jobs-mock';
 import en from '@/messages/en.json';
+import { startFromCard } from './_helpers/card-planning';
 
 test.describe.configure({ timeout: 300_000 });
 
@@ -131,18 +132,6 @@ async function closeOverlay(page: Page): Promise<void> {
   await expect(workspace(page)).toHaveCount(0);
 }
 
-/** Send a turn from a CARD — the 200 of the plan route is the submit accepted. */
-async function sendFromCard(page: Page, text: string): Promise<void> {
-  const sent = page.waitForResponse(
-    (r) =>
-      /\/api\/work-items\/[^/]+\/ai\/plan$/.test(new URL(r.url()).pathname) &&
-      r.request().method() === 'POST',
-  );
-  await composer(page).fill(text);
-  await rail(page).getByRole('button', { name: 'Send' }).click();
-  expect((await sent).status()).toBe(200);
-}
-
 const plannerTurnRecorded = (page: Page) =>
   page.waitForResponse(
     (r) =>
@@ -182,7 +171,7 @@ test('a planning session that needs you waits, and a failed attempt resumes the 
     queuePlan({ status: 'succeeded', turn: { message: 'One thing first.', question: QUESTION } });
     await openFromCard(page, seed.storyKey);
     const recorded = plannerTurnRecorded(page);
-    await sendFromCard(page, 'Split this story so the canvas can ship alone.');
+    await startFromCard(page);
     expect((await recorded).status()).toBe(200);
     questionSessionId = (await latestSession()).id;
     await closeOverlay(page);
@@ -264,7 +253,7 @@ test('a planning session that needs you waits, and a failed attempt resumes the 
       },
     });
     await openFromCard(page, seed.subtaskKey);
-    await sendFromCard(page, 'Break this subtask down.');
+    await startFromCard(page);
     failedJob = planSubmits().at(-1)!;
     expect(failedJob.readBackToken).toBeTruthy();
     const plan = await adminDb.plan.findFirstOrThrow({ where: { sourceJobId: failedJob.jobId! } });

@@ -11,7 +11,14 @@ import {
   readSessionId,
 } from '../plan-change/_errors';
 import { enforceAiRateLimit } from '@/lib/rateLimit/aiGuard';
-import { PlanSeedNotApplicableError } from '@/lib/planChange/errors';
+import { PlanSeedNotApplicableError, TooManyPlanChangeTargetsError } from '@/lib/planChange/errors';
+
+/** The cards a turn's conversation is for: blanks dropped, absent reads as none. */
+function readTargetKeys(raw: unknown): string[] | 'invalid' {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw) || !raw.every((key) => typeof key === 'string')) return 'invalid';
+  return raw.map((key: string) => key.trim()).filter((key) => key.length > 0);
+}
 
 // POST /api/ai/ask — the project conversation's ONE DOOR for a user turn
 // (Story MOTIR-1343 · MOTIR-1819; contract in
@@ -42,6 +49,11 @@ import { PlanSeedNotApplicableError } from '@/lib/planChange/errors';
 //   thread, the key is resolved through the keyed read (triage included) and
 //   browse-gated in the service, and an unknown / foreign / hidden key is the
 //   planning-anchor route's no-existence-leak 404. A non-string is a 400.
+//   A new turn may carry `targetKeys` (MOTIR-13780): the cards the conversation is FOR,
+//   the primary first, sent by the box a card's Plan / Re-plan button opens. Unlike
+//   `anchorKey` they decide WHICH conversation the turn lands on, the caller's one about
+//   those cards, and nothing is planned from the turn without a Confirm. Each key is
+//   resolved and gated as `anchorKey` is; anything but an array of strings is a 400.
 //   A new turn may carry `attachmentIds` (MOTIR-7484; `guide-turn-files.md`
 //   A3.2): DATA like `anchorKey`, legal only on a GUIDE conversation named by
 //   `sessionId` — anywhere else the whole turn is a 400 before anything is
@@ -96,6 +108,7 @@ export async function POST(req: Request): Promise<Response> {
     sessionId?: unknown;
     seedGateId?: unknown;
     anchorKey?: unknown;
+    targetKeys?: unknown;
     attachmentIds?: unknown;
     runJobId?: unknown;
     planId?: unknown;
@@ -121,6 +134,14 @@ export async function POST(req: Request): Promise<Response> {
     typeof body.anchorKey === 'string' && body.anchorKey.trim().length > 0
       ? body.anchorKey.trim()
       : undefined;
+
+  const targetKeys = readTargetKeys(body.targetKeys);
+  if (targetKeys === 'invalid') {
+    return NextResponse.json(
+      { code: 'BAD_REQUEST', error: '`targetKeys` must be a list of work-item keys.' },
+      { status: 400 },
+    );
+  }
 
   try {
     if (typeof body.turnId === 'string' && body.turnId.length > 0) {
@@ -169,6 +190,7 @@ export async function POST(req: Request): Promise<Response> {
       ...(sessionId ? { sessionId } : {}),
       ...(seedGateId && !sessionId ? { seedGateId } : {}),
       ...(anchorKey ? { anchorKey } : {}),
+      ...(targetKeys.length > 0 ? { targetKeys } : {}),
       ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
       ...(body.grillMe === true && !sessionId ? { grillMe: true } : {}),
     });
@@ -178,6 +200,10 @@ export async function POST(req: Request): Promise<Response> {
     // scope (MOTIR-6435) — the same one-body 422 the anchored plan route answers.
     if (err instanceof PlanSeedNotApplicableError) {
       return NextResponse.json({ code: 'SEED_NOT_APPLICABLE' }, { status: 422 });
+    }
+    // Too many cards is a malformed request, as on the anchored plan route.
+    if (err instanceof TooManyPlanChangeTargetsError) {
+      return NextResponse.json({ code: err.code, error: err.message }, { status: 400 });
     }
     const mapped = mapPlanChangeError(err);
     if (mapped) return mapped;

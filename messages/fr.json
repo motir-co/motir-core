@@ -9416,14 +9416,13 @@
       "startPlan": "Lancer la planification",
       "startReplan": "Lancer la replanification",
       "starting": "Lancement…",
-      "helpEmpty": "Vous voulez ajouter des conditions, comme « seulement l’API, pas d’UI » ? Saisissez-les d’abord ci-dessous, elles partiront avec le lancement.",
-      "helpEmptyReplan": "Vous savez ce qui ne va pas ? Saisissez-le d’abord ci-dessous, il partira avec le lancement.",
-      "helpTypedPlan": "Lance la planification avec votre saisie comme conditions supplémentaires. Envoyer fait de même.",
-      "helpTypedReplan": "Lance la replanification avec votre saisie comme conditions supplémentaires. Envoyer fait de même.",
+      "helpEmpty": "Vous avez une question, ou des conditions comme « seulement l’API, pas d’UI » ? Saisissez-les ci-dessous. Rien n’est planifié à partir de là avant votre confirmation.",
+      "helpEmptyReplan": "Vous savez ce qui ne va pas, ou vous avez une question ? Saisissez-le ci-dessous. Rien n’est planifié à partir de là avant votre confirmation.",
+      "helpTyped": "Motir AI lit d’abord votre message. Une question reçoit une réponse. Un changement reçoit une exigence à confirmer.",
       "startedPlan": "Planification lancée",
       "startedReplan": "Replanification lancée",
-      "placeholderPlan": "Ajouter des conditions (facultatif)…",
-      "placeholderReplan": "Qu’est-ce qui ne va pas ? (facultatif)…"
+      "placeholderPlan": "Posez une question ou ajoutez des conditions (facultatif)…",
+      "placeholderReplan": "Posez une question ou dites ce qui ne va pas (facultatif)…"
     },
     "refusalSeed": {
       "heading": "{key} · {title}",

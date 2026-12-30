@@ -101,7 +101,7 @@ export async function routeJobStream(page: Page, sse: SseFrameServer): Promise<v
   });
 }
 
-/** Ask from the card's composer and wait for the run's stream to reach the frame
+/** Start from the card (or answer in its open conversation) and wait for the run's stream to reach the frame
  *  server. The door's 200 is "the session holds this turn and its job is
  *  submitted". */
 export async function askFromCard(
@@ -116,8 +116,18 @@ export async function askFromCard(
       r.request().method() === 'POST',
   );
   const connected = sse.nextConnection();
-  await composer.fill(text);
-  await composer.press('Enter');
+  // The box a card's Plan button opens plans on its bare Start, never on typed text
+  // (MOTIR-13780); on a conversation already under way the text is the turn.
+  const rail = page.getByRole('complementary', { name: 'Motir AI' });
+  const inStartBox =
+    new URL(page.url()).searchParams.has('planAsk') &&
+    (await rail.getByTestId('conversation-user-turn').count()) === 0;
+  if (inStartBox) {
+    await rail.getByTestId('plan-start-confirm').click();
+  } else {
+    await composer.fill(text);
+    await composer.press('Enter');
+  }
   const res = await answered;
   if (res.status() !== 200) throw new Error(`the plan door answered ${res.status()}`);
   await connected;

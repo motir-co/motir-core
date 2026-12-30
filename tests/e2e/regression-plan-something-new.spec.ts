@@ -28,6 +28,7 @@ import { signIn } from './_helpers/shell-session';
 import { seedPlanningAnchorTree, PLANNING_ANCHOR_PASSWORD } from './_helpers/planning-anchor-seed';
 import { latestPlanningSession } from './_helpers/planChangeConversation';
 import en from '@/messages/en.json';
+import { cardConversation } from './_helpers/card-planning';
 
 test.describe.configure({ timeout: 240_000 });
 
@@ -39,7 +40,6 @@ const dialogCopy = restart.dialog;
 const workspace = (page: Page) => page.getByRole('dialog', { name: /plan/i });
 const rail = (page: Page) => page.getByRole('complementary', { name: 'Motir AI' });
 const composer = (page: Page) => rail(page).getByRole('textbox');
-const entrance = (page: Page) => page.getByRole('main').getByTestId('work-item-plan-entrance');
 const orb = (page: Page) => page.getByRole('button', { name: 'Motir AI', exact: true });
 const calloutPanel = (page: Page) => page.getByRole('dialog', { name: 'Motir AI' });
 const control = (page: Page) => rail(page).getByTestId('planning-restart-control');
@@ -129,9 +129,7 @@ async function planCount(sessionId: string): Promise<number> {
 // ── Steps ────────────────────────────────────────────────────────────────────
 
 async function openFromCard(page: Page, key: string): Promise<void> {
-  await page.goto(`/items/${key}`);
-  await expect(entrance(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
-  await entrance(page).click();
+  await page.goto(cardConversation(key));
   await page.waitForURL(overlayOpen);
   await expect(workspace(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
   await expect(rail(page)).toBeVisible();

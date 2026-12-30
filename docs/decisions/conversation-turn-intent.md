@@ -883,3 +883,9 @@ conversation. The pipe: no new channel is added, and the shipped mailbox and the
 - The late revision: MOTIR-7997. The pauses and the START OVER offer:
   MOTIR-8007, MOTIR-8008, MOTIR-8009.
 - How the states look: the design, MOTIR-7992.
+
+---
+
+## NOTE (2026-12-30, MOTIR-13780) — text typed in a card's start box takes the ask door
+
+The box a card's Plan / Re-plan button opens used to send typed text straight to the anchored planning submit. It now goes to `/api/ai/ask` with `targetKeys`, the cards the conversation is for, and lands on the caller's conversation about those cards. The job carries `confirmPlanOffer`, so a change comes back as an offer with its requirement and never starts at once, and `settle` starts no `immediate` offer on such a conversation. Asking takes no lock on the card and moves no status. Pressing Start with nothing typed keeps the anchored submit. A turn typed on the project conversation, a reply to the planner's question, a turn during a run and a turn on a waiting plan are decided as before.

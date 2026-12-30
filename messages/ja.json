@@ -9413,14 +9413,13 @@
       "startPlan": "計画を開始",
       "startReplan": "再計画を開始",
       "starting": "開始しています…",
-      "helpEmpty": "「API だけ、UI は対象外」のような条件を加えますか? 先に下に入力すると、開始時に一緒に送られます。",
-      "helpEmptyReplan": "何が問題かわかっていますか? 先に下に入力すると、開始時に一緒に送られます。",
-      "helpTypedPlan": "入力した内容を追加の条件として計画を開始します。送信でも同じです。",
-      "helpTypedReplan": "入力した内容を追加の条件として再計画を開始します。送信でも同じです。",
+      "helpEmpty": "質問や、「API だけ、UI は対象外」のような条件がありますか? 下に入力してください。確定するまで、その内容で計画が始まることはありません。",
+      "helpEmptyReplan": "何が問題かわかっていますか? または質問がありますか? 下に入力してください。確定するまで、その内容で計画が始まることはありません。",
+      "helpTyped": "Motir AI がまずメッセージを読みます。質問には回答し、変更には確定用の要件を示します。",
       "startedPlan": "計画を開始しました",
       "startedReplan": "再計画を開始しました",
-      "placeholderPlan": "条件を追加 (任意)…",
-      "placeholderReplan": "何が問題ですか? (任意)…"
+      "placeholderPlan": "質問する、または条件を追加 (任意)…",
+      "placeholderReplan": "質問する、または問題を伝える (任意)…"
     },
     "refusalSeed": {
       "heading": "{key} · {title}",

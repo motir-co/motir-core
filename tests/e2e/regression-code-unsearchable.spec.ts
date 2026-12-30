@@ -7,6 +7,7 @@ import { seedPlanningAnchorTree, PLANNING_ANCHOR_PASSWORD } from './_helpers/pla
 import { seedAiAugmentReplan, markProjectOnboarded } from './_helpers/ai-augment-replan-seed';
 import { declareSeam, mailboxRows, planRun, postPause, submitsOf } from './_helpers/mid-run-seam';
 import en from '@/messages/en.json';
+import { startFromCard } from './_helpers/card-planning';
 
 // Acceptance E2E — planning that cannot search a target repository's code STOPS, as a
 // person sees it (Subtask MOTIR-9171, bug MOTIR-9165; the receipt attaches to Story MOTIR-7990, since a receipt needs a story).
@@ -228,12 +229,7 @@ test('B. a run that meets unsearchable code pauses, links to the Codebase page, 
     await entrance.click();
     await page.waitForURL((url) => url.searchParams.has('plan'));
     await expect(rail(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
-    const submitted = page.waitForResponse(
-      (r) => /\/api\/work-items\/[^/]+\/ai\/plan$/.test(path(r)) && r.request().method() === 'POST',
-    );
-    await composer(page).fill('Plan the sign-in screen.');
-    await sendButton(page).click();
-    expect((await submitted).status()).toBe(200);
+    await startFromCard(page);
     await expect(rail(page).getByTestId('plan-change-stop')).toBeVisible();
     handle = await run();
     await beat();

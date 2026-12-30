@@ -64,6 +64,7 @@ vi.mock('@/lib/ai/motirAiClient', () => ({
 const { POST: ask } = await import('@/app/api/ai/ask/route');
 const { POST: settle } = await import('@/app/api/ai/ask/settle/route');
 const { MotirAiUnavailableError } = await import('@/lib/ai/errors');
+const { TooManyPlanChangeTargetsError } = await import('@/lib/planChange/errors');
 const { planChangeSessionsService } = await import('@/lib/services/planChangeSessionsService');
 
 const BASE = 'http://localhost:3000';
@@ -625,6 +626,46 @@ describe('the shipped plan-change path is untouched', () => {
 });
 
 // MOTIR-6023 / MOTIR-6026 — the ask door addresses the conversation it is GIVEN.
+describe('POST /api/ai/ask — the cards a turn is for (MOTIR-13780)', () => {
+  it('lands the turn on a conversation about those cards, and asks for an offer to confirm', async () => {
+    const a = await createTestWorkItem(fx, { kind: 'story', title: 'Exports' });
+    const b = await createTestWorkItem(fx, { kind: 'task', title: 'CSV' });
+    const res = await ask(
+      askReq({ body: 'What does this block?', targetKeys: [a.identifier, ' ', b.identifier] }),
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { session: { targetKeys: string[] } };
+    expect([...body.session.targetKeys].sort()).toEqual([a.identifier, b.identifier].sort());
+    expect(submitJobMock).toHaveBeenCalledTimes(1);
+    expect((submitJobMock.mock.calls[0] as unknown[])[0]).toBe('ask_project');
+    expect(JSON.stringify(submitJobMock.mock.calls[0])).toContain('"confirmPlanOffer":true');
+  });
+
+  it.each([['ACME-1'], [[1]], [{ key: 'ACME-1' }]])('400s on %j', async (targetKeys) => {
+    const res = await ask(askReq({ body: 'Why?', targetKeys }));
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { code: string }).code).toBe('BAD_REQUEST');
+    expect(submitJobMock).not.toHaveBeenCalled();
+  });
+
+  it('400s on more cards than a conversation may be about', async () => {
+    const targetKeys = Array.from({ length: 200 }, (_, i) => `ACME-${i + 1}`);
+    const res = await ask(askReq({ body: 'Why?', targetKeys }));
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { code: string }).code).toBe(
+      new TooManyPlanChangeTargetsError(200, 1).code,
+    );
+    expect(await adminDb.planChangeSession.count()).toBe(0);
+  });
+
+  it('404s on a card the caller cannot read, writing nothing', async () => {
+    const res = await ask(askReq({ body: 'Why?', targetKeys: ['NOPE-404'] }));
+    expect(res.status).toBe(404);
+    expect(await adminDb.planChangeSession.count()).toBe(0);
+    expect(submitJobMock).not.toHaveBeenCalled();
+  });
+});
+
 describe('POST /api/ai/ask — a NAMED session', () => {
   it('lands a new turn on the session the body names, not a newer one', async () => {
     const older = await openTestSession(activeCtx.current!);

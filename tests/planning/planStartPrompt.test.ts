@@ -1,24 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
-  composeStartTurn,
+  isPlanningTurn,
   isStartTurn,
   planStartClaimKey,
   planStartPhase,
 } from '@/lib/planning/planStartPrompt';
 
 // MOTIR-10624 — the start prompt's pure core (design MOTIR-10623 panels 2–6): the
-// ONE first turn Start and Send both send, and the phase derived from the thread.
+// phase derived from the thread. Since MOTIR-13780 a typed message is asked, so a thread
+// that has only asked still offers Start.
 
-describe('composeStartTurn', () => {
-  it('is the start line alone when nothing was typed', () => {
-    expect(composeStartTurn('Plan ACME-14', '')).toBe('Plan ACME-14');
-    expect(composeStartTurn('Plan ACME-14', '   \n ')).toBe('Plan ACME-14');
-  });
-
-  it('puts the typed conditions after a blank line, trimmed', () => {
-    expect(composeStartTurn('Re-plan ACME-14', '  No UI.\nKeep the API.  ')).toBe(
-      'Re-plan ACME-14\n\nNo UI.\nKeep the API.',
-    );
+describe('isPlanningTurn', () => {
+  it('is every user turn that was not only asked', () => {
+    expect(isPlanningTurn({ body: 'What does it block?', intent: 'ask' })).toBe(false);
+    expect(isPlanningTurn({ body: 'Plan ACME-14', intent: 'plan_change' })).toBe(true);
+    // The anchored planning submit records no intent on its turn.
+    expect(isPlanningTurn({ body: 'Plan ACME-14', intent: null })).toBe(true);
+    expect(isPlanningTurn({ body: 'Plan ACME-14' })).toBe(true);
   });
 });
 
@@ -37,22 +35,27 @@ describe('isStartTurn', () => {
 
 describe('planStartPhase', () => {
   const startLine = 'Plan ACME-14';
+  const start = { body: startLine, intent: null };
+  const asked = { body: 'What does it block?', intent: 'ask' };
+  const planned = { body: 'Plan the export without a UI.', intent: 'plan_change' };
 
-  it('is live with no user turn, and starting while a press is in flight', () => {
-    expect(planStartPhase({ userTurnBodies: [], startLine, starting: false })).toBe('live');
-    expect(planStartPhase({ userTurnBodies: [], startLine, starting: true })).toBe('starting');
-  });
-
-  it('is spent once the first user turn is the start turn', () => {
-    expect(
-      planStartPhase({ userTurnBodies: ['Plan ACME-14', 'More.'], startLine, starting: true }),
-    ).toBe('spent');
-  });
-
-  it('is null for a thread begun some other way', () => {
-    expect(
-      planStartPhase({ userTurnBodies: ['Hi', 'Plan ACME-14'], startLine, starting: false }),
-    ).toBe(null);
+  it.each([
+    ['nothing was said', [], false, 'live'],
+    ['nothing was said and a press is in flight', [], true, 'starting'],
+    ['only questions were asked', [asked, asked], false, 'live'],
+    ['only questions were asked and a press is in flight', [asked], true, 'starting'],
+    ['the start turn landed', [start, planned], true, 'spent'],
+    [
+      'a start turn from before carried conditions',
+      [{ body: `${startLine}\n\nNo UI.` }],
+      false,
+      'spent',
+    ],
+    ['a start followed a question', [asked, start], false, 'spent'],
+    ['a confirmed offer followed a question', [asked, planned], false, 'spent'],
+    ['the thread began by planning some other way', [planned, start], false, null],
+  ] as const)('%s', (_name, userTurns, starting, phase) => {
+    expect(planStartPhase({ userTurns, startLine, starting })).toBe(phase);
   });
 });
 

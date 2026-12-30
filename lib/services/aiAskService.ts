@@ -39,7 +39,7 @@ import {
 } from '@/lib/projects/errors';
 import { MotirAiOutOfCreditsError } from '@/lib/ai/errors';
 import { pendingPlanOfferOf } from '@/lib/planChange/planOffer';
-import type { AskOfferReply } from '@/lib/planning/askResult';
+import type { AskOffer, AskOfferReply } from '@/lib/planning/askResult';
 import {
   planOfferStartService,
   type PlanOfferStartResult,
@@ -59,9 +59,16 @@ import {
   PlanOfferStartRefusedError,
   PlanSessionEndedError,
   PlanTargetLockedError,
+  TooManyPlanChangeTargetsError,
   TurnFilesGuideOnlyError,
 } from '@/lib/planChange/errors';
-import { PROJECT_SCOPE, PROJECT_SCOPE_KEY } from '@/lib/planChange/scope';
+import {
+  buildScope,
+  MAX_SCOPE_TARGETS,
+  PROJECT_SCOPE,
+  PROJECT_SCOPE_KEY,
+  type PlanChangeScope,
+} from '@/lib/planChange/scope';
 import type { PlanChangeSessionDto, PlanChangeTurnDto } from '@/lib/dto/planChange';
 import { pendingQuestion } from '@/lib/planning/planChangeThread';
 import { aiGuideService, type GuideTurnResult } from '@/lib/services/aiGuideService';
@@ -112,6 +119,14 @@ import { guideLandingService, type GuideSettleResult } from '@/lib/services/guid
 // change comes back `plan_change` with a reply and the planner's restatement, and the
 // settle lands the reply and starts the revision from the restatement. Core does not
 // pre-classify, and it no longer rewrites a waiting plan from the accumulated turns.
+//
+// ⚠️ AND FOR WHAT A PERSON TYPES IN THE BOX A CARD'S PLAN BUTTON OPENS (Bug
+// MOTIR-13780). That turn names the cards the conversation is FOR (`targetKeys`), so it
+// works the caller's conversation about THOSE cards, never the project-wide one, and
+// plans nothing by itself: a question is answered, and a change comes back as an offer
+// with the requirement to confirm (`confirmPlanOffer` on the job, and `settle` never
+// starts an `immediate` offer there). Pressing Start with nothing typed does not come
+// here; it is the contextual path's own first turn.
 //
 // ── THE ANCHOR (MOTIR-7047 · the ADR's AMENDMENT 1, A1.2) ────────────────────
 // A turn MAY name ONE work item it is about (`anchorKey`) — usually the triage
@@ -269,6 +284,9 @@ async function submitAsk(
   /** NO RUN only (MOTIR-11488): the plan the conversation waits on, for the planner to
    *  decide whether this turn needs it revised. */
   waitingPlan?: WaitingPlanContext,
+  /** A conversation about a card with no plan waiting (MOTIR-13780): the offer waits
+   *  for the person's Confirm on its requirement. */
+  confirmPlanOffer = false,
 ): Promise<{ jobId: string }> {
   const { organizationId, isMeta, internalBilling } = await resolveTenantOrg({
     userId: ctx.userId,
@@ -302,6 +320,7 @@ async function submitAsk(
       : {}),
     ...(conversation?.carriedAnswers ? { carriedAnswers: conversation.carriedAnswers } : {}),
     grillMe,
+    ...(confirmPlanOffer && !run && !waitingPlan ? { confirmPlanOffer: true as const } : {}),
   };
   return submitJob(
     'ask_project',
@@ -388,6 +407,63 @@ async function resolveAnchor(anchorKey: string, ctx: ProjectContext): Promise<st
     }
     throw err;
   }
+}
+
+/**
+ * The cards a turn's conversation is FOR (MOTIR-13780), resolved and browse-gated one by
+ * one as an anchor is. Null when the turn names none: it is a project-thread turn.
+ */
+async function resolveAskTargets(
+  targetKeys: readonly string[] | undefined,
+  ctx: ProjectContext,
+): Promise<{ scope: PlanChangeScope; primary: string } | null> {
+  const [first, ...rest] = targetKeys ?? [];
+  if (first === undefined) return null;
+  // Bounded BEFORE the reads, as the contextual path is.
+  if (rest.length + 1 > MAX_SCOPE_TARGETS) {
+    throw new TooManyPlanChangeTargetsError(rest.length + 1, MAX_SCOPE_TARGETS);
+  }
+  const primary = await resolveAnchor(first, ctx);
+  const others: string[] = [];
+  for (const key of rest) others.push(await resolveAnchor(key, ctx));
+  return { scope: buildScope([primary, ...others]), primary };
+}
+
+/**
+ * The conversation a new turn lands on, or null when this turn STARTS one: the session
+ * the client holds, else the caller's resumable one for the scope. A held session that
+ * does not cover the turn's cards (the project thread, another card's) is set aside,
+ * exactly as `contextualPlanningService.planFromWorkItem` sets it aside.
+ */
+async function currentAskSession(
+  ctx: ProjectContext,
+  sessionId: string | undefined,
+  scope: PlanChangeScope,
+): Promise<PlanChangeSessionDto | null> {
+  if (sessionId) {
+    const held = await planChangeSessionsService.getById(ctx, sessionId);
+    if (scope.targetKeys.every((key) => held.targetKeys.includes(key))) return held;
+  }
+  return planChangeSessionsService.findResumable(ctx, scope.scopeKey);
+}
+
+/**
+ * An answer's PLAN offer on a conversation about a card (MOTIR-13780): it waits for a
+ * Confirm even when the job marked it `immediate` (a motir-ai deployed before
+ * `confirmPlanOffer` still may), and one that names no card is for the card the turn was
+ * about, because that is what a Confirm there plans. Every other offer is left alone.
+ */
+function confirmableOffer(
+  offer: AskOffer | undefined,
+  session: Pick<PlanChangeSessionDto, 'targetKeys'>,
+  turn: Pick<PlanChangeTurnDto, 'anchorKey'>,
+): AskOffer | undefined {
+  if (offer?.kind !== 'plan' || session.targetKeys.length === 0) return offer;
+  return {
+    ...offer,
+    immediate: false,
+    targetKey: offer.targetKey ?? turn.anchorKey ?? session.targetKeys[0]!,
+  };
 }
 
 /**
@@ -743,6 +819,10 @@ export const aiAskService = {
       sessionId?: string;
       seedGateId?: string;
       anchorKey?: string;
+      /** The cards the conversation is FOR (MOTIR-13780), the primary first: the turn was
+       *  typed in the box a card's Plan / Re-plan button opened. Unlike `anchorKey` it
+       *  decides WHICH conversation the turn lands on. */
+      targetKeys?: readonly string[];
       /** Files on the turn (MOTIR-7484) — legal on a GUIDE conversation only
        *  (`guide-turn-files.md` A3.2 / A3.7), where the guide intake checks them. */
       attachmentIds?: readonly string[];
@@ -769,7 +849,10 @@ export const aiAskService = {
 
     // The anchor (MOTIR-7047), resolved BEFORE anything is written: an anchor the
     // caller may not see is refused with no turn appended and no job submitted.
-    const anchor = opts.anchorKey ? await resolveAnchor(opts.anchorKey, ctx) : null;
+    const targets = await resolveAskTargets(opts.targetKeys, ctx);
+    const anchor =
+      targets?.primary ?? (opts.anchorKey ? await resolveAnchor(opts.anchorKey, ctx) : null);
+    const scope = targets?.scope ?? PROJECT_SCOPE;
 
     // WHICH conversation (MOTIR-6023; AMENDMENT 17 §2–§3): the session the
     // client holds, else the caller's own resumable project-wide session. With
@@ -781,11 +864,7 @@ export const aiAskService = {
     // session THIS gate seeded, under the seed guard (`startSeededWithFirstTurn`,
     // which refuses a gate that may not seed the project scope).
     const seeded = !opts.sessionId && opts.seedGateId ? opts.seedGateId : null;
-    const current = opts.sessionId
-      ? await planChangeSessionsService.getById(ctx, opts.sessionId)
-      : seeded
-        ? null
-        : await planChangeSessionsService.findResumable(ctx, PROJECT_SCOPE_KEY);
+    const current = seeded ? null : await currentAskSession(ctx, opts.sessionId, scope);
     // A GUIDE conversation (MOTIR-7464; ADR AMENDMENT 2, A2.1): the session's
     // origin decides the turn, never the client. It is handed to the guide
     // intake whole — no `ask_project` job, so no classifier completion is spent.
@@ -807,10 +886,11 @@ export const aiAskService = {
             seeded,
             { isAnswer: opts.isAnswer === true, anchorKey: anchor, grillMe: opts.grillMe },
           )
-        : await planChangeSessionsService.startWithFirstTurn(ctx, PROJECT_SCOPE, trimmed, {
+        : await planChangeSessionsService.startWithFirstTurn(ctx, scope, trimmed, {
             isAnswer: opts.isAnswer === true,
             anchorKey: anchor,
             grillMe: opts.grillMe,
+            asked: targets !== null,
           });
       const first = started.turns.at(-1);
       if (!first) throw new PlanChangeTurnNotFoundError('(the turn just appended)');
@@ -822,6 +902,10 @@ export const aiAskService = {
         started.grillMe === true,
         undefined,
         attemptOf(first),
+        undefined,
+        undefined,
+        undefined,
+        targets !== null,
       );
       const session = await planChangeSessionsService.recordTurnIntent(
         first.id,
@@ -919,6 +1003,7 @@ export const aiAskService = {
       pendingPlanOffer,
       conversation,
       waitingPlan,
+      current.targetKeys.length > 0,
     );
     const session = await planChangeSessionsService.recordTurnIntent(
       turn.id,
@@ -1051,7 +1136,11 @@ export const aiAskService = {
     // `new_session` turn re-runs as an ordinary ask. Only an unflipped `plan_change`
     // turn keeps its shipped retry.
     const next = !opts.flip && ran === 'plan_change' ? 'plan_change' : 'ask';
-    const anchor = opts.anchorKey ? await resolveAnchor(opts.anchorKey, ctx) : null;
+    // On a conversation about a card the turn's own anchor stands in for one the client
+    // no longer holds (a retry after a reload), so the re-read is about the same card.
+    const about =
+      opts.anchorKey ?? (current.targetKeys.length > 0 ? (turn.anchorKey ?? undefined) : undefined);
+    const anchor = about ? await resolveAnchor(about, ctx) : null;
 
     if (next === 'plan_change') {
       // Hand it to the SHIPPED plan-change submit. Untouched: it accumulates the
@@ -1095,6 +1184,7 @@ export const aiAskService = {
       waitingPlanId
         ? await planRunContextService.buildWaitingPlanContext(waitingPlanId, ctx)
         : undefined,
+      current.targetKeys.length > 0,
     );
     const session = await planChangeSessionsService.recordTurnIntent(
       turnId,
@@ -1229,10 +1319,13 @@ export const aiAskService = {
     // submits or records a `plan_change` / `new_session` intent.
     // A `log_bug` offer (MOTIR-9322) lands through its own door, with its target
     // re-resolved against the RESOLVED anchor of the turn it answers.
+    // On a conversation about a card a plan offer always waits for its Confirm, and is
+    // for that card when it names none (MOTIR-13780).
+    const offer = confirmableOffer(outcome.offer, session, turn);
     const answerOffer =
-      outcome.offer?.kind === 'log_bug'
-        ? await logBugOfferService.land(outcome.offer, ctx, turn.anchorKey ?? null)
-        : await planOfferService.land(outcome.offer, ctx);
+      offer?.kind === 'log_bug'
+        ? await logBugOfferService.land(offer, ctx, turn.anchorKey ?? null)
+        : await planOfferService.land(offer, ctx);
     const updated = await planChangeSessionsService.appendAnswerTurn(
       {
         jobId,
@@ -1247,13 +1340,8 @@ export const aiAskService = {
     );
     // "Plan this" with a grounded target (`immediate`): no offer was stored, and the
     // plan starts at once, claimed on the person's turn so a replay starts nothing.
-    if (
-      !started &&
-      outcome.offer?.kind === 'plan' &&
-      outcome.offer.immediate &&
-      outcome.offer.targetKey
-    ) {
-      const anchorKey = outcome.offer.targetKey;
+    if (!started && offer?.kind === 'plan' && offer.immediate && offer.targetKey) {
+      const anchorKey = offer.targetKey;
       started = await startOrNothing(() =>
         planOfferStartService.startTargetedPlan(ctx, {
           conversationId: session.id,

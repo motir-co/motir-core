@@ -595,3 +595,13 @@ Story MOTIR-13273 puts what a run is writing now on the build page. The activity
 | -------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `acceptance-change-conversation.spec.ts`     | MOTIR-9816  | **MOVED** → `regression-change-conversation.spec.ts`. Every assertion kept; the four rows are read as the stage rows, and the ended turns read the run's recorded credits. |
 | `acceptance-build-stop-and-check-in.spec.ts` | MOTIR-13273 | **NEW.** The activity list, Stop build and the 80% check-in on a first build and on a change, in en and zh, with Finish up and the read-only person.                       |
+
+## MOTIR-13780 — 2026-12-30
+
+The box a card's Plan / Re-plan button opens now reads typed text before anything starts: a question is answered, a change is offered with its requirement, and only Confirm plans it. Start with nothing typed still plans at once. Three done stories' receipts typed the first message of a run in that box. The receipts stay records of the stories as they were accepted; their specs move to the regression lane, where that step presses Start. The new behaviour is walked by `regression-plan-offer.spec.ts` (chapter 5).
+
+| Spec                                          | Story       | Disposition                                                                                                                                      |
+| --------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `acceptance-provider-limit-banner.spec.ts`    | MOTIR-9540  | **MOVED** → `regression-provider-limit-banner.spec.ts`. Every assertion kept; each run is started with Start.                                    |
+| `acceptance-waiting-plan-far-request.spec.ts` | MOTIR-11515 | **MOVED** → `regression-waiting-plan-far-request.spec.ts`. Every assertion kept; the run whose plan waits is started with Start.                 |
+| `acceptance-requirement-pane.spec.ts`         | MOTIR-9430  | **MOVED** → `regression-requirement-pane.spec.ts`. Every assertion kept; the last chapter presses Start on the card, where it typed "plan this". |

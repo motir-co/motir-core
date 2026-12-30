@@ -9413,14 +9413,13 @@
       "startPlan": "Start planning",
       "startReplan": "Start re-planning",
       "starting": "Starting…",
-      "helpEmpty": "Want to add conditions, like “keep it to the API, no UI”? Type them below first, and they go with the start.",
-      "helpEmptyReplan": "Know what’s wrong? Type it below first, and it goes with the start.",
-      "helpTypedPlan": "Starts planning with what you typed as extra conditions. Send does the same.",
-      "helpTypedReplan": "Starts re-planning with what you typed as extra conditions. Send does the same.",
+      "helpEmpty": "Have a question, or conditions like “keep it to the API, no UI”? Type them below. Nothing is planned from them until you confirm.",
+      "helpEmptyReplan": "Know what’s wrong, or have a question? Type it below. Nothing is planned from it until you confirm.",
+      "helpTyped": "Motir AI reads your message first. A question gets an answer. A change gets a requirement for you to confirm.",
       "startedPlan": "Planning started",
       "startedReplan": "Re-planning started",
-      "placeholderPlan": "Add conditions (optional)…",
-      "placeholderReplan": "What’s wrong? (optional)…"
+      "placeholderPlan": "Ask, or add conditions (optional)…",
+      "placeholderReplan": "Ask, or say what’s wrong (optional)…"
     },
     "refusalSeed": {
       "heading": "{key} · {title}",

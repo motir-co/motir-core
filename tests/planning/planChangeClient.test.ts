@@ -530,6 +530,19 @@ describe('the ask door', () => {
     });
   });
 
+  it('names the cards a turn from a card’s start box is for (MOTIR-13780)', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ jobId: 'j1', turnId: 't0', session: SESSION }));
+
+    await submitAskTurn('No UI.', undefined, false, null, null, null, null, true, ['ACME-14']);
+
+    expect(JSON.parse(lastCall()[1].body as string)).toEqual({
+      body: 'No UI.',
+      isAnswer: false,
+      grillMe: true,
+      targetKeys: ['ACME-14'],
+    });
+  });
+
   it('carries `isAnswer` when the ANSWER bar sent it', async () => {
     fetchMock.mockResolvedValue(jsonResponse({ jobId: 'j1', turnId: 't0', session: SESSION }));
 

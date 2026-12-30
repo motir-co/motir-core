@@ -9,6 +9,7 @@ import {
   latestPlanningSession,
 } from './_helpers/planChangeConversation';
 import en from '@/messages/en.json';
+import { startFromCard } from './_helpers/card-planning';
 
 // MOTIR-6188 — the surface-views E2E + ACCEPTANCE VIDEO.
 //
@@ -88,19 +89,6 @@ async function openFromCard(page: Page, key: string): Promise<void> {
   await expect(rail(page)).toBeVisible();
 }
 
-/** Ask from the CARD — the anchored door appends AND submits in one call, and
- *  its 200 is the authoritative "the session holds this turn". */
-async function askFromCard(page: Page, text: string): Promise<void> {
-  const answered = page.waitForResponse(
-    (r) =>
-      /\/api\/work-items\/[^/]+\/ai\/plan$/.test(new URL(r.url()).pathname) &&
-      r.request().method() === 'POST',
-  );
-  await composer(page).fill(text);
-  await composer(page).press('Enter');
-  await answered;
-}
-
 const THREE = [
   'Lift the shared views',
   'Mount them on the surface',
@@ -142,7 +130,7 @@ test('a proposed plan reads on the surface as its own page shows it, and approve
 
   await chapter('Ask Motir AI for a change to this story', async () => {
     await openFromCard(page, seed.storyKey);
-    await askFromCard(page, 'Split the surface work so the shared views can ship on their own.');
+    await startFromCard(page);
     await expect(rail(page)).toContainText('Split the surface work');
     await beat();
   });
@@ -280,7 +268,7 @@ test('switching views writes NOTHING to the URL', async ({ page }) => {
   });
 
   await openFromCard(page, seed.storyKey);
-  await askFromCard(page, 'Split this story.');
+  await startFromCard(page);
   const session = await latestPlanningSession(email);
   await finishSessionPlanWithEdge(session.id, story.id, [...THREE] as [string, string, string]);
   await page.reload();

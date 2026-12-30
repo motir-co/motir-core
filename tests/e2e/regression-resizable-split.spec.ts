@@ -70,6 +70,7 @@ import {
   SPLIT_MIN_CONTAINER_PX,
 } from '@/lib/planning/railWidth';
 import en from '@/messages/en.json';
+import { cardConversation } from './_helpers/card-planning';
 
 test.describe.configure({ timeout: 240_000 });
 
@@ -90,7 +91,6 @@ const divider = (page: Page) =>
 const rail = (page: Page) => page.getByRole('complementary', { name: 'Motir AI' });
 const composer = (page: Page) => rail(page).getByRole('textbox');
 const send = (page: Page) => rail(page).getByRole('button', { name: 'Send' });
-const entrance = (page: Page) => page.getByRole('main').getByTestId('work-item-plan-entrance');
 const canvasViewport = (page: Page) => workspace(page).getByTestId('planning-canvas');
 /** The canvas's WORLD layer — its inline `transform` IS the pan and zoom. */
 const canvasWorld = (page: Page) => workspace(page).getByTestId('canvas-edges');
@@ -289,9 +289,7 @@ test('the planning split opens at a third, drags within its bounds, takes the ke
 
   // ── 1 · the opening third ────────────────────────────────────────────────
   await chapter('Open Plan with AI — the conversation takes a third of the frame', async () => {
-    await page.goto(`/items/${seed.storyKey}`);
-    await expect(entrance(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
-    await entrance(page).click();
+    await page.goto(cardConversation(seed.storyKey));
     await page.waitForURL(overlayOpen);
     await expect(workspace(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
     await expect(rail(page)).toBeVisible();

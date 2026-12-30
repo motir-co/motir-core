@@ -1,4 +1,4 @@
-// Acceptance E2E — A plan offer with no target shows the requirement it will plan, in
+// Regression E2E — A plan offer with no target shows the requirement it will plan, in
 // the left pane, before Confirm; Confirm saves it as a page and plans from it (Story
 // MOTIR-9430 · MOTIR-9441; design `design/ai-chat/plan-offer--requirement.mock.html`).
 // Since MOTIR-10091 the page is saved by a background job AFTER the run starts, so every
@@ -13,7 +13,7 @@
 //   with ONE plan job that carries the requirement and its confirmation, and no carried
 //   answers, the page is saved, and the rail links it; the link opens the page with its six
 //   headings and its provenance line, in ONE root folder "Requirements Docs" created
-//   by the Motir system account; and "plan this" on a card still starts at once.
+//   by the Motir system account; and Start on a card still starts at once.
 //
 //   THE REST (unrecorded). An offer with no requirement shows the notice; a targeted
 //   offer carrying a requirement shows it and plans from it (MOTIR-9878); a page that
@@ -21,7 +21,7 @@
 //   typed yes, plan once; Grill me on shows no settled list over the pane; zh.
 //
 // ── THE BOUNDARY ────────────────────────────────────────────────────────────
-// Runs under playwright.acceptance.config.ts (MOTIR_CLOUD + video: 'on'). motir-ai is
+// Runs under playwright.regression.config.ts (MOTIR_CLOUD). motir-ai is
 // mocked UNDER the routes by `lib/test-ai-jobs-mock.ts`: the fixture writes each
 // answer's `offer` and its `requirement`, so no assertion tests what motir-ai would
 // compose — the motir-ai story gate owns that. The real ask door, offer doors, page
@@ -34,10 +34,10 @@
 // presence that proves the page got there, so it cannot pass vacuously. `beat()` and
 // the chapter hold are pacing, taken after the assertion that proved the step.
 //
-// This repository's acceptance lane publishes the receipt on a green run; no MCP
-// publish is made.
+// Promoted from the acceptance lane by MOTIR-13780: a card's box plans on its bare Start,
+// never on typed text, so the walk presses Start. MOTIR-9430 keeps its recorded receipt.
 import type { Page, Response } from '@playwright/test';
-import { test, expect, FIRST_PAINT_MS } from './_helpers/acceptance-video';
+import { test, expect, FIRST_PAINT_MS } from './_helpers/promoted-regression';
 import { resetDatabase, db, adminDb } from './_helpers/db-reset';
 import { signIn } from './_helpers/shell-session';
 import {
@@ -55,6 +55,7 @@ import type { AskJobOutcome } from '@/lib/test-ai-jobs-mock';
 import type { SubmittedRequirement } from '@/lib/ai/types';
 import en from '@/messages/en.json';
 import zh from '@/messages/zh.json';
+import { startFromCard } from './_helpers/card-planning';
 
 test.describe.configure({ timeout: 300_000 });
 
@@ -352,20 +353,14 @@ test('A no-target plan offer shows its requirement before Confirm, saves it as a
     await beat();
   });
 
-  // ── 7 · A TARGETED "PLAN THIS" IS UNCHANGED ───────────────────────────────
-  await chapter('"Plan this" on a card still starts at once, with no requirement', async () => {
+  // ── 7 · START ON A CARD IS UNCHANGED ───────────────────────────────
+  await chapter('Start on a card still starts at once, with no requirement', async () => {
     await page.goto(`/items/${seed.notifKey}`);
     await expect(entrance(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
     await entrance(page).click();
     await page.waitForURL(overlayOpen);
     await expect(rail(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
-    const started = page.waitForResponse(
-      (r) =>
-        /\/api\/work-items\/[^/]+\/ai\/plan$/.test(pathOf(r)) && r.request().method() === 'POST',
-    );
-    await composer(page).fill('plan this');
-    await sendButton(page).click();
-    expect((await started).status()).toBe(200);
+    await startFromCard(page);
     await expect.poll(() => planEntries().length).toBe(2);
     expect(planEntries()[1]!.requirement).toBeUndefined();
     await expect(pane(page)).toHaveCount(0);

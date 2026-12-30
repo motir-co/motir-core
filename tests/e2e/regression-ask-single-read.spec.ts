@@ -62,6 +62,7 @@ import { seedLegacyRestartConfirm } from '../helpers/legacyRestartConfirm';
 import { workItemsService } from '@/lib/services/workItemsService';
 import en from '@/messages/en.json';
 import zh from '@/messages/zh.json';
+import { startFromCard } from './_helpers/card-planning';
 
 test.describe.configure({ timeout: 240_000 });
 
@@ -500,13 +501,7 @@ test('D. in a running plan, a question is answered on the side and a change is f
     await entrance(page).click();
     await page.waitForURL(overlayOpen);
     await expect(rail(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
-    const started = page.waitForResponse(
-      (r) =>
-        /\/api\/work-items\/[^/]+\/ai\/plan$/.test(pathOf(r)) && r.request().method() === 'POST',
-    );
-    await composer(page).fill('Plan the notifications digest.');
-    await rail(page).getByRole('button', { name: conv.send, exact: true }).click();
-    expect((await started).status()).toBe(200);
+    await startFromCard(page);
     await expect(byId(page, 'plan-change-stop')).toBeVisible();
     jobId = planRun(0).jobId;
     expect((await planOfRun(jobId)).sessionId).toBeTruthy();

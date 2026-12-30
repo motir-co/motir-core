@@ -1,4 +1,4 @@
-// Acceptance E2E — on a waiting plan a small change is revised in place, a request too far
+// Regression E2E — on a waiting plan a small change is revised in place, a request too far
 // from the plan is answered and kept, and once the plan is decided each kept request is
 // offered as a new plan, one at a time (Story MOTIR-11515 · MOTIR-11524; design
 // `design/ai-chat/plan-offer--after-decision.mock.html`).
@@ -18,7 +18,7 @@
 //   still succeeds when the offer cannot be made.
 //
 // ── THE BOUNDARY ────────────────────────────────────────────────────────────
-// Runs under playwright.acceptance.config.ts (MOTIR_CLOUD + video: 'on'). motir-ai is
+// Runs under playwright.regression.config.ts (MOTIR_CLOUD). motir-ai is
 // mocked UNDER the routes by `lib/test-ai-jobs-mock.ts`: the fixture declares each
 // answer's verdict (`revision`, `farRequest`), and the spec plays motir-ai's side of a
 // planning run and of a revision through the job-token doors (`_helpers/mid-run-seam.ts`).
@@ -35,10 +35,10 @@
 // presence that proves the page got there. `beat()` and the chapter hold are pacing,
 // taken after the assertion that proved the step.
 //
-// This repository's acceptance lane publishes the receipt on a green run; no MCP
-// publish is made.
+// Promoted from the acceptance lane by MOTIR-13780: a card's box plans on its bare Start,
+// never on typed text, so the walk presses Start. MOTIR-11515 keeps its recorded receipt.
 import type { Page, Response } from '@playwright/test';
-import { test, expect, FIRST_PAINT_MS } from './_helpers/acceptance-video';
+import { test, expect, FIRST_PAINT_MS } from './_helpers/promoted-regression';
 import { resetDatabase, db, adminDb } from './_helpers/db-reset';
 import { signIn } from './_helpers/shell-session';
 import {
@@ -60,6 +60,7 @@ import {
 import { grantPaidAiPlanIfBilled } from './_helpers/billing';
 import type { PlanJobOutcome } from '@/lib/test-ai-jobs-mock';
 import en from '@/messages/en.json';
+import { startFromCard } from './_helpers/card-planning';
 
 test.describe.configure({ timeout: 300_000 });
 
@@ -138,12 +139,7 @@ async function planWaiting(page: Page, key: string, brief: string): Promise<Wait
   await page.waitForURL((url) => url.searchParams.has('plan'));
   await expect(rail(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
 
-  const submitted = page.waitForResponse(
-    (r) => /\/api\/work-items\/[^/]+\/ai\/plan$/.test(pathOf(r)) && r.request().method() === 'POST',
-  );
-  await composer(page).fill('Plan the notifications digest.');
-  await sendButton(page).click();
-  expect((await submitted).status()).toBe(200);
+  await startFromCard(page);
 
   const run = planRun(index);
   const plan = await planOfRun(run.jobId);

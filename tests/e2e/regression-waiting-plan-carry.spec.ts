@@ -76,6 +76,7 @@ import { projectsService } from '@/lib/services/projectsService';
 import { addToProjectAs } from '../helpers/workspaceRoleFixtures';
 import en from '@/messages/en.json';
 import zh from '@/messages/zh.json';
+import { cardConversation } from './_helpers/card-planning';
 
 test.describe.configure({ timeout: 360_000 });
 
@@ -95,7 +96,6 @@ const sendButton = (page: Page) =>
       `^(${en.planningWorkspace.conversation.send}|${zh.planningWorkspace.conversation.send})$`,
     ),
   });
-const entrance = (page: Page) => page.getByRole('main').getByTestId('work-item-plan-entrance');
 const bar = (page: Page) => workspace(page).getByTestId('plan-change-confirm-bar');
 const verb = (scope: Locator, name: string) => scope.getByRole('button', { name, exact: true });
 const byTestId = (page: Page, id: string) => rail(page).getByTestId(id);
@@ -246,9 +246,7 @@ async function scopeSessions(scopeKey: string): Promise<number> {
 
 /** Open *Plan with AI* from the card, and prove the overlay MOUNTED first. */
 async function openFromCard(page: Page, key: string): Promise<void> {
-  await page.goto(`/items/${key}`);
-  await expect(entrance(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
-  await entrance(page).click();
+  await page.goto(cardConversation(key));
   await page.waitForURL(overlayOpen);
   await expect(workspace(page)).toBeVisible({ timeout: FIRST_PAINT_MS });
   await expect(rail(page)).toBeVisible();

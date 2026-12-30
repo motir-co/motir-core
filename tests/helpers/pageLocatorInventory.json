@@ -1210,8 +1210,8 @@
       "unresolved": false
     },
     {
-      "id": "tests/e2e/acceptance-provider-limit-banner.spec.ts::locator::'html'::1",
-      "file": "tests/e2e/acceptance-provider-limit-banner.spec.ts",
+      "id": "tests/e2e/regression-provider-limit-banner.spec.ts::locator::'html'::1",
+      "file": "tests/e2e/regression-provider-limit-banner.spec.ts",
       "method": "locator",
       "arg": "'html'",
       "occurrence": 1,
@@ -1222,8 +1222,8 @@
       "unresolved": false
     },
     {
-      "id": "tests/e2e/acceptance-requirement-pane.spec.ts::locator::'html'::1",
-      "file": "tests/e2e/acceptance-requirement-pane.spec.ts",
+      "id": "tests/e2e/regression-requirement-pane.spec.ts::locator::'html'::1",
+      "file": "tests/e2e/regression-requirement-pane.spec.ts",
       "method": "locator",
       "arg": "'html'",
       "occurrence": 1,
@@ -1330,8 +1330,8 @@
       "unresolved": false
     },
     {
-      "id": "tests/e2e/acceptance-waiting-plan-far-request.spec.ts::locator::'[data-testid=\"plan-offer-request\"]', { hasText: requirement }::1",
-      "file": "tests/e2e/acceptance-waiting-plan-far-request.spec.ts",
+      "id": "tests/e2e/regression-waiting-plan-far-request.spec.ts::locator::'[data-testid=\"plan-offer-request\"]', { hasText: requirement }::1",
+      "file": "tests/e2e/regression-waiting-plan-far-request.spec.ts",
       "method": "locator",
       "arg": "'[data-testid=\"plan-offer-request\"]', { hasText: requirement }",
       "occurrence": 1,
@@ -1342,8 +1342,8 @@
       "unresolved": false
     },
     {
-      "id": "tests/e2e/acceptance-waiting-plan-far-request.spec.ts::getByTestId::'plan-decline-confirm'::1",
-      "file": "tests/e2e/acceptance-waiting-plan-far-request.spec.ts",
+      "id": "tests/e2e/regression-waiting-plan-far-request.spec.ts::getByTestId::'plan-decline-confirm'::1",
+      "file": "tests/e2e/regression-waiting-plan-far-request.spec.ts",
       "method": "getByTestId",
       "arg": "'plan-decline-confirm'",
       "occurrence": 1,

@@ -9416,14 +9416,13 @@
       "startPlan": "Iniciar planejamento",
       "startReplan": "Iniciar replanejamento",
       "starting": "Iniciando…",
-      "helpEmpty": "Quer adicionar condições, como “só a API, sem UI”? Digite-as abaixo primeiro, e elas vão junto com o início.",
-      "helpEmptyReplan": "Sabe o que está errado? Digite abaixo primeiro, e vai junto com o início.",
-      "helpTypedPlan": "Inicia o planejamento com o que você digitou como condições extras. Enviar faz o mesmo.",
-      "helpTypedReplan": "Inicia o replanejamento com o que você digitou como condições extras. Enviar faz o mesmo.",
+      "helpEmpty": "Tem uma pergunta ou condições, como “só a API, sem UI”? Digite-as abaixo. Nada é planejado a partir delas até você confirmar.",
+      "helpEmptyReplan": "Sabe o que está errado ou tem uma pergunta? Digite abaixo. Nada é planejado a partir disso até você confirmar.",
+      "helpTyped": "O Motir AI lê primeiro a sua mensagem. Uma pergunta recebe uma resposta. Uma mudança recebe um requisito para você confirmar.",
       "startedPlan": "Planejamento iniciado",
       "startedReplan": "Replanejamento iniciado",
-      "placeholderPlan": "Adicionar condições (opcional)…",
-      "placeholderReplan": "O que está errado? (opcional)…"
+      "placeholderPlan": "Pergunte ou adicione condições (opcional)…",
+      "placeholderReplan": "Pergunte ou diga o que está errado (opcional)…"
     },
     "refusalSeed": {
       "heading": "{key} · {title}",
