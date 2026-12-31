@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MOTIR_SYSTEM_USER_EMAIL, MOTIR_SYSTEM_USER_NAME } from '@/lib/ai/systemPrincipal';
 import { db } from '@/lib/db';
 import { pageCommentEmailOnCommentCreated } from '@/lib/jobs/definitions/pageCommentEmail';
 import { jobDefinitions } from '@/lib/jobs/registry';
@@ -16,6 +17,7 @@ import { projectsService } from '@/lib/services/projectsService';
 import { usersService } from '@/lib/services/usersService';
 import { workspacesService } from '@/lib/services/workspacesService';
 import { resolveBaseUrlTrimmed } from '@/lib/baseUrl';
+import { seedSystemPrincipal } from '@/scripts/plan-seed/systemPrincipal';
 import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables, truncateJobRuns } from '../helpers/db';
 import { JobTestEngine, captureJobEvents } from '../helpers/jobs';
@@ -259,6 +261,75 @@ describe('pageCommentEmailService.fanOut — a reply', () => {
       [t.b.email]: 'reply',
       [t.c.email]: 'reply',
     });
+  });
+});
+
+// In the workspace that holds Motir's own project the system account is an ordinary
+// member, so it can be mentioned on a page and write in a thread. Its address
+// (`system@motir.internal`) is reserved and cannot receive mail (MOTIR-13828).
+describe('pageCommentEmailService.fanOut — the Motir system account', () => {
+  async function makeMetaTenant(): Promise<Tenant & { motir: Person }> {
+    const t = await makeTenant();
+    const { userId } = await seedSystemPrincipal({
+      workspaceId: t.workspaceId,
+      projectId: t.projectId,
+    });
+    const motir = {
+      userId,
+      workspaceId: t.workspaceId,
+      email: MOTIR_SYSTEM_USER_EMAIL,
+      name: MOTIR_SYSTEM_USER_NAME,
+    };
+    return { ...t, motir };
+  }
+
+  it('is never mailed on a mention; the other people mentioned still are', async () => {
+    const t = await makeMetaTenant();
+    const { event } = await thread(t, t.a, `${token(t.motir)} and ${token(t.b)}`);
+    // The write path accepted both mentions, so the send is where the account is dropped.
+    expect([...event.mentionedUserIds].sort()).toEqual([t.motir.userId, t.b.userId].sort());
+    const from = captured.events.length;
+
+    const result = await pageCommentEmailService.fanOut(event);
+
+    expect(result).toEqual({ notifiedUserIds: [t.b.userId] });
+    expect(variants(sends(from))).toEqual({ [t.b.email]: 'mention' });
+  });
+
+  it('mentioned alone, it queues no email at all', async () => {
+    const t = await makeMetaTenant();
+    const { event } = await thread(t, t.a, `Over to ${token(t.motir)}`);
+    expect(event.mentionedUserIds).toEqual([t.motir.userId]);
+    const from = captured.events.length;
+
+    expect(await pageCommentEmailService.fanOut(event)).toEqual({ notifiedUserIds: [] });
+    expect(sends(from)).toEqual([]);
+  });
+
+  it('is never mailed a reply in a thread it started; the other participants still are', async () => {
+    const t = await makeMetaTenant();
+    const { root } = await thread(t, t.motir, 'Root');
+    await reply(t, t.b, root.id, 'First');
+    const { event } = await reply(t, t.c, root.id, 'Agreed.');
+    const from = captured.events.length;
+
+    const result = await pageCommentEmailService.fanOut(event);
+
+    expect(result).toEqual({ notifiedUserIds: [t.b.userId] });
+    expect(variants(sends(from))).toEqual({ [t.b.email]: 'reply' });
+  });
+
+  it('is never mailed a reply in a thread it replied in; the other participants still are', async () => {
+    const t = await makeMetaTenant();
+    const { root } = await thread(t, t.a, 'Root');
+    await reply(t, t.motir, root.id, 'First');
+    const { event } = await reply(t, t.c, root.id, 'Agreed.');
+    const from = captured.events.length;
+
+    const result = await pageCommentEmailService.fanOut(event);
+
+    expect(result).toEqual({ notifiedUserIds: [t.a.userId] });
+    expect(variants(sends(from))).toEqual({ [t.a.email]: 'reply' });
   });
 });
 
