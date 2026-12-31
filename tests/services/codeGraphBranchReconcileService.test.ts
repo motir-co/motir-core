@@ -53,10 +53,14 @@ type AiAnswer = Page[] | (() => Response);
 let relay: Record<string, AiAnswer>;
 /** What GitHub lists for a head, by `owner/name#branch`; absent is an empty list. */
 let pulls: Record<string, unknown[] | (() => Response)>;
+/** What GitHub lists as a repository's open pull requests, by `owner/name`; absent is none. */
+let openPulls: Record<string, unknown[] | ((page: number) => Response)>;
 /** The status GitHub answers for a branch, by `owner/name#branch`; absent is 200. */
 let branchStatus: Record<string, number>;
 let aiRequests: { repoRef: string; cursor: string | null; limit: string | null }[];
 let githubReads: string[];
+/** The open-pull-request pages read, apart from the per-branch reads above. */
+let openReads: string[];
 
 let enqueue: MockInstance<typeof forwardModule.enqueueCodeGraphForward>;
 let warn: MockInstance<typeof console.warn>;
@@ -84,6 +88,12 @@ function answerRelay(url: URL): Response {
 
 function answerGithub(url: URL): Response {
   const list = /^\/repos\/([^/]+\/[^/]+)\/pulls$/.exec(url.pathname);
+  if (list && !url.searchParams.has('head')) {
+    const page = Number(url.searchParams.get('page'));
+    openReads.push(`${list[1]} ${page}`);
+    const rows = openPulls[list[1]!] ?? [];
+    return typeof rows === 'function' ? rows(page) : json(rows.slice((page - 1) * 100, page * 100));
+  }
   if (list) {
     const branch = url.searchParams.get('head')!.replace(/^[^:]+:/, '');
     githubReads.push(`pulls ${list[1]}#${branch}`);
@@ -187,9 +197,11 @@ beforeEach(async () => {
   vi.stubEnv('MOTIR_AI_SERVICE_TOKEN', 'svc-token');
   relay = {};
   pulls = {};
+  openPulls = {};
   branchStatus = {};
   aiRequests = [];
   githubReads = [];
+  openReads = [];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string) => {
@@ -247,6 +259,8 @@ describe('what each listed branch enqueues', () => {
         skippedForks: 0,
         skippedMalformed: 0,
         skippedDefaultBranch: 0,
+        draftsReported: 0,
+        draftsSkipped: 0,
       },
     ]);
     expect(warn).not.toHaveBeenCalled();
@@ -404,14 +418,163 @@ describe('what each listed branch enqueues', () => {
     expect(report.repos[0]).toMatchObject({ skippedMalformed: 1, skippedForks: 100, leftAlone: 2 });
   });
 
-  it('a listed default branch is counted and costs no GitHub read', async () => {
+  it('a listed default branch is counted and costs no read of its own', async () => {
     await acme();
     relay['acme/web'] = [{ branches: ['main'] }];
     const report = await reconcile();
     expect(report.repos[0]).toMatchObject({ skippedDefaultBranch: 1, listed: 1, leftAlone: 0 });
     expect(githubReads).toEqual([]);
-    const { mintInstallationToken } = await import('@/lib/github/appAuth');
-    expect(mintInstallationToken).not.toHaveBeenCalled();
+  });
+});
+
+/** `n` pull requests on heads of their own, with ids from `from`. */
+const heads = (n: number, from = 1, over: Record<string, unknown> = {}) =>
+  Array.from({ length: n }, (_, i) =>
+    pull(from + i, over, { ref: `head-${from + i}`, repoId: 101 }),
+  );
+
+describe('open drafts are reported again, though no list names their branch (MOTIR-13832)', () => {
+  it('a draft is forwarded with its flag and the host time; a ready one, a fork and the default branch are not', async () => {
+    const a = await acme();
+    relay['acme/web'] = [{ branches: [] }];
+    openPulls['acme/web'] = [
+      pull(252, { draft: true }, { ref: 'claude/draft', repoId: 101 }),
+      pull(253, {}, { ref: 'ready', repoId: 101 }),
+      pull(254, { draft: true }, { ref: 'theirs', repoId: 999 }),
+      pull(255, { draft: true }, { ref: 'main', repoId: 101 }),
+    ];
+    const report = await reconcile();
+    expect(forwards()).toEqual([
+      {
+        kind: 'pull_request_state',
+        coreOrganizationId: a.organizationId,
+        repoRef: 'acme/web',
+        ref: 'claude/draft',
+        pullRequestNumber: 252,
+        state: 'open',
+        draft: true,
+        reportedAt: UPDATED,
+      },
+    ]);
+    expect(openReads).toEqual(['acme/web 1']);
+    expect(githubReads).toEqual([]);
+    expect(report.repos[0]).toMatchObject({
+      outcome: 'reconciled',
+      truncated: false,
+      forwarded: { open: 1, closed: 0, merged: 0, retire: 0 },
+      draftsReported: 1,
+      draftsSkipped: 0,
+    });
+    expect(report.totals).toMatchObject({ forwarded: 1, draftsReported: 1, draftsSkipped: 0 });
+  });
+
+  it('a draft whose head has a ready pull request on a later page is skipped', async () => {
+    await acme();
+    relay['acme/web'] = [{ branches: [] }];
+    openPulls['acme/web'] = [
+      pull(1, { draft: true }, { ref: 'shared', repoId: 101 }),
+      pull(2, { draft: true }, { ref: 'alone', repoId: 101 }),
+      ...heads(98, 3),
+      pull(101, {}, { ref: 'shared', repoId: 101 }),
+    ];
+    const report = await reconcile();
+    expect(openReads).toEqual(['acme/web 1', 'acme/web 2']);
+    expect(forwards().map((f) => f.ref)).toEqual(['alone']);
+    expect(report.repos[0]).toMatchObject({ draftsReported: 1, draftsSkipped: 1 });
+  });
+
+  it('no draft is reported beside a row that cannot be read', async () => {
+    await acme();
+    relay['acme/web'] = [{ branches: [] }];
+    openPulls['acme/web'] = [
+      pull(1, { draft: true }, { ref: 'shared', repoId: 101 }),
+      pull(2, { updated_at: 'never' }, { ref: 'shared', repoId: 101 }),
+    ];
+    const report = await reconcile();
+    expect(forwards()).toEqual([]);
+    expect(report.repos[0]).toMatchObject({ draftsReported: 0, draftsSkipped: 1 });
+  });
+
+  it('a branch the list named is decided once, by its own read', async () => {
+    await acme();
+    relay['acme/web'] = [{ branches: ['feature/a', 'busy'] }];
+    pulls['acme/web#feature/a'] = [pull(5, { draft: true })];
+    // Its own read was cut short, so the walk of the open ones is what settles it.
+    pulls['acme/web#busy'] = Array.from({ length: 100 }, (_, i) =>
+      pull(i + 10, i === 0 ? { draft: true } : { state: 'closed' }, { ref: 'busy', repoId: 101 }),
+    );
+    openPulls['acme/web'] = [
+      pull(5, { draft: true }),
+      pull(10, { draft: true }, { ref: 'busy', repoId: 101 }),
+    ];
+    const report = await reconcile();
+    expect(forwards().map((f) => f.ref)).toEqual(['feature/a', 'busy']);
+    expect(report.repos[0]).toMatchObject({ forwarded: { open: 2 }, draftsReported: 1 });
+  });
+
+  it('a page that cannot be read is github_unavailable, and forwards nothing decided before it', async () => {
+    await acme();
+    relay['acme/web'] = [{ branches: ['gone'] }];
+    branchStatus['acme/web#gone'] = 404;
+    openPulls['acme/web'] = (page) =>
+      page === 1
+        ? json(heads(100, 1, { draft: true }))
+        : new Response('{"message":"x"}', { status: 404 });
+    const report = await reconcile();
+    expect(forwards()).toEqual([]);
+    expect(report.repos[0]).toMatchObject({
+      outcome: 'github_unavailable',
+      error: 'Could not read acme/web open pull requests (404): not retryable',
+      forwarded: { open: 0, closed: 0, merged: 0, retire: 0 },
+    });
+  });
+
+  it('a walk the pass budget cannot finish, or start, reports no draft and says it was truncated', async () => {
+    const a = await workspace();
+    await connect(a.workspaceId, 'inst-a', [
+      { repoId: '101', owner: 'acme', name: 'a-big' },
+      { repoId: '102', owner: 'acme', name: 'b-next' },
+    ]);
+    // Leaves one read for the walk, which needs two.
+    const names = Array.from({ length: MAX_GITHUB_READS_PER_PASS - 1 }, (_, i) => `pr-${i}`);
+    relay['acme/a-big'] = [{ branches: names }];
+    for (const ref of names) pulls[`acme/a-big#${ref}`] = [pull(1, {}, { ref, repoId: 101 })];
+    openPulls['acme/a-big'] = heads(101, 1, { draft: true });
+    const cut = await reconcile();
+    expect(openReads).toEqual(['acme/a-big 1']);
+    expect(cut.repos[0]).toMatchObject({
+      outcome: 'reconciled',
+      truncated: true,
+      draftsReported: 0,
+      draftsSkipped: 100,
+    });
+
+    // Every read is spent on the listed branches: the walk never starts.
+    openReads = [];
+    relay['acme/a-big'] = [{ branches: [...names, 'one-more'] }];
+    pulls['acme/a-big#one-more'] = [pull(1, {}, { ref: 'one-more', repoId: 101 })];
+    const none = await reconcile();
+    expect(openReads).toEqual([]);
+    expect(none.repos[0]).toMatchObject({
+      outcome: 'reconciled',
+      truncated: true,
+      forwarded: { open: MAX_GITHUB_READS_PER_PASS },
+      draftsSkipped: 0,
+    });
+  });
+
+  it('a repository the code graph does not hold, or whose list cannot be asked for, is not walked', async () => {
+    const a = await workspace();
+    await connect(a.workspaceId, 'inst-a', [
+      { repoId: '101', owner: 'acme', name: 'web' },
+      { repoId: '102', owner: 'acme', name: 'old' },
+    ]);
+    relay['acme/old'] = () => problem('codegraph_route_not_available', 404);
+    openPulls['acme/web'] = heads(1, 1, { draft: true });
+    openPulls['acme/old'] = heads(1, 1, { draft: true });
+    await reconcile();
+    expect(openReads).toEqual([]);
+    expect(forwards()).toEqual([]);
   });
 });
 
@@ -502,25 +665,28 @@ describe('paging and bounds', () => {
       { repoId: '102', owner: 'acme', name: 'b-next' },
       { repoId: '103', owner: 'acme', name: 'c-last' },
     ]);
-    // Every branch is gone with no pull request: two reads each.
+    // Every branch is gone with no pull request: two reads each. One more read is
+    // `a-big`'s open pull requests, and one is `b-next`'s ready head `ok`.
     const half = MAX_GITHUB_READS_PER_PASS / 2;
-    const names = Array.from({ length: half - 1 }, (_, i) => `gone-${i}`);
+    const names = Array.from({ length: half - 2 }, (_, i) => `gone-${i}`);
     relay['acme/a-big'] = [{ branches: names }];
-    relay['acme/b-next'] = [{ branches: ['x', 'y', 'z'] }];
+    relay['acme/b-next'] = [{ branches: ['ok', 'x', 'y', 'z'] }];
+    pulls['acme/b-next#ok'] = [pull(1, {}, { ref: 'ok', repoId: 102 })];
     relay['acme/c-last'] = [{ branches: ['w'] }];
     for (const ref of names) branchStatus[`acme/a-big#${ref}`] = 404;
     branchStatus['acme/b-next#x'] = 404;
 
     const report = await reconcile();
-    expect(githubReads).toHaveLength(MAX_GITHUB_READS_PER_PASS);
+    expect(githubReads.length + openReads.length).toBe(MAX_GITHUB_READS_PER_PASS);
+    expect(openReads).toEqual(['acme/a-big 1']);
     const [big, next, last] = report.repos;
-    expect(big).toMatchObject({ truncated: false, forwarded: { retire: half - 1 } });
+    expect(big).toMatchObject({ truncated: false, forwarded: { retire: half - 2 } });
     // `x` took the last two reads and is forwarded; `y` could not be read.
     expect(next).toMatchObject({
       outcome: 'reconciled',
       truncated: true,
-      listed: 3,
-      forwarded: { retire: 1 },
+      listed: 4,
+      forwarded: { open: 1, retire: 1 },
     });
     // Nothing is read for a repository reached after the budget is spent.
     expect(last).toMatchObject({ outcome: 'reconciled', truncated: true, pages: 0, listed: 0 });
@@ -534,8 +700,9 @@ describe('paging and bounds', () => {
       { repoId: '101', owner: 'acme', name: 'a-big' },
       { repoId: '102', owner: 'acme', name: 'b-next' },
     ]);
-    // One read short of the budget, each a head with an open pull request.
-    const names = Array.from({ length: MAX_GITHUB_READS_PER_PASS - 1 }, (_, i) => `pr-${i}`);
+    // Two reads short of the budget, each a head with an open pull request; the
+    // repository's open pull requests take one of the two.
+    const names = Array.from({ length: MAX_GITHUB_READS_PER_PASS - 2 }, (_, i) => `pr-${i}`);
     relay['acme/a-big'] = [{ branches: names }];
     for (const ref of names) {
       pulls[`acme/a-big#${ref}`] = [pull(1, {}, { ref, repoId: 101 })];
@@ -543,7 +710,7 @@ describe('paging and bounds', () => {
     relay['acme/b-next'] = [{ branches: ['gone'] }];
     branchStatus['acme/b-next#gone'] = 404;
     const report = await reconcile();
-    expect(githubReads).toHaveLength(MAX_GITHUB_READS_PER_PASS);
+    expect(githubReads.length + openReads.length).toBe(MAX_GITHUB_READS_PER_PASS);
     expect(githubReads.at(-1)).toBe('pulls acme/b-next#gone');
     expect(report.repos[1]).toMatchObject({
       truncated: true,
