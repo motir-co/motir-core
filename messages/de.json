@@ -9696,7 +9696,7 @@
           "failed": "Die Korrekturen wurden nicht abgeschlossen",
           "findingFixed": "Behoben: {summary}",
           "notFixedOpenWhat": "Nicht behoben: {summary} (es braucht eine Entscheidung darüber, was das Element tun soll)",
-          "notFixedWholeWhatDisproved": "Nicht behoben: {summary} (der Code zeigt, dass das Ziel des Elements nicht zutrifft)",
+          "notFixedWholeWhatDisproved": "Nicht behoben: {summary} (die gesamte Grundannahme des Elements trifft nicht zu)",
           "notFixedExtensionContradicted": "Nicht behoben: {summary} (der Code widerspricht dem, worauf das Element aufbaut)",
           "notFixedCommittedInProgress": "Nicht behoben: {summary} (an dem Element wird bereits gearbeitet)",
           "notFixedSizing": "Nicht behoben: {summary} (es betrifft den Umfang der Arbeit)",

@@ -9696,7 +9696,7 @@
           "failed": "Le correzioni non sono terminate",
           "findingFixed": "Corretto: {summary}",
           "notFixedOpenWhat": "Non corretto: {summary} (serve una decisione su cosa deve fare l’elemento)",
-          "notFixedWholeWhatDisproved": "Non corretto: {summary} (il codice mostra che l’obiettivo dell’elemento non regge)",
+          "notFixedWholeWhatDisproved": "Non corretto: {summary} (l’intera premessa dell’elemento non regge)",
           "notFixedExtensionContradicted": "Non corretto: {summary} (il codice contraddice ciò su cui si basa l’elemento)",
           "notFixedCommittedInProgress": "Non corretto: {summary} (sull’elemento si sta già lavorando)",
           "notFixedSizing": "Non corretto: {summary} (riguarda la dimensione del lavoro)",

@@ -9696,7 +9696,7 @@
           "failed": "As correções não terminaram",
           "findingFixed": "Corrigido: {summary}",
           "notFixedOpenWhat": "Não corrigido: {summary} (é preciso decidir o que o item deve fazer)",
-          "notFixedWholeWhatDisproved": "Não corrigido: {summary} (o código mostra que o objetivo do item não se confirma)",
+          "notFixedWholeWhatDisproved": "Não corrigido: {summary} (a premissa do item como um todo não se sustenta)",
           "notFixedExtensionContradicted": "Não corrigido: {summary} (o código contradiz aquilo em que o item se baseia)",
           "notFixedCommittedInProgress": "Não corrigido: {summary} (o item já está sendo trabalhado)",
           "notFixedSizing": "Não corrigido: {summary} (trata do tamanho do trabalho)",

@@ -9696,7 +9696,7 @@
           "failed": "Poprawki nie zostały ukończone",
           "findingFixed": "Poprawiono: {summary}",
           "notFixedOpenWhat": "Nie poprawiono: {summary} (potrzebna jest decyzja, co element ma robić)",
-          "notFixedWholeWhatDisproved": "Nie poprawiono: {summary} (kod pokazuje, że cel elementu się nie sprawdza)",
+          "notFixedWholeWhatDisproved": "Nie poprawiono: {summary} (całe założenie elementu jest nietrafne)",
           "notFixedExtensionContradicted": "Nie poprawiono: {summary} (kod przeczy temu, na czym opiera się element)",
           "notFixedCommittedInProgress": "Nie poprawiono: {summary} (nad elementem już trwa praca)",
           "notFixedSizing": "Nie poprawiono: {summary} (dotyczy rozmiaru pracy)",
