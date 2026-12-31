@@ -13,6 +13,12 @@ import {
   type BranchPullRequest,
 } from '@/lib/github/branchPullRequests';
 import { repoRefOf } from '@/lib/github/indexEnqueue';
+import {
+  OPEN_PULL_REQUESTS_PER_PAGE,
+  OpenPullRequestReadError,
+  listOpenPullRequests,
+  type OpenPullRequest,
+} from '@/lib/github/openPullRequests';
 import type { GithubCallerContext } from '@/lib/github/restRetry';
 import { enqueueCodeGraphForward } from '@/lib/jobs/codeGraphForward';
 import type { CodeGraphForwardData } from '@/lib/jobs/types';
@@ -37,6 +43,17 @@ import { withSystemContext } from '@/lib/workspaces/context';
 //   - none, and the branch is live              → nothing (the 30-day window is its);
 //   - a pull request headed in a fork           → never forwarded.
 //
+// ⚠️ A REPORTED BRANCH CAN STILL BE STORED WRONG (MOTIR-13832). The list names only
+// branches with NO report, so a draft the code graph stored as ready is not on it:
+// one reported before the code graph knew the draft flag (MOTIR-13718), or one whose
+// `converted_to_draft` was lost. GitHub sends nothing more for it, and its branch
+// keeps being indexed. So the pass then lists each registered repository's OPEN pull
+// requests and reports every draft again, with its flag and the host's `updated_at`.
+// The code graph records one it had as ready and lets the branch go; one it had right,
+// or whose branch it does not hold, is a settled no-op. Only drafts are sent: a ready
+// pull request's report WAITS up to a day for a branch the code graph does not hold
+// (`codeGraphForward.ts`), and its own events already report it.
+//
 // It is built on the one-time open report's reads (`openPullRequestReportService`):
 // one cross-tenant read under `withSystemContext` (`github_repo`'s RLS answers a
 // silent subset under any narrower context), and the token minted through the seam
@@ -58,7 +75,10 @@ import { withSystemContext } from '@/lib/workspaces/context';
 /** Pages of one repository's list read in one pass; hitting it is reported, not hidden. */
 export const MAX_UNREPORTED_BRANCH_PAGES_PER_REPO = 10;
 
-/** GitHub reads (a head's pull requests, a branch's existence) one pass may spend. */
+/**
+ * GitHub reads (a head's pull requests, a branch's existence, a page of a repository's
+ * open pull requests) one pass may spend.
+ */
 export const MAX_GITHUB_READS_PER_PASS = 2000;
 
 /** How one repository's part of the pass ended. */
@@ -97,6 +117,10 @@ export interface CodeGraphBranchReconcileRepoReport {
   skippedMalformed: number;
   /** Listed refs equal to the repository's default branch. */
   skippedDefaultBranch: number;
+  /** Open drafts reported again, whatever the list named; counted in `forwarded.open` too. */
+  draftsReported: number;
+  /** Open drafts not reported: their head has a ready pull request, or the open ones were not all read. */
+  draftsSkipped: number;
   /** Set when `outcome` is not `reconciled` and an error said why. */
   error?: string;
 }
@@ -120,6 +144,8 @@ export interface CodeGraphBranchReconcileReport {
     listed: number;
     forwarded: number;
     leftAlone: number;
+    draftsReported: number;
+    draftsSkipped: number;
   };
 }
 
@@ -151,7 +177,7 @@ interface RepoPass {
 }
 
 export const codeGraphBranchReconcileService = {
-  /** Reconcile every in-scope repository's unreported branches against GitHub. */
+  /** Reconcile every in-scope repository's unreported branches and open drafts against GitHub. */
   async reconcile(
     opts: { workspaceId?: string; repoRef?: string } = {},
   ): Promise<CodeGraphBranchReconcileReport> {
@@ -210,6 +236,8 @@ function totalsOf(
       (r) => r.forwarded.open + r.forwarded.closed + r.forwarded.merged + r.forwarded.retire,
     ),
     leftAlone: sum((r) => r.leftAlone),
+    draftsReported: sum((r) => r.draftsReported),
+    draftsSkipped: sum((r) => r.draftsSkipped),
   };
 }
 
@@ -230,6 +258,8 @@ function newPass(repo: RepoWithInstallation, budget: ReadBudget): RepoPass {
       skippedForks: 0,
       skippedMalformed: 0,
       skippedDefaultBranch: 0,
+      draftsReported: 0,
+      draftsSkipped: 0,
     },
     decided: [],
     budget,
@@ -254,6 +284,7 @@ async function reconcileRepo(
 
   try {
     report.outcome = await resolveRepo(pass);
+    if (report.outcome === 'reconciled') await resolveOpenDrafts(pass);
   } catch (err) {
     const outcome = outcomeOfError(err);
     // An unauthorised or misconfigured motir-ai client is wrong for every
@@ -288,7 +319,11 @@ function outcomeOfError(err: unknown): CodeGraphBranchReconcileOutcome | null {
     return 'not_registered';
   }
   if (err instanceof MotirAiUnavailableError) return 'unavailable';
-  if (err instanceof BranchPullRequestReadError || err instanceof InstallationTokenError) {
+  if (
+    err instanceof BranchPullRequestReadError ||
+    err instanceof OpenPullRequestReadError ||
+    err instanceof InstallationTokenError
+  ) {
     return 'github_unavailable';
   }
   if (err instanceof MotirAiBadRequestError) return 'refused';
@@ -394,6 +429,68 @@ async function resolveBranch(pass: RepoPass, ref: string): Promise<boolean> {
     });
   }
   return true;
+}
+
+/**
+ * The repository's open pull requests, by whether they are drafts. `complete` is false
+ * when a bound stopped the walk or a row could not be read: a head may then have a
+ * ready pull request that is not in `readyHeads`.
+ */
+async function readOpenPullRequests(
+  pass: RepoPass,
+): Promise<{ drafts: OpenPullRequest[]; readyHeads: Set<string>; complete: boolean }> {
+  const { repo, report, budget, site } = pass;
+  const drafts: OpenPullRequest[] = [];
+  const readyHeads = new Set<string>();
+  let complete = true;
+  // One read of the budget is spent before each page is asked for.
+  if (!spendRead(budget)) {
+    report.truncated = true;
+    return { drafts, readyHeads, complete: false };
+  }
+  const token = await tokenOf(pass);
+  for await (const page of listOpenPullRequests(token, repo.owner, repo.name, repo.repoId, site)) {
+    if (page.malformed > 0) complete = false;
+    for (const pr of page.reports) {
+      if (pr.draft) drafts.push(pr);
+      else readyHeads.add(pr.headRef);
+    }
+    const more = page.scanned === OPEN_PULL_REQUESTS_PER_PAGE;
+    if (page.truncated || (more && !spendRead(budget))) {
+      report.truncated = true;
+      complete = false;
+      break;
+    }
+  }
+  return { drafts, readyHeads, complete };
+}
+
+/**
+ * Decide the repository's open drafts (MOTIR-13832). The code graph lets a branch go at
+ * a draft's report while it knows of no ready pull request on it, so a draft is
+ * reported only when every open pull request was read and none on its head is ready.
+ */
+async function resolveOpenDrafts(pass: RepoPass): Promise<void> {
+  const { repo, report } = pass;
+  const { drafts, readyHeads, complete } = await readOpenPullRequests(pass);
+  // A branch the list named is already decided, from a read of its own.
+  const decided = new Set(pass.decided.map((forward) => forward.ref));
+  for (const pr of drafts) {
+    if (pr.headRef === repo.defaultBranch || decided.has(pr.headRef)) continue;
+    if (!complete || readyHeads.has(pr.headRef)) {
+      report.draftsSkipped += 1;
+      continue;
+    }
+    pass.decided.push(
+      stateForward(pass, pr.headRef, {
+        number: pr.number,
+        state: 'open',
+        draft: true,
+        updatedAt: pr.updatedAt,
+      }),
+    );
+    report.draftsReported += 1;
+  }
 }
 
 /** A pull request's state as the forward carries it: the host's own times, unchanged. */

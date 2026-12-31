@@ -49,6 +49,8 @@ const json = (body: unknown, status = 200): Response =>
 /** motir-ai's relay and forward route, and GitHub's listing of the one head. */
 async function routedFetch(input: string, init?: RequestInit): Promise<Response> {
   const url = new URL(input);
+  // The repository's open pull requests: none, the one head's pull request merged.
+  if (url.origin !== AI && !url.searchParams.has('head')) return json([]);
   if (url.origin !== AI) {
     return json([
       {
@@ -157,7 +159,7 @@ describe('system.code-graph-branch-reconcile is a registered cron job', () => {
     );
   });
 
-  it("returns the service's pass report as its reconcile-unreported-branches-v1 step result", async () => {
+  it("returns the service's pass report as its reconcile-branches-v2 step result", async () => {
     const captured = captureJobEvents();
     const outcome = await new JobTestEngine({ function: codeGraphBranchReconcile }).execute();
     expect(outcome.error).toBeUndefined();
@@ -172,7 +174,7 @@ describe('system.code-graph-branch-reconcile is a registered cron job', () => {
       }),
     ]);
     const stepIds = outcome.ctx.step.run.mock.calls.map((c) => c[0] as string);
-    expect(stepIds).toContain('reconcile-unreported-branches-v1');
+    expect(stepIds).toContain('reconcile-branches-v2');
     expect(captured.events.filter((e) => e.name === FORWARD)).toHaveLength(1);
 
     const run = await adminDb.jobRun.findFirstOrThrow({ where: { functionId: JOB } });
@@ -240,5 +242,74 @@ describe('the reproduction: a merged report that was lost is sent again', () => 
         }),
       },
     ]);
+  });
+});
+
+describe('the reproduction: a draft the code graph stored as ready is put right (MOTIR-13832)', () => {
+  const DRAFT_REF = 'claude/project-thread-fe91hz';
+  const OPENED = '2026-12-29T02:35:51Z';
+  const UPDATED_SINCE = '2026-12-29T02:36:10Z';
+
+  it('without a new GitHub event, the next pass reports it a draft and its branch goes', async () => {
+    // The code graph as motir-codegraph's pull-request-state route keeps it: a report
+    // is stored only when newer than the stored one, and a stored draft lets the
+    // branch go. The row was written before the draft flag existed.
+    const stored = { state: 'open', draft: false, reportedAt: OPENED };
+    const heads = new Set([DRAFT_REF]);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string, init?: RequestInit) => {
+        const url = new URL(input);
+        if (url.origin !== AI) {
+          return json([
+            {
+              number: 252,
+              state: 'open',
+              draft: true,
+              updated_at: UPDATED_SINCE,
+              head: { ref: DRAFT_REF, repo: { id: 101 } },
+            },
+          ]);
+        }
+        // The branch HAS a report, so the unreported list never names it.
+        if (url.pathname === '/v1/code-graph/unreported-branches') {
+          return json({ branches: [], nextCursor: null });
+        }
+        const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        const ref = body['ref'] as string;
+        const answer = (outcome: string) => json({ ref, pullRequestNumber: 252, outcome });
+        if (!heads.has(ref)) return answer('unknown_ref');
+        const reportedAt = body['reportedAt'] as string;
+        if (Date.parse(reportedAt) <= Date.parse(stored.reportedAt)) return answer('stale');
+        const draft = body['draft'] === true;
+        Object.assign(stored, { state: body['state'], draft, reportedAt });
+        if (draft) heads.delete(ref);
+        return answer('recorded');
+      }),
+    );
+    const captured = captureJobEvents();
+    const sendAll = async () => {
+      const events = captured.events.filter((e) => e.name === FORWARD);
+      captured.events.length = 0;
+      const results: unknown[] = [];
+      for (const event of events) {
+        const run = await new JobTestEngine({
+          function: codeGraphForward,
+          events: [event],
+        }).execute();
+        expect(run.error).toBeUndefined();
+        results.push(run.result);
+      }
+      return results;
+    };
+
+    await codeGraphBranchReconcileService.reconcile();
+    expect(await sendAll()).toEqual([{ kind: 'pull_request_state', outcome: 'recorded' }]);
+    expect(stored).toEqual({ state: 'open', draft: true, reportedAt: UPDATED_SINCE });
+    expect(heads.size).toBe(0);
+
+    // Once it is right, the next pass settles at once and waits for nothing.
+    await codeGraphBranchReconcileService.reconcile();
+    expect(await sendAll()).toEqual([{ kind: 'pull_request_state', outcome: 'unknown_ref' }]);
   });
 });

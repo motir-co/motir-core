@@ -236,10 +236,10 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
       '{ gatesRaised: number; held: number; outcome: "clean" | "conflicted" | "failed" | "out_of_date" | "skipped" | "unknown"; promoted: number; withdrawn: number }',
   },
   // MOTIR-13543 — the code-graph branch reconcile's pass report.
-  'reconcile-unreported-branches-v1': {
+  'reconcile-branches-v2': {
     file: 'lib/jobs/definitions/codeGraphBranchReconcile.ts',
     shape:
-      '{ repos: Array<{ error?: string | undefined; forwarded: { closed: number; merged: number; open: number; retire: number }; leftAlone: number; listed: number; organizationId: string; outcome: "github_unavailable" | "not_available" | "not_registered" | "reconciled" | "refused" | "unavailable"; pages: number; repoRef: string; skippedDefaultBranch: number; skippedForks: number; skippedMalformed: number; truncated: boolean }>; skippedArchived: Array<string>; skippedNonGithub: Array<string>; totals: { forwarded: number; githubUnavailable: number; leftAlone: number; listed: number; notAvailable: number; notRegistered: number; reconciled: number; refused: number; repos: number; truncated: number; unavailable: number } }',
+      '{ repos: Array<{ draftsReported: number; draftsSkipped: number; error?: string | undefined; forwarded: { closed: number; merged: number; open: number; retire: number }; leftAlone: number; listed: number; organizationId: string; outcome: "github_unavailable" | "not_available" | "not_registered" | "reconciled" | "refused" | "unavailable"; pages: number; repoRef: string; skippedDefaultBranch: number; skippedForks: number; skippedMalformed: number; truncated: boolean }>; skippedArchived: Array<string>; skippedNonGithub: Array<string>; totals: { draftsReported: number; draftsSkipped: number; forwarded: number; githubUnavailable: number; leftAlone: number; listed: number; notAvailable: number; notRegistered: number; reconciled: number; refused: number; repos: number; truncated: number; unavailable: number } }',
   },
   // The required-approval read of one branch (MOTIR-13012).
   'refresh-branch-v1': {
@@ -1250,6 +1250,13 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
  * table.
  */
 export const RETIRED_STEP_IDS: Record<string, RetiredStepId> = {
+  'reconcile-unreported-branches-v1': {
+    shape:
+      '{ repos: Array<{ error?: string | undefined; forwarded: { closed: number; merged: number; open: number; retire: number }; leftAlone: number; listed: number; organizationId: string; outcome: "github_unavailable" | "not_available" | "not_registered" | "reconciled" | "refused" | "unavailable"; pages: number; repoRef: string; skippedDefaultBranch: number; skippedForks: number; skippedMalformed: number; truncated: boolean }>; skippedArchived: Array<string>; skippedNonGithub: Array<string>; totals: { forwarded: number; githubUnavailable: number; leftAlone: number; listed: number; notAvailable: number; notRegistered: number; reconciled: number; refused: number; repos: number; truncated: number; unavailable: number } }',
+    supersededBy: 'reconcile-branches-v2',
+    reason:
+      'MOTIR-13832 reports the open drafts in the same pass and counts them. The pass keeps no state and a forward sent twice is answered `stale`, so re-executing it under the new id on a resumed run is safe.',
+  },
   'pr-head-v1': {
     shape:
       '{ headRef: string; headSha: string; open: true } | { open: false; reason: "fork_head" | "gone" | "not_open" }',
