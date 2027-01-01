@@ -3,8 +3,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { db } from '@/lib/db';
 import { PROJECT_PHASE_VALUES, type ProjectPhase } from '@/lib/dto/projects';
 import { decideProjectPhaseChange, projectPhaseService } from '@/lib/services/projectPhaseService';
-import { projectHasReleaseTrain } from '@/lib/releaseTrains/releaseTrainPresence';
 import { projectsService } from '@/lib/services/projectsService';
+import { releaseService } from '@/lib/services/releaseService';
 import { usersService } from '@/lib/services/usersService';
 import { workspacesService } from '@/lib/services/workspacesService';
 import { NotProjectAdminError, ProjectPhaseLockedError } from '@/lib/projects/errors';
@@ -18,10 +18,7 @@ import { truncateAuthTables } from '../../helpers/db';
 // default, the permission resolved over real membership rows, the one refused change and
 // what the settings action answers.
 //
-// Mocked: the session and active-project seams (no cookies here) and the release-train
-// seam, which DELEGATES to the shipped one unless a case says a train exists. No release
-// train can exist yet, so that is the only way to reach the refusal through the action,
-// and the delegation is what catches a seam that always answers yes.
+// Mocked: the session and active-project seams (no cookies here).
 
 let session: { user: { id: string; email: string; name: string } } | null = null;
 let active: ProjectContext | null = null;
@@ -31,10 +28,6 @@ vi.mock('@/lib/projects', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/projects')>()),
   getActiveProject: vi.fn(async () => active),
 }));
-vi.mock('@/lib/releaseTrains/releaseTrainPresence', async (importOriginal) => {
-  const shipped = await importOriginal<typeof import('@/lib/releaseTrains/releaseTrainPresence')>();
-  return { projectHasReleaseTrain: vi.fn(shipped.projectHasReleaseTrain) };
-});
 
 const { setProjectPhaseAction } = await import('@/app/(authed)/settings/project/actions');
 
@@ -129,51 +122,52 @@ describe('who may change it', () => {
   });
 });
 
+const addRelease = (fx: WorkItemFixture) =>
+  releaseService.createRelease({
+    key: fx.projectIdentifier,
+    ctx: fx.ctx,
+    input: { version: '1.0', releaseDate: '2027-03-01', description: null },
+  });
+
 describe('the one refused change', () => {
   const cells = PROJECT_PHASE_VALUES.flatMap((current) =>
     PROJECT_PHASE_VALUES.flatMap((next) =>
-      [false, true].map((hasTrain) => ({ current, next, hasTrain })),
+      [false, true].map((hasRelease) => ({ current, next, hasRelease })),
     ),
   );
 
-  it('is live to developing with a train, and no other cell of the matrix', () => {
+  it('is live to developing with a release, and no other cell of the matrix', () => {
     expect(cells).toHaveLength(8);
     const refused = cells.filter(
-      (c) => !decideProjectPhaseChange(c.current, c.next, c.hasTrain).allowed,
+      (c) => !decideProjectPhaseChange(c.current, c.next, c.hasRelease).allowed,
     );
-    expect(refused).toEqual([{ current: 'live', next: 'developing', hasTrain: true }]);
+    expect(refused).toEqual([{ current: 'live', next: 'developing', hasRelease: true }]);
     for (const c of cells) {
-      expect(decideProjectPhaseChange(c.current, c.next, c.hasTrain)).toEqual(
-        refused.includes(c)
-          ? { allowed: false, reason: 'PROJECT_HAS_RELEASE_TRAIN' }
-          : { allowed: true },
+      expect(decideProjectPhaseChange(c.current, c.next, c.hasRelease)).toEqual(
+        refused.includes(c) ? { allowed: false, reason: 'PROJECT_HAS_RELEASE' } : { allowed: true },
       );
     }
   });
 
-  it('is thrown by the service when its train reader finds one, and the project stays live', async () => {
+  it('is thrown by the service when the project has one, and the project stays live', async () => {
     const fx = await makeWorkItemFixture();
     await write(fx, 'live');
-    await expect(
-      projectPhaseService.setProjectPhase(
-        { key: fx.projectIdentifier, ctx: fx.ctx, phase: 'developing' },
-        async () => true,
-      ),
-    ).rejects.toBeInstanceOf(ProjectPhaseLockedError);
+    await addRelease(fx);
+    await expect(write(fx, 'developing')).rejects.toBeInstanceOf(ProjectPhaseLockedError);
     expect(await storedPhase(fx.projectId)).toBe('live');
     expect(await read(fx)).toBe('live');
   });
 
-  it('is answered as PHASE_LOCKED by the action when the default seam finds one', async () => {
+  it('is answered as PHASE_LOCKED by the action', async () => {
     const fx = await makeWorkItemFixture();
     await write(fx, 'live');
     actAs(fx, fx.ctx);
-    vi.mocked(projectHasReleaseTrain).mockResolvedValueOnce(true);
+    await addRelease(fx);
     expect(await setProjectPhaseAction('developing')).toEqual({ ok: false, code: 'PHASE_LOCKED' });
     expect(await storedPhase(fx.projectId)).toBe('live');
   });
 
-  it('does not happen today: the shipped seam finds no train and the action reverts', async () => {
+  it('does not happen with no release: the action reverts', async () => {
     const fx = await makeWorkItemFixture();
     await write(fx, 'live');
     actAs(fx, fx.ctx);

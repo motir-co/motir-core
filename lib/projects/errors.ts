@@ -360,14 +360,14 @@ export class InvalidAccessModeError extends Error {
 
 /**
  * The one phase change a project refuses (Story MOTIR-7137 · MOTIR-13808): a LIVE
- * project that has a release train cannot go back to developing. Carries the
+ * project that has a release cannot go back to developing. Carries the
  * project it refused. The settings action is its only reader, so it has no branch
  * in the HTTP error mapping.
  */
 export class ProjectPhaseLockedError extends Error {
   readonly code = 'PROJECT_PHASE_LOCKED' as const;
   constructor(readonly projectId: string) {
-    super(`Project ${projectId} has a release train, so it cannot go back to developing.`);
+    super(`Project ${projectId} has a release, so it cannot go back to developing.`);
     this.name = 'ProjectPhaseLockedError';
   }
 }

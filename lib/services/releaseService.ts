@@ -1,0 +1,197 @@
+import type { Prisma, Release } from '@/generated/prisma/client';
+import type { CreateReleaseInput, ProjectReleaseDto, UpdateReleaseInput } from '@/lib/dto/releases';
+import { toProjectReleaseDto } from '@/lib/mappers/releaseMappers';
+import { PRISMA_UNIQUE_VIOLATION } from '@/lib/prisma/uniqueViolation';
+import { ProjectNotFoundError } from '@/lib/projects/errors';
+import {
+  ProjectNotLiveError,
+  ReleaseAlreadyReleasedError,
+  ReleaseDateInvalidError,
+  ReleaseNotFoundError,
+  ReleaseVersionRequiredError,
+  ReleaseVersionTakenError,
+} from '@/lib/releases/errors';
+import { dateOf } from '@/lib/releases/releaseDay';
+import { projectRepository } from '@/lib/repositories/projectRepository';
+import { releaseRepository } from '@/lib/repositories/releaseRepository';
+import { projectAccessService } from '@/lib/services/projectAccessService';
+import { withWorkspaceContext, type WorkspaceContext } from '@/lib/workspaces/context';
+
+/**
+ * A live project's RELEASES (Story MOTIR-7138 · MOTIR-13852): the one place they are read
+ * and changed. A release is a version on a calendar day with an optional description.
+ * Nothing here marks one released.
+ *
+ * ── The order of the refusals ────────────────────────────────────────────────
+ * Who can't browse the project hears that it is missing, whatever its phase. Then the
+ * phase answers everyone else alike, an administrator included. Only then is a write's
+ * permission asked, then the release, and last the values sent.
+ *
+ * ── The lock ─────────────────────────────────────────────────────────────────
+ * ⚠️ EVERY WRITE TAKES THE PROJECT'S ROW FIRST, as `setProjectPhase` does, and reads the
+ * phase and the release only once it has it. That is what keeps a project from becoming
+ * developing while a release is being stored, and what makes an edit see the release as
+ * it is. A later writer that marks a release released must take the same lock.
+ */
+
+interface Keyed {
+  key: string;
+  ctx: WorkspaceContext;
+}
+
+/** Resolve the key for someone who can browse it; every other answer is a missing project. */
+async function browsableProjectId({ key, ctx }: Keyed, tx: Prisma.TransactionClient) {
+  const project = await projectRepository.findByIdentifier(
+    ctx.workspaceId,
+    key.trim().toUpperCase(),
+    tx,
+  );
+  if (!project) throw new ProjectNotFoundError(key);
+  try {
+    await projectAccessService.assertPermission(project.id, ctx, 'project:browse', tx);
+  } catch (err) {
+    // The gate names the internal id: answer with the key that was asked for.
+    if (err instanceof ProjectNotFoundError) throw new ProjectNotFoundError(key);
+    throw err;
+  }
+  return project.id;
+}
+
+async function assertLive(projectId: string, key: string, tx: Prisma.TransactionClient) {
+  const row = await projectRepository.findPhase(projectId, tx);
+  if (!row) throw new ProjectNotFoundError(key);
+  if (row.phase !== 'live') throw new ProjectNotLiveError(projectId);
+}
+
+/** Run one write under the project's row lock, for an administrator of a live project. */
+async function write<T>(
+  at: Keyed,
+  run: (projectId: string, tx: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> {
+  return withWorkspaceContext(at.ctx, async (tx) => {
+    const projectId = await browsableProjectId(at, tx);
+    await projectRepository.lockById(projectId, tx);
+    await assertLive(projectId, at.key, tx);
+    await projectAccessService.assertCanManage(projectId, at.ctx, tx);
+    return run(projectId, tx);
+  });
+}
+
+/** The release an edit or a delete may still change. */
+async function assertChangeable(
+  releaseId: string,
+  projectId: string,
+  workspaceId: string,
+  tx: Prisma.TransactionClient,
+): Promise<void> {
+  const release = await releaseRepository.findById(releaseId, projectId, workspaceId, tx);
+  if (!release) throw new ReleaseNotFoundError(releaseId);
+  if (release.stage === 'released') throw new ReleaseAlreadyReleasedError(releaseId);
+}
+
+function versionOf(typed: string): string {
+  const version = typed.trim();
+  if (version === '') throw new ReleaseVersionRequiredError();
+  return version;
+}
+
+function releaseDateOf(typed: string): Date {
+  const date = dateOf(typed);
+  if (!date) throw new ReleaseDateInvalidError();
+  return date;
+}
+
+/** As typed, unless it says nothing. */
+const descriptionOf = (typed: string | null): string | null =>
+  typed === null || typed.trim() === '' ? null : typed;
+
+/** Turn the database's answer to a used version into the refusal that names it. */
+async function claimingVersion(
+  version: string | undefined,
+  store: () => Promise<Release>,
+): Promise<Release> {
+  try {
+    return await store();
+  } catch (err) {
+    // The version is the only value a release shares a unique key with.
+    if (version !== undefined && (err as { code?: unknown }).code === PRISMA_UNIQUE_VIOLATION) {
+      throw new ReleaseVersionTakenError(version);
+    }
+    throw err;
+  }
+}
+
+export const releaseService = {
+  /**
+   * The project's releases as a person reads them: the planned ones first, soonest first,
+   * then the released ones, latest first.
+   */
+  async listReleases(at: Keyed): Promise<ProjectReleaseDto[]> {
+    const rows = await withWorkspaceContext(at.ctx, async (tx) => {
+      const projectId = await browsableProjectId(at, tx);
+      await assertLive(projectId, at.key, tx);
+      return releaseRepository.listByProject(projectId, at.ctx.workspaceId, tx);
+    });
+    const planned = rows.filter((row) => row.stage === 'planned');
+    const released = rows.filter((row) => row.stage === 'released').reverse();
+    return [...planned, ...released].map(toProjectReleaseDto);
+  },
+
+  async createRelease({
+    input,
+    ...at
+  }: Keyed & { input: CreateReleaseInput }): Promise<ProjectReleaseDto> {
+    return write(at, async (projectId, tx) => {
+      const version = versionOf(input.version);
+      const releaseDate = releaseDateOf(input.releaseDate);
+      const row = await claimingVersion(version, () =>
+        releaseRepository.create(
+          {
+            workspaceId: at.ctx.workspaceId,
+            projectId,
+            version,
+            releaseDate,
+            description: descriptionOf(input.description),
+          },
+          tx,
+        ),
+      );
+      return toProjectReleaseDto(row);
+    });
+  },
+
+  /** A field left out keeps its stored value, and a null description clears it. */
+  async updateRelease({
+    releaseId,
+    input,
+    ...at
+  }: Keyed & { releaseId: string; input: UpdateReleaseInput }): Promise<ProjectReleaseDto> {
+    const { workspaceId } = at.ctx;
+    return write(at, async (projectId, tx) => {
+      await assertChangeable(releaseId, projectId, workspaceId, tx);
+      const version = input.version === undefined ? undefined : versionOf(input.version);
+      const releaseDate =
+        input.releaseDate === undefined ? undefined : releaseDateOf(input.releaseDate);
+      const description =
+        input.description === undefined ? undefined : descriptionOf(input.description);
+      const row = await claimingVersion(version, () =>
+        releaseRepository.update(
+          releaseId,
+          projectId,
+          workspaceId,
+          { version, releaseDate, description },
+          tx,
+        ),
+      );
+      return toProjectReleaseDto(row);
+    });
+  },
+
+  async deleteRelease({ releaseId, ...at }: Keyed & { releaseId: string }): Promise<void> {
+    const { workspaceId } = at.ctx;
+    await write(at, async (projectId, tx) => {
+      await assertChangeable(releaseId, projectId, workspaceId, tx);
+      await releaseRepository.delete(releaseId, projectId, workspaceId, tx);
+    });
+  },
+};

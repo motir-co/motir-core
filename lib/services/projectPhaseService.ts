@@ -1,7 +1,7 @@
 import { withWorkspaceContext, type WorkspaceContext } from '@/lib/workspaces/context';
 import { projectRepository } from '@/lib/repositories/projectRepository';
 import { projectAccessService } from '@/lib/services/projectAccessService';
-import { projectHasReleaseTrain } from '@/lib/releaseTrains/releaseTrainPresence';
+import { projectHasRelease } from '@/lib/releases/releasePresence';
 import {
   ProjectAccessDeniedError,
   ProjectNotFoundError,
@@ -23,25 +23,19 @@ import type { Prisma } from '@/generated/prisma/client';
 
 export type ProjectPhaseDecision =
   | { allowed: true }
-  | { allowed: false; reason: 'PROJECT_HAS_RELEASE_TRAIN' };
-
-/** Answers whether a project has a release train, inside the caller's transaction. */
-export type ReleaseTrainReader = (
-  projectId: string,
-  tx: Prisma.TransactionClient,
-) => Promise<boolean>;
+  | { allowed: false; reason: 'PROJECT_HAS_RELEASE' };
 
 /**
  * May the phase move from `current` to `next`? Only one change is ever refused: a
- * live project going back to developing while it has a release train.
+ * live project going back to developing while it has a release.
  */
 export function decideProjectPhaseChange(
   current: ProjectPhase,
   next: ProjectPhase,
-  hasTrain: boolean,
+  hasRelease: boolean,
 ): ProjectPhaseDecision {
-  if (current === 'live' && next === 'developing' && hasTrain) {
-    return { allowed: false, reason: 'PROJECT_HAS_RELEASE_TRAIN' };
+  if (current === 'live' && next === 'developing' && hasRelease) {
+    return { allowed: false, reason: 'PROJECT_HAS_RELEASE' };
   }
   return { allowed: true };
 }
@@ -103,15 +97,18 @@ export const projectPhaseService = {
   /**
    * Set the phase and return it. The current value is read under the project's row
    * lock, so two administrators writing at once are ruled on one after the other.
-   * Writing the value already held is a read.
-   *
-   * `hasTrain` exists so the refusal can be tested before a release train can;
-   * production passes nothing and always asks the seam.
+   * Writing the value already held is a read. Every release write takes the same lock,
+   * so a release is never stored on a project this is sending back to developing.
    */
-  async setProjectPhase(
-    { key, ctx, phase }: { key: string; ctx: WorkspaceContext; phase: ProjectPhase },
-    hasTrain: ReleaseTrainReader = projectHasReleaseTrain,
-  ): Promise<ProjectPhase> {
+  async setProjectPhase({
+    key,
+    ctx,
+    phase,
+  }: {
+    key: string;
+    ctx: WorkspaceContext;
+    phase: ProjectPhase;
+  }): Promise<ProjectPhase> {
     return withWorkspaceContext(ctx, async (tx) => {
       const projectId = await resolveGatedProjectId(
         key,
@@ -123,7 +120,8 @@ export const projectPhaseService = {
       const current = await readPhase(projectId, key, tx);
       if (current === phase) return current;
 
-      const decision = decideProjectPhaseChange(current, phase, await hasTrain(projectId, tx));
+      const hasRelease = await projectHasRelease(projectId, ctx.workspaceId, tx);
+      const decision = decideProjectPhaseChange(current, phase, hasRelease);
       if (!decision.allowed) throw new ProjectPhaseLockedError(projectId);
 
       const updated = await projectRepository.updatePhase(projectId, phase, tx);
