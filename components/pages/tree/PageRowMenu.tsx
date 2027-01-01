@@ -22,8 +22,8 @@ import { FolderRowMenu, type FolderMenuEntry } from '@/components/folders/Folder
 // **Archive…** (Story MOTIR-5755 · MOTIR-7423, design MOTIR-7416 surface 1)
 // comes last, after its own separator, in ordinary ink — archiving is
 // reversible, so it is not a danger entry. It is drawn only when the tree hands
-// in `onArchive`, which it does for a reader who may edit pages; a live page
-// has no Delete… for anyone (delete is from the archive only).
+// in `onArchive`, which it does for a reader who may edit pages. There is no
+// Delete… here for anyone: a live page is deleted from its own ⋯ (MOTIR-13838).
 //
 // The menu is also the ANCHOR of the Move to… picker (`PagePlacementPicker`),
 // exactly as `/items` anchors its folder picker to the row's actions button, so

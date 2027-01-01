@@ -19397,10 +19397,13 @@
       "levelFailed": "Impossibile caricare il contenuto.",
       "loadMore": "Carica altre",
       "shown": "{count} mostrate",
+      "moved": "«{title}» spostata in «{place}»",
+      "movedToRoot": "«{title}» spostata nella radice del progetto",
       "picker": {
         "listLabel": "Cartelle e pagine",
         "loading": "Caricamento di cartelle e pagine…",
-        "isThisPage": "È questa pagina — una pagina non può essere spostata dentro sé stessa o nelle sue sottopagine."
+        "isThisPage": "È questa pagina — una pagina non può essere spostata dentro sé stessa o nelle sue sottopagine.",
+        "moving": "Spostamento…"
       },
       "refusal": {
         "cycle": "Una pagina non può essere spostata in una delle sue sottopagine. È rimasta dov’era.",
@@ -19627,7 +19630,14 @@
         "actionOne": "Elimina pagina",
         "deleting": "Eliminazione…",
         "failed": "Impossibile eliminare «{title}». Non è stato eliminato nulla — riprova.",
-        "deleted": "{count, plural, =0 {«{title}» eliminata} one {«{title}» e # sottopagina eliminate} other {«{title}» e # sottopagine eliminate}}"
+        "deleted": "{count, plural, =0 {«{title}» eliminata} one {«{title}» e # sottopagina eliminate} other {«{title}» e # sottopagine eliminate}}",
+        "live": {
+          "subPages": "{count, plural, one {Questa sottopagina viene eliminata insieme: {names}.} other {Queste sottopagine vengono eliminate insieme: {names}.}}",
+          "archiveInstead": "{total, plural, one {Per poterla recuperare, usa invece <b>Archivia…</b>. Una pagina archiviata conserva la sua cronologia e può essere ripristinata.} other {Per poterle recuperare, usa invece <b>Archivia…</b>. Le pagine archiviate conservano la loro cronologia e possono essere ripristinate.}}",
+          "frozen": "«{title}» non può essere eliminata, perché contiene la versione che una persona ha approvato per una decisione. Non è stato eliminato nulla. Archiviala invece.",
+          "frozenSet": "Una di queste pagine non può essere eliminata, perché contiene la versione che una persona ha approvato per una decisione. Non è stato eliminato nulla. Archiviale invece.",
+          "gone": "«{title}» era già stata eliminata"
+        }
       },
       "list": {
         "link": "Pagine archiviate",

@@ -496,8 +496,8 @@ export const PERMISSION_CATALOG: Record<PermissionKey, PermissionDescriptor> = O
 export const PERMISSION_IMPLICATIONS: Partial<Record<PermissionKey, readonly PermissionKey[]>> = {
   'work_item:delete': ['work_item:archive'],
   // MOTIR-7419 — the same shape for pages: a role that may destroy a page may
-  // also archive it, which is the only way to reach a deletable page (pages ADR
-  // §5/§7 — delete is allowed only from the archive).
+  // also archive it, the reversible half of the same act (pages ADR §5/§7, and
+  // AMENDMENT 4 for deleting a live page).
   'page:delete': ['page:edit'],
 };
 

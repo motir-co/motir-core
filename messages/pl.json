@@ -19397,10 +19397,13 @@
       "levelFailed": "Nie udało się wczytać zawartości.",
       "loadMore": "Wczytaj więcej",
       "shown": "Wyświetlono: {count}",
+      "moved": "Przeniesiono „{title}” do „{place}”",
+      "movedToRoot": "Przeniesiono „{title}” do katalogu głównego projektu",
       "picker": {
         "listLabel": "Foldery i strony",
         "loading": "Wczytywanie folderów i stron…",
-        "isThisPage": "To ta strona — strona nie może zostać przeniesiona do siebie ani do swoich stron podrzędnych."
+        "isThisPage": "To ta strona — strona nie może zostać przeniesiona do siebie ani do swoich stron podrzędnych.",
+        "moving": "Przenoszenie…"
       },
       "refusal": {
         "cycle": "Strony nie można przenieść do jednej z jej własnych stron podrzędnych. Pozostała na miejscu.",
@@ -19627,7 +19630,14 @@
         "actionOne": "Usuń stronę",
         "deleting": "Usuwanie…",
         "failed": "Nie udało się usunąć „{title}”. Nic nie zostało usunięte — spróbuj ponownie.",
-        "deleted": "{count, plural, =0 {Usunięto „{title}”} one {Usunięto „{title}” i # stronę podrzędną} few {Usunięto „{title}” i # strony podrzędne} many {Usunięto „{title}” i # stron podrzędnych} other {Usunięto „{title}” i # strony podrzędnej}}"
+        "deleted": "{count, plural, =0 {Usunięto „{title}”} one {Usunięto „{title}” i # stronę podrzędną} few {Usunięto „{title}” i # strony podrzędne} many {Usunięto „{title}” i # stron podrzędnych} other {Usunięto „{title}” i # strony podrzędnej}}",
+        "live": {
+          "subPages": "{count, plural, one {Razem z nią zostanie usunięta ta strona podrzędna: {names}.} few {Razem z nią zostaną usunięte te strony podrzędne: {names}.} many {Razem z nią zostaną usunięte te strony podrzędne: {names}.} other {Razem z nią zostaną usunięte te strony podrzędne: {names}.}}",
+          "archiveInstead": "{total, plural, one {Aby móc ją odzyskać, użyj zamiast tego <b>Archiwizuj…</b>. Zarchiwizowana strona zachowuje swoją historię i można ją przywrócić.} few {Aby móc je odzyskać, użyj zamiast tego <b>Archiwizuj…</b>. Zarchiwizowane strony zachowują swoją historię i można je przywrócić.} many {Aby móc je odzyskać, użyj zamiast tego <b>Archiwizuj…</b>. Zarchiwizowane strony zachowują swoją historię i można je przywrócić.} other {Aby móc je odzyskać, użyj zamiast tego <b>Archiwizuj…</b>. Zarchiwizowane strony zachowują swoją historię i można je przywrócić.}}",
+          "frozen": "Nie można usunąć „{title}”, ponieważ zawiera wersję zatwierdzoną przez kogoś na potrzeby decyzji. Nic nie zostało usunięte. Zamiast tego ją zarchiwizuj.",
+          "frozenSet": "Nie można usunąć jednej z tych stron, ponieważ zawiera wersję zatwierdzoną przez kogoś na potrzeby decyzji. Nic nie zostało usunięte. Zamiast tego je zarchiwizuj.",
+          "gone": "Strona „{title}” została już usunięta"
+        }
       },
       "list": {
         "link": "Zarchiwizowane strony",

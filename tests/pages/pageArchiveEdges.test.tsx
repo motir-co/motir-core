@@ -21,6 +21,7 @@ vi.mock('next/navigation', () => ({
 
 import {
   archivePageRequest,
+  deleteLivePageRequest,
   deletePageRequest,
   readArchiveSet,
   restorePageRequest,
@@ -104,6 +105,12 @@ describe('archiveClient — the refusal map', () => {
       rootId: 'r1',
     });
     expect(await deletePageRequest('a/b')).toEqual({ ok: false, kind: 'notArchived' });
+
+    const live = 'DELETE /api/pages/a%2Fb?state=live';
+    reply(live, json({ code: 'PAGE_HOLDS_FROZEN_VERSION', pageId: 'c' }, 409));
+    reply(live, json({ code: 'PAGE_HOLDS_FROZEN_VERSION' }, 409));
+    expect(await deleteLivePageRequest('a/b')).toEqual({ ok: false, kind: 'frozen', pageId: 'c' });
+    expect(await deleteLivePageRequest('a/b')).toEqual({ ok: false, kind: 'frozen', pageId: null });
   });
 });
 

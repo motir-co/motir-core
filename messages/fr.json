@@ -19397,10 +19397,13 @@
       "levelFailed": "Impossible de charger le contenu.",
       "loadMore": "Charger plus",
       "shown": "{count} affichés",
+      "moved": "« {title} » déplacée vers « {place} »",
+      "movedToRoot": "« {title} » déplacée à la racine du projet",
       "picker": {
         "listLabel": "Dossiers et pages",
         "loading": "Chargement des dossiers et des pages…",
-        "isThisPage": "C'est cette page — une page ne peut pas être déplacée dans elle-même ni dans ses sous-pages."
+        "isThisPage": "C'est cette page — une page ne peut pas être déplacée dans elle-même ni dans ses sous-pages.",
+        "moving": "Déplacement…"
       },
       "refusal": {
         "cycle": "Une page ne peut pas être déplacée dans l'une de ses propres sous-pages. Elle est restée où elle était.",
@@ -19627,7 +19630,14 @@
         "actionOne": "Supprimer la page",
         "deleting": "Suppression…",
         "failed": "Impossible de supprimer « {title} ». Rien n'a été supprimé — réessayez.",
-        "deleted": "{count, plural, =0 {« {title} » supprimée} one {« {title} » et # sous-page supprimées} other {« {title} » et # sous-pages supprimées}}"
+        "deleted": "{count, plural, =0 {« {title} » supprimée} one {« {title} » et # sous-page supprimées} other {« {title} » et # sous-pages supprimées}}",
+        "live": {
+          "subPages": "{count, plural, one {Cette sous-page est supprimée avec elle : {names}.} other {Ces sous-pages sont supprimées avec elle : {names}.}}",
+          "archiveInstead": "{total, plural, one {Pour pouvoir la récupérer, utilisez plutôt <b>Archiver…</b>. Une page archivée conserve son historique et peut être restaurée.} other {Pour pouvoir les récupérer, utilisez plutôt <b>Archiver…</b>. Les pages archivées conservent leur historique et peuvent être restaurées.}}",
+          "frozen": "« {title} » ne peut pas être supprimée, car elle contient la version qu'une personne a approuvée pour une décision. Rien n'a été supprimé. Archivez-la plutôt.",
+          "frozenSet": "L'une de ces pages ne peut pas être supprimée, car elle contient la version qu'une personne a approuvée pour une décision. Rien n'a été supprimé. Archivez-les plutôt.",
+          "gone": "« {title} » a déjà été supprimée"
+        }
       },
       "list": {
         "link": "Pages archivées",

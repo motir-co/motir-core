@@ -51,6 +51,7 @@ const op = (pageId: string, actorId = 'u2') => ({ pageId, projectId: 'p1', actor
 const archive = (pageId: string) => archivePage(store, clock, op(pageId));
 const restore = (pageId: string) => restorePage(store, op(pageId));
 const remove = (pageId: string) => deletePage(store, op(pageId));
+const removeLive = (pageId: string) => deletePage(store, { ...op(pageId), state: 'live' });
 const refused = (p: Promise<unknown>) => p.then(() => undefined).catch((err: unknown) => err);
 const titles = (parent: PagePlacement) => store.level('p1', parent).map((page) => page.title);
 
@@ -307,7 +308,7 @@ describe('restorePage — the landing ladder', () => {
 });
 
 describe('deletePage', () => {
-  it('refuses a live page ("archive it first") and writes nothing', async () => {
+  it('confirmed for an archived page, refuses a live one and writes nothing', async () => {
     const page = await create('Plan');
     store.calls.length = 0;
     const err = await refused(remove(page));
@@ -385,6 +386,62 @@ describe('deletePage', () => {
     await archive(r!);
     await archive(p!);
     await expect(store.deletePages([p!])).rejects.toThrow(/page_parent_page_id_fkey/);
+  });
+});
+
+describe('deletePage — a live page (AMENDMENT 4)', () => {
+  it('takes the page and its live sub-pages at every depth, versions included, and nothing else', async () => {
+    const [g, p, r, c] = await chain(4);
+    const other = await create('Other');
+
+    const result = await removeLive(p!);
+
+    expect([...result.deletedIds].sort()).toEqual([p, r, c].sort());
+    expect(result.deletedIds[0]).toBe(p);
+    expect([...store.pages.keys()].sort()).toEqual([g, other].sort());
+    expect(store.versions.some((v) => [p, r, c].includes(v.pageId))).toBe(false);
+  });
+
+  it('leaves a sub-page archived on its own in the archive, re-homed and restorable', async () => {
+    const [g, p, r, c] = await chain(4);
+    const live = await create('Live', under(p!));
+    await archive(r!);
+    const pPosition = read(p!).position;
+
+    const result = await removeLive(p!);
+
+    expect(result.deletedIds).toEqual([p, live]);
+    expect(read(r!)).toMatchObject({
+      parentPageId: g,
+      ancestorPageIds: [g],
+      position: pPosition,
+      archiveRootId: r,
+    });
+    expect(read(r!).archivedAt).not.toBeNull();
+    expect(read(c!)).toMatchObject({ ancestorPageIds: [g, r], archiveRootId: r });
+    const restored = await restore(r!);
+    expect([...restored.restoredIds].sort()).toEqual([r, c].sort());
+    expect(restored.landing).toEqual({ kind: 'original', parentPageId: g, folderId: null });
+  });
+
+  it('refuses a page archived meanwhile — a root or a sub-page — and writes nothing', async () => {
+    const [p, r] = await chain(2);
+    await archive(p!);
+    for (const id of [p!, r!]) {
+      const err = await refused(removeLive(id));
+      expect(err).toBeInstanceOf(PageArchivedError);
+      expect(err).toMatchObject({ code: 'PAGE_ARCHIVED', status: 409 });
+    }
+    expect(store.called('deletePages')).toBe(0);
+  });
+
+  it('a page of another project, or none, is not found', async () => {
+    const page = await create('Plan');
+    for (const input of [{ ...op(page), projectId: 'p2' }, op('nope')]) {
+      expect(await refused(deletePage(store, { ...input, state: 'live' }))).toBeInstanceOf(
+        PageNotFoundError,
+      );
+    }
   });
 });
 

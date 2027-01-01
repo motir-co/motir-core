@@ -19397,10 +19397,13 @@
       "levelFailed": "No se pudo cargar lo que hay dentro.",
       "loadMore": "Cargar más",
       "shown": "{count} mostradas",
+      "moved": "Se movió “{title}” a “{place}”",
+      "movedToRoot": "Se movió “{title}” a la raíz del proyecto",
       "picker": {
         "listLabel": "Carpetas y páginas",
         "loading": "Cargando carpetas y páginas…",
-        "isThisPage": "Es esta página: una página no puede moverse dentro de sí misma ni de sus subpáginas."
+        "isThisPage": "Es esta página: una página no puede moverse dentro de sí misma ni de sus subpáginas.",
+        "moving": "Moviendo…"
       },
       "refusal": {
         "cycle": "Una página no puede moverse dentro de una de sus propias subpáginas. Se quedó donde estaba.",
@@ -19627,7 +19630,14 @@
         "actionOne": "Eliminar página",
         "deleting": "Eliminando…",
         "failed": "No se pudo eliminar “{title}”. No se eliminó nada; vuelve a intentarlo.",
-        "deleted": "{count, plural, =0 {Se eliminó “{title}”} one {Se eliminó “{title}” y # subpágina} other {Se eliminó “{title}” y # subpáginas}}"
+        "deleted": "{count, plural, =0 {Se eliminó “{title}”} one {Se eliminó “{title}” y # subpágina} other {Se eliminó “{title}” y # subpáginas}}",
+        "live": {
+          "subPages": "{count, plural, one {Esta subpágina se elimina con ella: {names}.} other {Estas subpáginas se eliminan con ella: {names}.}}",
+          "archiveInstead": "{total, plural, one {Para poder recuperarla, usa <b>Archivar…</b> en su lugar. Una página archivada conserva su historial y se puede restaurar.} other {Para poder recuperarlas, usa <b>Archivar…</b> en su lugar. Las páginas archivadas conservan su historial y se pueden restaurar.}}",
+          "frozen": "“{title}” no se puede eliminar porque contiene la versión que una persona aprobó para una decisión. No se eliminó nada. Archívala en su lugar.",
+          "frozenSet": "Una de estas páginas no se puede eliminar porque contiene la versión que una persona aprobó para una decisión. No se eliminó nada. Archívalas en su lugar.",
+          "gone": "“{title}” ya se había eliminado"
+        }
       },
       "list": {
         "link": "Páginas archivadas",

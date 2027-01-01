@@ -302,6 +302,41 @@ describe('DELETE /api/pages/[pageId] — permanent delete', () => {
   });
 });
 
+describe('DELETE /api/pages/[pageId]?state=live — a live page (MOTIR-13838)', () => {
+  const destroyAs = (pageId: string, state: string) =>
+    DESTROY(new Request(`${BASE}/${pageId}?state=${state}`, { method: 'DELETE' }), params(pageId));
+
+  it('a Member is 403 and the page stays; a Manager deletes it with its sub-page', async () => {
+    const f = await makeFixture();
+    const member = await actorAs(f, 'member', 'member');
+    const page = await make(f, 'Page');
+    const sub = await make(f, 'Sub', { kind: 'page', id: page.id });
+
+    as(member);
+    expect((await destroyAs(page.id, 'live')).status).toBe(403);
+    expect((await read(page.id)).status).toBe(200);
+
+    as(f.manager);
+    const res = await destroyAs(page.id, 'live');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ deletedIds: [page.id, sub.id] });
+    expect((await read(page.id)).status).toBe(404);
+    expect((await destroyAs(page.id, 'live')).status).toBe(404);
+  });
+
+  it('an archived page is 409 PAGE_ARCHIVED, an unknown state 400; neither deletes', async () => {
+    const f = await makeFixture();
+    const page = await make(f, 'Page');
+    as(f.manager);
+    expect((await destroyAs(page.id, 'any')).status).toBe(400);
+    await archive(page.id);
+    const res = await destroyAs(page.id, 'live');
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: 'PAGE_ARCHIVED' });
+    expect((await read(page.id)).status).toBe(200);
+  });
+});
+
 describe('GET /api/pages/[pageId] — an archived page', () => {
   it('reads 200 with its archive state, read-only', async () => {
     const f = await makeFixture();

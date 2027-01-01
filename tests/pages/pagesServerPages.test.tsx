@@ -695,6 +695,32 @@ describe('/pages/<id> — the page’s place (MOTIR-7375)', () => {
     expect(sidebar.props.initialRoot!.rows.some((r) => r.id === edge.id)).toBe(true);
   });
 
+  it('a move re-keys the sidebar tree and NOT the page view, and hands the menu the new place (MOTIR-13838)', async () => {
+    const f = await makeFixture();
+    const { specs, auth, edge } = await nested(f);
+    reader.current = f.manager;
+    const view = (tree: ReactNode) => findFirst<{ page: Record<string, unknown> }>(tree, PageView)!;
+
+    const before = await place(edge.id);
+    expect(view(before.tree).props.page).toMatchObject({
+      canDelete: true,
+      currentParent: { kind: 'page', id: auth.id },
+      placePath: [`folder:${specs.id}`, `page:${auth.id}`],
+    });
+    await pagesService.movePage(f.manager, {
+      projectId: f.manager.projectId,
+      pageId: edge.id,
+      parent: { kind: 'folder', id: specs.id },
+    });
+    const after = await place(edge.id);
+    expect(after.boundary.key).not.toBe(before.boundary.key);
+    expect(view(after.tree).key).toBe(view(before.tree).key);
+    expect(view(after.tree).props.page).toMatchObject({
+      currentParent: { kind: 'folder', id: specs.id },
+      placePath: [`folder:${specs.id}`],
+    });
+  });
+
   it('a trail that cannot be read costs the trail, not the page: Pages › page, the tree at its root', async () => {
     const f = await makeFixture();
     const { edge } = await nested(f);

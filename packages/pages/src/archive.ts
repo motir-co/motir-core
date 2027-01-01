@@ -22,7 +22,9 @@ import type { PagePlacement } from './types';
 //     A descendant archived earlier keeps its own root and is not taken.
 //   * A RESTORE brings back exactly that set — never a sub-page alone — to the
 //     first rung of the landing ladder (`restoreLanding`) that still holds.
-//   * A DELETE takes exactly that set too, and only from the archive.
+//   * A DELETE takes an archive ROOT with exactly that set, or — AMENDMENT 4 —
+//     a LIVE page with every live descendant. The caller names which of the two
+//     it confirmed, and a page in the other state is refused.
 //
 // Every procedure takes the project's placement lock, then the root's row lock
 // — `movePage`'s order — so an archive, a restore or a delete serialises with a
@@ -293,15 +295,26 @@ function orderedSet(rootId: string, set: readonly SubtreePage[]): string[] {
 // ── Delete ──────────────────────────────────────────────────────────────────
 
 export interface DeletePageResult {
-  /** Exactly the archive set, the root first. */
+  /** Exactly the set that went, the root first. */
   readonly deletedIds: readonly string[];
 }
 
+/** Which page the caller confirmed deleting: one in the archive, or a live one. */
+export type DeletePageState = 'archived' | 'live';
+
+export interface DeletePageInput extends ArchiveProcedureInput {
+  /** `'archived'` when omitted. */
+  state?: DeletePageState;
+}
+
 /**
- * PERMANENTLY delete an archive ROOT with exactly its set — only from the
- * archive (a live page is refused, "archive it first"). Versions go with it.
+ * PERMANENTLY delete a page with its set, versions included: an archive ROOT
+ * with exactly what left with it, or a LIVE page with every live descendant
+ * (AMENDMENT 4). `state` is what the person confirmed; a page that changed state
+ * meanwhile is refused (`PAGE_NOT_ARCHIVED` / `PAGE_ARCHIVED`), never deleted
+ * on a confirmation that described something else.
  *
- * A sub-page archived on its own earlier is NOT in the set, but it is still a
+ * A sub-page archived on its own earlier is NOT in either set, but it is still a
  * descendant, and `parent_page_id` would refuse deleting its parent. So the
  * topmost of each such group is first RE-HOMED to the deleted root's own place
  * (its parent page or folder, and its position) and stays archived; its own
@@ -309,17 +322,21 @@ export interface DeletePageResult {
  */
 export async function deletePage(
   store: PageStore,
-  input: ArchiveProcedureInput,
+  input: DeletePageInput,
 ): Promise<DeletePageResult> {
   const root = await lockForArchive(store, input);
-  assertArchiveRoot(root);
-  const set = await store.findArchiveSet(root.id);
+  const live = input.state === 'live';
+  if (!live) assertArchiveRoot(root);
+  else if (root.archivedAt !== null) throw new PageArchivedError(root.id);
+  const descendants = await store.findSubtree(root.id);
+  const set = live
+    ? descendants.filter((page) => page.archivedAt === null)
+    : await store.findArchiveSet(root.id);
   const deletedIds = orderedSet(root.id, set);
   // A frozen version anywhere in the set refuses the whole delete (AMENDMENT 3).
   await assertPageDeletable(store, deletedIds);
   const doomed = new Set(deletedIds);
 
-  const descendants = await store.findSubtree(root.id);
   const rootPlacement = placementOf(root);
   for (const page of descendants) {
     if (doomed.has(page.id)) continue;

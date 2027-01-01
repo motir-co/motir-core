@@ -19397,10 +19397,13 @@
       "levelFailed": "Não foi possível carregar o conteúdo.",
       "loadMore": "Carregar mais",
       "shown": "{count} exibidas",
+      "moved": "“{title}” movida para “{place}”",
+      "movedToRoot": "“{title}” movida para a raiz do projeto",
       "picker": {
         "listLabel": "Pastas e páginas",
         "loading": "Carregando pastas e páginas…",
-        "isThisPage": "É esta página — uma página não pode ser movida para dentro dela mesma ou de suas subpáginas."
+        "isThisPage": "É esta página — uma página não pode ser movida para dentro dela mesma ou de suas subpáginas.",
+        "moving": "Movendo…"
       },
       "refusal": {
         "cycle": "Uma página não pode ser movida para uma de suas próprias subpáginas. Ela ficou onde estava.",
@@ -19627,7 +19630,14 @@
         "actionOne": "Excluir página",
         "deleting": "Excluindo…",
         "failed": "Não foi possível excluir “{title}”. Nada foi excluído — tente novamente.",
-        "deleted": "{count, plural, =0 {“{title}” excluída} one {“{title}” e # subpágina excluídas} other {“{title}” e # subpáginas excluídas}}"
+        "deleted": "{count, plural, =0 {“{title}” excluída} one {“{title}” e # subpágina excluídas} other {“{title}” e # subpáginas excluídas}}",
+        "live": {
+          "subPages": "{count, plural, one {Esta subpágina é excluída junto: {names}.} other {Estas subpáginas são excluídas junto: {names}.}}",
+          "archiveInstead": "{total, plural, one {Para poder recuperá-la, use <b>Arquivar…</b> em vez disso. Uma página arquivada mantém seu histórico e pode ser restaurada.} other {Para poder recuperá-las, use <b>Arquivar…</b> em vez disso. As páginas arquivadas mantêm seu histórico e podem ser restauradas.}}",
+          "frozen": "“{title}” não pode ser excluída, porque contém a versão que uma pessoa aprovou para uma decisão. Nada foi excluído. Arquive-a em vez disso.",
+          "frozenSet": "Uma destas páginas não pode ser excluída, porque contém a versão que uma pessoa aprovou para uma decisão. Nada foi excluído. Arquive-as em vez disso.",
+          "gone": "“{title}” já havia sido excluída"
+        }
       },
       "list": {
         "link": "Páginas arquivadas",

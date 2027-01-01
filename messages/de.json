@@ -19397,10 +19397,13 @@
       "levelFailed": "Der Inhalt konnte nicht geladen werden.",
       "loadMore": "Mehr laden",
       "shown": "{count} angezeigt",
+      "moved": "„{title}“ nach „{place}“ verschoben",
+      "movedToRoot": "„{title}“ in den Projektstamm verschoben",
       "picker": {
         "listLabel": "Ordner und Seiten",
         "loading": "Ordner und Seiten werden geladen…",
-        "isThisPage": "Das ist diese Seite — eine Seite kann nicht in sich selbst oder ihre Unterseiten verschoben werden."
+        "isThisPage": "Das ist diese Seite — eine Seite kann nicht in sich selbst oder ihre Unterseiten verschoben werden.",
+        "moving": "Wird verschoben…"
       },
       "refusal": {
         "cycle": "Eine Seite kann nicht in eine ihrer eigenen Unterseiten verschoben werden. Sie ist geblieben, wo sie war.",
@@ -19627,7 +19630,14 @@
         "actionOne": "Seite löschen",
         "deleting": "Wird gelöscht…",
         "failed": "„{title}“ konnte nicht gelöscht werden. Es wurde nichts gelöscht — versuchen Sie es erneut.",
-        "deleted": "{count, plural, =0 {„{title}“ gelöscht} one {„{title}“ und # Unterseite gelöscht} other {„{title}“ und # Unterseiten gelöscht}}"
+        "deleted": "{count, plural, =0 {„{title}“ gelöscht} one {„{title}“ und # Unterseite gelöscht} other {„{title}“ und # Unterseiten gelöscht}}",
+        "live": {
+          "subPages": "{count, plural, one {Diese Unterseite wird mit gelöscht: {names}.} other {Diese Unterseiten werden mit gelöscht: {names}.}}",
+          "archiveInstead": "{total, plural, one {Wenn Sie sie zurückholen können möchten, verwenden Sie stattdessen <b>Archivieren…</b>. Eine archivierte Seite behält ihren Verlauf und kann wiederhergestellt werden.} other {Wenn Sie sie zurückholen können möchten, verwenden Sie stattdessen <b>Archivieren…</b>. Archivierte Seiten behalten ihren Verlauf und können wiederhergestellt werden.}}",
+          "frozen": "„{title}“ kann nicht gelöscht werden, weil sie die Version enthält, die eine Person für eine Entscheidung genehmigt hat. Es wurde nichts gelöscht. Archivieren Sie sie stattdessen.",
+          "frozenSet": "Eine dieser Seiten kann nicht gelöscht werden, weil sie die Version enthält, die eine Person für eine Entscheidung genehmigt hat. Es wurde nichts gelöscht. Archivieren Sie sie stattdessen.",
+          "gone": "„{title}“ wurde bereits gelöscht"
+        }
       },
       "list": {
         "link": "Archivierte Seiten",

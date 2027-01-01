@@ -17,7 +17,8 @@ import {
   PageArchivedBanner,
   type ArchivedPageInfo,
 } from '@/components/pages/archive/PageArchivedBanner';
-import type { RestorePageVersionResultDto } from '@/lib/dto/pages';
+import type { PageParentDto, RestorePageVersionResultDto } from '@/lib/dto/pages';
+import type { LevelKey } from '@/components/pages/tree/pageTreeRow';
 import type { PageCommentDto } from '@/lib/pages';
 import type { WorkItemRefMap } from '@/lib/dto/workItems';
 import { IssueQuickViewController } from '@/app/(authed)/items/_components/IssueQuickViewController';
@@ -62,6 +63,11 @@ export interface PageViewPage {
    * which renders read-only under the archived banner. `null` / omitted: live.
    */
   archived?: (Omit<ArchivedPageInfo, 'id' | 'title'> & { subPageCount: number }) | null;
+  /** `page:delete` — the ⋯ menu ends with Delete… (MOTIR-13838). */
+  canDelete?: boolean;
+  /** Where the page sits (`null`: it could not be read), and the tree rows on the way there. */
+  currentParent?: PageParentDto | null;
+  placePath?: LevelKey[];
   /** Its parent's title (the breadcrumb's last page), for the restored-elsewhere reason. */
   parentTitle?: string | null;
   /** `PageDto.projectId` — the one project the work-item picker searches (MOTIR-7574). */
@@ -150,6 +156,7 @@ export function PageView({
   titleMaxLength,
 }: PageViewProps) {
   const t = useTranslations('pages');
+  const [savedTitle, setSavedTitle] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const historyButtonRef = useRef<HTMLButtonElement>(null);
   const discussionButtonRef = useRef<HTMLButtonElement>(null);
@@ -509,6 +516,9 @@ export function PageView({
   const comparing = historyOpen && selected !== null;
   const archived = page.archived ?? null;
   const shownTitle = page.title || t('untitled');
+  // What the title field last saved: a rename re-reads nothing, and the ⋯ names the
+  // page in a permanent delete, so it must not name it by the title it had.
+  const menuTitle = (savedTitle ?? page.title) || t('untitled');
   // An archived page's versions can be read, not restored (MOTIR-7418 refuses a
   // version restore with PAGE_ARCHIVED, so the button is not drawn — `canEdit` is
   // false). A reader who could restore the page is told why, and what to do.
@@ -546,6 +556,7 @@ export function PageView({
                 pageId={page.id}
                 initialTitle={page.title}
                 maxLength={titleMaxLength}
+                onSaved={setSavedTitle}
                 onEnter={() =>
                   rootRef.current
                     ?.querySelector<HTMLElement>('.motir-page-editor [contenteditable]')
@@ -603,8 +614,11 @@ export function PageView({
           {page.canEdit ? (
             <div className="mt-3 shrink-0">
               <PageActionsMenu
-                page={{ id: page.id, title: shownTitle }}
+                page={{ id: page.id, title: menuTitle }}
                 parentTitle={page.parentTitle}
+                canDelete={page.canDelete}
+                currentParent={page.currentParent}
+                placePath={page.placePath}
               />
             </div>
           ) : null}
@@ -750,11 +764,14 @@ function EditableTitle({
   pageId,
   initialTitle,
   maxLength,
+  onSaved,
   onEnter,
 }: {
   pageId: string;
   initialTitle: string;
   maxLength: number;
+  /** The title the server now holds. */
+  onSaved: (title: string) => void;
   onEnter: () => void;
 }) {
   const t = useTranslations('pages');
@@ -799,6 +816,7 @@ function EditableTitle({
         if (seq !== seqRef.current) return;
         if (res.ok) {
           setError(null);
+          onSaved(next);
           document.title = next || t('untitled');
           return;
         }
@@ -819,7 +837,7 @@ function EditableTitle({
         setError({ kind: 'failed' });
       }
     },
-    [pageId, maxLength, t],
+    [pageId, maxLength, onSaved, t],
   );
 
   const onChange = (next: string) => {

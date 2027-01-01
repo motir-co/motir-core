@@ -111,6 +111,12 @@ export interface PageArchiveActionInput {
   pageId: string;
 }
 
+/** A permanent delete, naming the state the person confirmed it in. */
+export interface DeletePageInput extends PageArchiveActionInput {
+  /** `'archived'` when omitted; `'live'` for the page's own ⋯ (MOTIR-13838). */
+  state?: 'archived' | 'live';
+}
+
 /** What an archive returns: the set that left, root first. */
 export interface ArchivePageResultDto {
   archivedIds: string[];
