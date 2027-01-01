@@ -77,7 +77,8 @@ describe('an administrator', () => {
     expect(option('live').disabled).toBe(false);
     expect(screen.queryByRole('status')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(refresh).not.toHaveBeenCalled();
+    // The left nav offers Releases on a live project only, so the route is read again.
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it('PHASE_LOCKED stays Live, says why, links to the release trains and offers no retry', async () => {

@@ -16,8 +16,8 @@ import { setProjectPhaseAction } from '@/app/(authed)/settings/project/actions';
 // The Phase room's card (Story MOTIR-7137 · MOTIR-13810), per
 // `design/settings/project-phase.mock.html` (`design/settings/design-notes.md` § Phase
 // room). Pressing an option saves it at once. The answer IS the confirmation: the card
-// shows the phase it carries, and then the route is refreshed, because the settings rail
-// and the command palette offer the Releases room on a live project only.
+// shows the phase it carries, and then the route is refreshed, because the left nav
+// and the command palette offer the Releases page on a live project only.
 //
 // `PHASE_LOCKED` is the one refusal with its own words and no retry, since the same
 // attempt is refused again. Every other failure says nothing was changed and offers one.

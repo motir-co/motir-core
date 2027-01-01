@@ -1,8 +1,8 @@
 import type { CreateReleaseInput, ProjectReleaseDto, UpdateReleaseInput } from '@/lib/dto/releases';
 
-// The Releases room's thin client over the project's releases routes (Story MOTIR-7138 ·
+// The Releases page's thin client over the project's releases routes (Story MOTIR-7138 ·
 // MOTIR-13855). Browser-safe: it imports types only. Each call answers a result rather
-// than throwing, and a refusal comes back as the typed code, so the room draws its own
+// than throwing, and a refusal comes back as the typed code, so the page draws its own
 // sentence and never the server's.
 
 export type ReleaseRefusal =

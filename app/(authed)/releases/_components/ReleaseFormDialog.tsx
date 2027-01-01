@@ -31,7 +31,7 @@ export function ReleaseFormDialog({
   onClose: () => void;
   onCloseAutoFocus: (event: Event) => void;
 }) {
-  const t = useTranslations('settings.releases');
+  const t = useTranslations('releases');
   const id = useId();
   const [version, setVersion] = useState(release?.version ?? '');
   const [date, setDate] = useState<string | null>(release?.releaseDate ?? null);

@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils/cn';
 import { formatDate } from '@/lib/utils/datetime';
 
 // The project's releases, one row each (Story MOTIR-7138 · MOTIR-13855), in the order the
-// list answered them. The row spans the settings pane: the version and the date keep a
+// list answered them. The row spans the page: the version and the date keep a
 // fixed column and the description takes everything left over. On a narrow screen the
 // parts stack and the column heads go. Without the write key the controls are absent, and
 // so are they on a release that has gone out.
@@ -30,7 +30,7 @@ export function ReleaseList({
   onEdit: (release: ProjectReleaseDto) => void;
   onDelete: (release: ProjectReleaseDto) => void;
 }) {
-  const t = useTranslations('settings.releases');
+  const t = useTranslations('releases');
   const locale = useLocale() as Locale;
   const columns = cn(COLUMNS, canChange && WITH_CONTROLS);
 

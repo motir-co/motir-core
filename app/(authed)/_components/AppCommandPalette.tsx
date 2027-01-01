@@ -15,6 +15,7 @@ import {
   LayoutList,
   LogOut,
   NotebookText,
+  PackageCheck,
   Plus,
   ShieldCheck,
   Sparkles,
@@ -122,7 +123,7 @@ export interface AppCommandPaletteProps {
    * by default, like the flags above.
    */
   projectKind?: ProjectKind;
-  /** The active project's phase: a developing project has no Releases room. */
+  /** The active project's phase: a developing project has no Releases page. */
   projectPhase?: ProjectPhase;
   /**
    * The build record of the active project's one app (Story MOTIR-13134 ·
@@ -311,7 +312,7 @@ export function AppCommandPalette({
   // project's palette drops every destination its rail drops. The palette holds
   // no kind list of its own: the map decides, `projectKind` is only passed on.
   const offerNav = <T extends { id: string }>(href: string, action: T): T[] =>
-    canOfferNavDestination(href, held, projectKind) ? [action] : [];
+    canOfferNavDestination(href, held, projectKind, projectPhase) ? [action] : [];
   const navActions = [];
   {
     navActions.push(
@@ -388,6 +389,12 @@ export function AppCommandPalette({
         label: t('commandPalette.goToApprovalRecords'),
         icon: <Stamp />,
         onSelect: () => go('/approvals'),
+      }),
+      ...offerNav('/releases', {
+        id: 'nav-releases',
+        label: t('commandPalette.goToReleases'),
+        icon: <PackageCheck />,
+        onSelect: () => go('/releases'),
       }),
       ...offerNav('/filters', {
         id: 'nav-filters',
@@ -479,7 +486,6 @@ export function AppCommandPalette({
       // The project's kind (MOTIR-13171): a build-directly project's deep links
       // are the rooms scoped to it, and no regular room.
       projectKind,
-      projectPhase,
     });
     // Each link's address comes from the registry's one resolver (MOTIR-13453): an
     // entry with no address to open (the App room of a project with no app) is left out.

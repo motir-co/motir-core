@@ -19,7 +19,7 @@ export function WriteNotice({
   failedMessage: string;
   onRetry: () => void;
 }) {
-  const t = useTranslations('settings.releases');
+  const t = useTranslations('releases');
   if (refusal.kind === 'versionTaken' || refusal.kind === 'released') {
     return (
       <div

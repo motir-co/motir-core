@@ -379,7 +379,7 @@ export default async function AuthedLayout({ children }: { children: ReactNode }
   // for an actor holding no keys at all. It adds no query: `activeProject` is
   // already in hand. No active project reads `'regular'`, the closed default.
   const projectKind: ProjectKind = activeProject?.kind ?? 'regular';
-  // The project's PHASE (MOTIR-13855), off the same row: the Releases room exists
+  // The project's PHASE (MOTIR-13855), off the same row: the Releases page exists
   // on a live project only.
   const projectPhase: ProjectPhase = activeProject?.phase ?? 'developing';
   // The project's one APP (Story MOTIR-13134 · MOTIR-13453): the build record the

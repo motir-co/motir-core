@@ -25,7 +25,7 @@ export function DeleteReleaseDialog({
   onClose: () => void;
   onCloseAutoFocus: (event: Event) => void;
 }) {
-  const t = useTranslations('settings.releases');
+  const t = useTranslations('releases');
   const [pending, setPending] = useState(false);
   const [refusal, setRefusal] = useState<ReleaseRefusal | null>(null);
 
