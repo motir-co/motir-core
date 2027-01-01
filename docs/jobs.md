@@ -1276,6 +1276,7 @@ cluster bought nothing. The why is
 | `system.organization-erasure-sweep`            | `0 * * * *`  |
 | `system.auto-plan-cadence-tick`                | `30 * * * *` |
 | `system.ci-actions-gate-sweep`                 | `30 * * * *` |
+| `system.release-trains-recalculate`            | `20 * * * *` |
 | `system.work-item-embedding-sweep`             | `17 * * * *` |
 | `system.hosted-application-grace-notice-sweep` | `25 * * * *` |
 | `system.hosting-application-grace-stop`        | `35 * * * *` |

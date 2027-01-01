@@ -1107,6 +1107,11 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
     shape:
       '{ failed: number; fired: number; outcomes: Array<{ error: string; projectId: string; status: "failed" } | { itemKey: string; jobId: string; planId: string; projectId: string; status: "fired" } | { projectId: string; reason: "code_blind" | "no_expandable_stub" | "no_owner" | "pending_proposal" | "project_gone" | "ready_set_healthy"; status: "skipped" }>; scanned: number; skipped: number }',
   },
+  'recalculate-release-trains': {
+    file: 'lib/jobs/definitions/releaseTrainsRecalculate.ts',
+    shape:
+      '{ outcomes: Array<{ error: null | string; projectId: string; status: "failed" | "recalculated" | "skipped"; trainsFailed: number; trainsSkipped: number; trainsToppedUp: number }>; projectsScanned: number; trainsFailed: number; trainsSkipped: number; trainsToppedUp: number }',
+  },
   // Agent instances (Story MOTIR-6860 · MOTIR-6873). The same change WIDENED the
   // fleet's workload union by `agent_instance` (MOTIR-6872), which moved eight
   // pins above in place: a widened union keeps every stored memo a member of the

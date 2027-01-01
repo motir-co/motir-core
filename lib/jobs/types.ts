@@ -772,6 +772,8 @@ export interface JobEventDataMap {
   'system.filter-subscription-tick': SystemScheduledData;
   'system.public-follow-digest-tick': SystemScheduledData;
   'system.auto-plan-cadence-tick': SystemScheduledData;
+  /** MOTIR-13854 — the hourly release-train pass. Cross-tenant, cron-only. */
+  'system.release-trains-recalculate': SystemScheduledData;
   'system.automation-retention-sweep': SystemScheduledData;
   /** The ACCOUNT-ERASURE sweep (Story 8.4 · MOTIR-3702) — erases and anonymises
    *  the accounts whose 30-day grace period has run out, which is what makes

@@ -46,6 +46,7 @@ import { codeGraphOffboardSweepService } from '@/lib/services/codeGraphOffboardS
 import { firstAuditTriggerService } from '@/lib/services/firstAuditTriggerService';
 import { scipUploadManagedCredentialService } from '@/lib/services/scipUploadManagedCredentialService';
 import { autoPlanCadenceService } from '@/lib/services/autoPlanCadenceService';
+import { releaseTrainSweepService } from '@/lib/services/releaseTrainSweepService';
 import { ciMinutesReconciliationService } from '@/lib/services/ciMinutesReconciliationService';
 import { fleetAttributionService } from '@/lib/services/fleetAttributionService';
 import { fleetDebitMonitorService } from '@/lib/services/fleetDebitMonitorService';
@@ -163,6 +164,8 @@ export const jobServices = {
   firstAuditTrigger: firstAuditTriggerService,
   scipUploadManagedCredential: scipUploadManagedCredentialService,
   autoPlanCadence: autoPlanCadenceService,
+  // The hourly release-train pass (Story MOTIR-7138 · MOTIR-13854).
+  releaseTrainSweep: releaseTrainSweepService,
   ciMinutesReconciliation: ciMinutesReconciliationService,
   // The live CI charge (MOTIR-6910): every debit period, live CI containers are charged.
   ciLiveCharge: ciLiveChargeService,

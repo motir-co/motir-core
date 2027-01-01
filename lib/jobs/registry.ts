@@ -43,6 +43,7 @@ import { outwardBugTelemetryOnCreated } from './definitions/outwardBugTelemetry'
 import { monitorBugEnrichOnCreated } from './definitions/monitorBugEnrich';
 import { monitorBugEnrichBackfill } from './definitions/monitorBugEnrichBackfill';
 import { autoPlanCadenceTick } from './definitions/autoPlanCadenceTick';
+import { releaseTrainsRecalculate } from './definitions/releaseTrainsRecalculate';
 import { ciMinutesReconcile } from './definitions/ciMinutesReconcile';
 import { ciLiveCharge } from './definitions/ciLiveCharge';
 import { ciActionsGateSweep } from './definitions/ciActionsGateSweep';
@@ -198,6 +199,7 @@ export const jobDefinitions = [
   monitorBugEnrichOnCreated,
   monitorBugEnrichBackfill,
   autoPlanCadenceTick,
+  releaseTrainsRecalculate,
   ciMinutesReconcile,
   ciLiveCharge,
   ciActionsGateSweep,
