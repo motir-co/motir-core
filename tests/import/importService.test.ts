@@ -455,7 +455,7 @@ describe('importService.buildConnector — the Jira refresh path', () => {
             auth: String(new Headers(init?.headers).get('authorization')),
           });
           // `connect()` validates with /myself, then probes the count.
-          return json(url.includes('/search') ? { total: 7 } : {});
+          return json(url.endsWith('/rest/api/3/search/approximate-count') ? { count: 7 } : {});
         }
         throw new Error(`unexpected fetch to ${url}`);
       }),
