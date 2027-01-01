@@ -26,7 +26,13 @@
     "scripts/**/*.mts",
     "scripts/**/*.mjs",
     "scripts/**/*.js",
-    "prisma.config.ts"
+    "prisma.config.ts",
+    // The import-sample fixture (MOTIR-8240). The loaders in `scripts/import-proof/`
+    // read it (MOTIR-9331), and the tests project references this one, so it is
+    // compiled here and excluded there. Its `index.ts` imports the JSON files, and a
+    // composite project must list every file it reads (TS6307).
+    "tests/fixtures/importSample/**/*.ts",
+    "tests/fixtures/importSample/**/*.json"
   ],
   // `scripts/ci/typecheck-baseline/` is the BASELINE PROBE (MOTIR-4422) — its own
   // project, off the solution, reached only by

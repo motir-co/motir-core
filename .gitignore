@@ -78,3 +78,5 @@ next-env.d.ts
 # MOTIR-7745 — translation batch files written by `pnpm i18n:extract`
 /.i18n-work/
 
+# MOTIR-9331 — the id record `pnpm import-proof:jira` writes
+/.import-proof/
