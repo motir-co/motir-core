@@ -19,9 +19,9 @@ import { truncateAuthTables } from '../../helpers/db';
 // what the settings action answers.
 //
 // Mocked: the session and active-project seams (no cookies here) and the release-train
-// seam, which DELEGATES to the shipped one unless a case says a train exists. The
-// release-train suites drive the refusal with a real train; the delegation here is what
-// catches a seam that always answers yes.
+// seam, which DELEGATES to the shipped one unless a case says a train exists. No release
+// train can exist yet, so that is the only way to reach the refusal through the action,
+// and the delegation is what catches a seam that always answers yes.
 
 let session: { user: { id: string; email: string; name: string } } | null = null;
 let active: ProjectContext | null = null;
@@ -173,7 +173,7 @@ describe('the one refused change', () => {
     expect(await storedPhase(fx.projectId)).toBe('live');
   });
 
-  it('does not happen with no train: the shipped seam finds none and the action reverts', async () => {
+  it('does not happen today: the shipped seam finds no train and the action reverts', async () => {
     const fx = await makeWorkItemFixture();
     await write(fx, 'live');
     actAs(fx, fx.ctx);
