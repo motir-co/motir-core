@@ -106,7 +106,7 @@ afterEach(() => {
 });
 
 describe('the page’s own ⋯ (surface 2)', () => {
-  it('an editor of a live page has Page actions holding Archive… alone; no banner', async () => {
+  it('an editor of a live page has Page actions holding Move to… and Archive…; no banner', async () => {
     await mount();
     expect(screen.queryByTestId('page-archived-banner')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Page actions for Runbook' }));
@@ -115,7 +115,7 @@ describe('the page’s own ⋯ (surface 2)', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((el) => el.textContent),
-    ).toEqual(['Archive…']);
+    ).toEqual(['Move to…', 'Archive…']);
   });
 
   it('a viewer has no ⋯', async () => {

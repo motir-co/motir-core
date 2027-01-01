@@ -46,6 +46,13 @@ import { ROOT_LEVEL, parentKey, rowKey, type LevelKey } from './pageTreeRow';
 // It is presentational about the WRITE — the tree owns it (`usePageMove`) — and
 // owns only its own reads. Every read is stamped per level, so a re-expand or a
 // Load more can never be overwritten by an older answer.
+//
+// ── OPENED FROM THE PAGE ITSELF (`openPath`, MOTIR-13838) ─────────────────
+// Design MOTIR-13837, panels 4–5. In the tree the row shows where the page is;
+// on the page's own screen nothing else does. So there — and only there — the
+// picker opens with the way to the current place unfolded, that place active and
+// scrolled into view, and a write in flight shows on the picked row ("Moving…")
+// while every other row reads as unavailable.
 
 /** Per-level indent of an option, matching the tree's own 22px. */
 const INDENT_PX = 22;
@@ -89,6 +96,11 @@ export interface PagePlacementPickerProps {
   /** A refusal from the last write, shown at the top. */
   refusal: string | null;
   pending?: boolean;
+  /**
+   * The rows on the way to the current place, root-first, that place included.
+   * Given by the page's own menu; the tree leaves it out (see the header).
+   */
+  openPath?: LevelKey[];
   /** Pick a destination; `name` is how the picker shows it (named in a refusal). */
   onPick: (parent: PageParentDto, name: string) => void;
   onDismiss: () => void;
@@ -101,6 +113,7 @@ export function PagePlacementPicker({
   projectKey,
   refusal,
   pending = false,
+  openPath,
   onPick,
   onDismiss,
 }: PagePlacementPickerProps) {
@@ -110,12 +123,16 @@ export function PagePlacementPicker({
   const listId = useId();
   const listRef = useRef<HTMLDivElement>(null);
   const [levels, setLevels] = useState<Record<LevelKey, PickerLevel>>({});
-  const [expanded, setExpanded] = useState<ReadonlySet<LevelKey>>(() => new Set());
-  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<ReadonlySet<LevelKey>>(() => new Set(openPath));
+  const [activeKey, setActiveKey] = useState<string | null>(
+    openPath ? parentKey(currentParent) : null,
+  );
+  const [pickedKey, setPickedKey] = useState<LevelKey | null>(null);
+  const showsMove = openPath !== undefined && pending;
   const levelSeq = useRef<Record<LevelKey, number>>({});
 
   const read = useCallback(
-    async (level: LevelKey, cursor: string | null) => {
+    async (level: LevelKey, cursor: string | null): Promise<PageTreeLevelDto | null> => {
       const seq = (levelSeq.current[level] ?? 0) + 1;
       levelSeq.current[level] = seq;
       setLevels((prev) => ({
@@ -136,7 +153,7 @@ export function PagePlacementPicker({
       } catch {
         answer = null;
       }
-      if (levelSeq.current[level] !== seq) return;
+      if (levelSeq.current[level] !== seq) return null;
       setLevels((prev) => {
         const current = prev[level] ?? {
           rows: [],
@@ -155,18 +172,32 @@ export function PagePlacementPicker({
           },
         };
       });
+      return answer;
     },
     [projectKey],
   );
 
+  /** Read a level, and on past its first rows until it shows `next` — the way down. */
+  const readTo = useCallback(
+    async (level: LevelKey, next: LevelKey | undefined) => {
+      let answer = await read(level, null);
+      while (next && answer?.nextCursor && !answer.rows.some((row) => rowKey(row) === next)) {
+        answer = await read(level, answer.nextCursor);
+      }
+    },
+    [read],
+  );
+
   // The root is read when the picker opens (the tree re-keys it after a `gone`
   // refusal, so the list it then shows is the tree as it now is).
-  const readRootOnMount = useRef(true);
+  // With `openPath`, every level on the way is read at the same time.
+  const readOnMount = useRef<LevelKey[] | null>([ROOT_LEVEL, ...(openPath ?? [])]);
   useEffect(() => {
-    if (!readRootOnMount.current) return;
-    readRootOnMount.current = false;
-    void read(ROOT_LEVEL, null);
-  }, [read]);
+    const way = readOnMount.current;
+    if (!way) return;
+    readOnMount.current = null;
+    way.forEach((level, i) => void readTo(level, way[i + 1]));
+  }, [readTo]);
 
   useEffect(() => {
     listRef.current?.focus();
@@ -253,10 +284,27 @@ export function PagePlacementPicker({
   const root = levels[ROOT_LEVEL];
   const rootLoading = !root || (root.loading && root.rows.length === 0);
 
+  // Arrival: bring the current place into view, once the levels above it are read.
+  const revealed = useRef(openPath === undefined);
+  const currentId = optionId(currentKey);
+  useEffect(() => {
+    if (revealed.current || !openPath) return;
+    const way = [ROOT_LEVEL, ...openPath];
+    if (way.some((key) => levels[key]?.loading ?? true)) return;
+    const current = document.getElementById(currentId);
+    if (!current) return;
+    revealed.current = true;
+    current.scrollIntoView?.({ block: 'nearest' });
+  }, [levels, openPath, currentId]);
+
   const choose = (option: Extract<PickerLine, { type: 'option' }>) => {
     if (option.disabledReason !== null || pending) return;
-    if (option.current) onDismiss();
-    else onPick(option.parent, option.name);
+    if (option.current) {
+      onDismiss();
+      return;
+    }
+    setPickedKey(option.key);
+    onPick(option.parent, option.name);
   };
 
   const onListKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -322,7 +370,7 @@ export function PagePlacementPicker({
         role="listbox"
         tabIndex={0}
         aria-label={t('tree.picker.listLabel')}
-        aria-busy={rootLoading || undefined}
+        aria-busy={rootLoading || showsMove || undefined}
         aria-activedescendant={active ? optionId(active.key) : undefined}
         onKeyDown={onListKeyDown}
         className="max-h-72 overflow-y-auto rounded-(--radius-control) focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:outline-none"
@@ -374,6 +422,7 @@ export function PagePlacementPicker({
             );
           }
           const disabled = line.disabledReason !== null;
+          const moving = showsMove && line.key === pickedKey;
           const Glyph =
             line.icon === 'root' ? FolderInput : line.icon === 'folder' ? Folder : NotebookText;
           return (
@@ -382,7 +431,7 @@ export function PagePlacementPicker({
               id={optionId(line.key)}
               role="option"
               aria-selected={line.current}
-              aria-disabled={disabled || undefined}
+              aria-disabled={disabled || (showsMove && !moving) || undefined}
               data-testid="page-placement-option"
               onMouseDown={(e) => e.preventDefault()}
               onMouseEnter={() => {
@@ -397,7 +446,11 @@ export function PagePlacementPicker({
                 'flex w-full items-start gap-2 rounded-(--radius-control) px-(--spacing-control-x) py-(--spacing-control-y) text-left text-[13px]',
                 disabled
                   ? 'cursor-default text-(--el-text-faint)'
-                  : 'cursor-pointer text-(--el-text)',
+                  : !showsMove
+                    ? 'cursor-pointer text-(--el-text)'
+                    : moving
+                      ? 'cursor-default text-(--el-text)'
+                      : 'cursor-default text-(--el-text-secondary)',
                 active?.key === line.key && 'bg-(--el-surface)',
               )}
             >
@@ -441,7 +494,12 @@ export function PagePlacementPicker({
                   </span>
                 ) : null}
               </span>
-              {line.current ? (
+              {moving ? (
+                <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-[11.5px] text-(--el-text-secondary)">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                  {t('tree.picker.moving')}
+                </span>
+              ) : line.current ? (
                 <span className="ml-auto shrink-0 text-[11.5px] text-(--el-text-secondary)">
                   {tf('currentLocation')}
                 </span>

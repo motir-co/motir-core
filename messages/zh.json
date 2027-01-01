@@ -19388,10 +19388,13 @@
       "levelFailed": "无法加载其中的内容。",
       "loadMore": "加载更多",
       "shown": "已显示 {count} 项",
+      "moved": "已将“{title}”移动到“{place}”",
+      "movedToRoot": "已将“{title}”移动到项目根目录",
       "picker": {
         "listLabel": "文件夹和页面",
         "loading": "正在加载文件夹和页面…",
-        "isThisPage": "就是此页面——页面不能移动到其自身或其子页面中。"
+        "isThisPage": "就是此页面——页面不能移动到其自身或其子页面中。",
+        "moving": "正在移动…"
       },
       "refusal": {
         "cycle": "页面不能移动到其自身的子页面中。它保持在原位。",
@@ -19618,7 +19621,14 @@
         "actionOne": "删除页面",
         "deleting": "正在删除…",
         "failed": "无法删除“{title}”。未删除任何内容——请重试。",
-        "deleted": "{count, plural, =0 {已删除“{title}”} other {已删除“{title}”及其 # 个子页面}}"
+        "deleted": "{count, plural, =0 {已删除“{title}”} other {已删除“{title}”及其 # 个子页面}}",
+        "live": {
+          "subPages": "{count, plural, other {以下子页面会一并删除：{names}。}}",
+          "archiveInstead": "{total, plural, other {如果以后还想找回，请改用<b>归档…</b>。归档的页面会保留历史记录，并且可以恢复。}}",
+          "frozen": "无法删除“{title}”，因为它包含某人为一项决策批准的版本。未删除任何内容。请改为归档。",
+          "frozenSet": "无法删除其中一个页面，因为它包含某人为一项决策批准的版本。未删除任何内容。请改为归档。",
+          "gone": "“{title}”已被删除"
+        }
       },
       "list": {
         "link": "已归档页面",

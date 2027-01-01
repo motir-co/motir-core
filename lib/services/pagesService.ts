@@ -61,6 +61,7 @@ import type {
   ArchivePageResultDto,
   CreatePageFromMarkdownInput,
   CreatePageInput,
+  DeletePageInput,
   DeletePageResultDto,
   ListArchivedPagesInput,
   PageArchiveActionInput,
@@ -715,15 +716,14 @@ export const pagesService = {
   },
 
   /**
-   * PERMANENTLY delete an archive ROOT and its set, versions included — the one
-   * `page:delete` door (Manager only, MOTIR-7419). Only from the archive: the
-   * package refuses a live page (`PAGE_NOT_ARCHIVED`) and a sub-page
+   * PERMANENTLY delete a page and its set, versions included — the one
+   * `page:delete` door (Manager only, MOTIR-7419). `state` names what was
+   * confirmed: an archive ROOT (the default), or a LIVE page with its live
+   * sub-pages (MOTIR-13838). A page in the other state is refused
+   * (`PAGE_NOT_ARCHIVED` / `PAGE_ARCHIVED`), and so is a sub-page of an archive
    * (`PAGE_ARCHIVE_ROOT_REQUIRED`). Contract 6.
    */
-  async deletePage(
-    ctx: ServiceContext,
-    input: PageArchiveActionInput,
-  ): Promise<DeletePageResultDto> {
+  async deletePage(ctx: ServiceContext, input: DeletePageInput): Promise<DeletePageResultDto> {
     return withWorkspaceContext(scopeTo(ctx, input.projectId), async (tx) => {
       await projectAccessService.assertCanDeletePages(input.projectId, ctx, tx);
       await lockArchiveStructure(input.projectId, tx);
@@ -733,6 +733,7 @@ export const pagesService = {
         pageId: input.pageId,
         projectId: input.projectId,
         actorId: ctx.userId,
+        state: input.state,
       });
       return { deletedIds: [...deletedIds] };
     });

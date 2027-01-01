@@ -216,7 +216,7 @@ A new **`page`** domain in `PERMISSION_DOMAINS`, and three keys:
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | **`page:view`**   | reading a page, its tree level and its versions                                                                                    |
 | **`page:edit`**   | creating, editing, renaming, moving and reordering a page; restoring a version; archiving a page and restoring it from the archive |
-| **`page:delete`** | permanently deleting an archived page and its archived sub-pages                                                                   |
+| **`page:delete`** | permanently deleting a page and its sub-pages, live or archived (AMENDMENT 4)                                                      |
 
 | built-in role | holds                    |
 | ------------- | ------------------------ |
@@ -263,7 +263,9 @@ A new **`page`** domain in `PERMISSION_DOMAINS`, and three keys:
 
 ### §7 — Archive and delete
 
-- **Archive before delete.** Only an archived page can be deleted. There is no one-step delete.
+- **A page is deleted live or from the archive** ([AMENDMENT 4](#amendment-4-2027-01-01--a-live-page-can-be-deleted),
+  which replaced "archive before delete"). Archiving stays the reversible choice, and the confirm
+  for a live page says so.
 - **Archive takes the sub-tree.** Archiving a page stamps `archived_at` on it and on every
   descendant not already archived, and sets each one's `archive_root_id` to the page that was
   archived. Archived pages leave the tree every list and search.
@@ -275,7 +277,8 @@ A new **`page`** domain in `PERMISSION_DOMAINS`, and three keys:
   project root is used only when none of those survives, never as a shortcut. A folder deleted
   meanwhile has already moved the page up (§4), so its stored placement is still a real one.
   The position is kept when it still sorts among the new siblings, and appended otherwise.
-- **Delete is permanent** and takes the same set, versions included. It needs `page:delete`.
+- **Delete is permanent** and takes a set, versions included: an archived page's archive set, or a
+  live page with its live descendants. It needs `page:delete`.
   It is refused for a page holding a FROZEN version (AMENDMENT 3).
 - [AMENDMENT 2](#amendment-2-2026-10-03--what-7-left-open-about-archive-restore-and-delete) records the
   depth-skip rung, delete's re-homing, root-only restore and delete, and the four refusals.
@@ -314,7 +317,7 @@ A new **`page`** domain in `PERMISSION_DOMAINS`, and three keys:
 | Depth limit             | none documented                                                                               | none in the model [P1]                                                                                             | n/a                                                                                                         | n/a                                                          | 10 page levels, because the ancestor array and the move rewrite are bounded by it                                                                                    |
 | Permissions             | space permissions plus page restrictions                                                      | `Page.access` public or private per page [P1]                                                                      | team-scoped                                                                                                 | board and doc permissions                                    | project is the ceiling, no page-level restriction (requester's scope). Deviation from Confluence and Plane is deliberate                                             |
 | Versions                | a `version.number` per publish, with author and `minorEdit` [C1]                              | one `PageVersion` per owner per 10 minutes (`PAGE_VERSION_TASK_TIMEOUT = 600`), oldest deleted past 20 [P2]        | document history                                                                                            | version history per doc                                      | Plane's per-author 10-minute window. Deviation: a cap of 100, not 20, because a page here is a long-lived spec and 20 ten-minute sessions is an afternoon            |
-| Archive and delete      | pages are archived or trashed, then purged                                                    | `Page.archived_at` [P1]                                                                                            | archive and trash                                                                                           | archive and delete                                           | archive the sub-tree, restore it together, delete only from the archive                                                                                              |
+| Archive and delete      | pages are archived or trashed, then purged                                                    | `Page.archived_at` [P1]                                                                                            | archive and trash                                                                                           | archive and delete                                           | archive the sub-tree, restore it together, delete it live or archived                                                                                                |
 | Co-editing saves        | n/a                                                                                           | the `live` server (Hocuspocus) saves through Plane's API [P3]                                                      | n/a                                                                                                         | n/a                                                          | the same shape: no database access for the collaboration server                                                                                                      |
 
 Sources, read 2026-10-01:
@@ -408,8 +411,8 @@ a work item is never parented by a page.
    root is refused with `PAGE_ARCHIVE_ROOT_REQUIRED` (409), carrying the root's id: a sub-page
    that left with its parent comes back, or goes, with that parent.
 4. **The four refusals.** `PAGE_ARCHIVED` (409): a save, rename, move, version restore or second
-   archive of an archived page. `PAGE_NOT_ARCHIVED` (409): a restore, or a delete ("archive it
-   first"), of a live page. `PAGE_ARCHIVE_ROOT_REQUIRED` (409), above. `PAGE_PARENT_ARCHIVED`
+   archive of an archived page. `PAGE_NOT_ARCHIVED` (409): a restore of a live page, or a delete
+   confirmed for an archived one (AMENDMENT 4). `PAGE_ARCHIVE_ROOT_REQUIRED` (409), above. `PAGE_PARENT_ARCHIVED`
    (422, a tree refusal): a create or a move under an archived page. An archived page is also no
    neighbour for a move — it has left its level.
 
@@ -473,6 +476,31 @@ the cap deletes the oldest past 100. So a version can carry two marks.
 themselves (§7, AMENDMENT 2); migrating historical `docs/decisions/` files into pages; read-only
 pages — the page stays editable, and only the approved version is fixed. Which gate kinds may
 freeze, and when, is `approval-gates.md` §8's NINTH AMENDMENT.
+
+### AMENDMENT 4 (2027-01-01) — A live page can be deleted
+
+- **Decided by:** the brief of MOTIR-13838 (_Move a page and delete a page from the ⋯ menu on the
+  page's own screen_), on the design of MOTIR-13837.
+- **Amends:** §7's _Archive before delete_, which said that only an archived page can be deleted and
+  that there is no one-step delete, and what §5 and AMENDMENT 2 repeated of it. Every other rule of
+  §7, AMENDMENT 2 and AMENDMENT 3 stands.
+
+1. **A reader who holds `page:delete` may delete a LIVE page**, from the ⋯ on the page's own screen,
+   after a confirm that names the page, counts and names the sub-pages that go, says that it cannot
+   be undone, and points to Archive… for a page somebody may want back. No permission and no default
+   role changes: the key already meant permanent deletion.
+2. **What goes is the page and every LIVE descendant**, in one transaction, or nothing. A descendant
+   archived on its own earlier does not go: AMENDMENT 2's re-homing moves it to the deleted page's
+   place, where it stays archived and can be restored. One FROZEN version anywhere in the set refuses
+   the whole delete (AMENDMENT 3); such a page can still be archived.
+3. **The caller names the state it confirmed.** `DELETE /api/pages/[pageId]` deletes an archive root,
+   as it always did, and answers `PAGE_NOT_ARCHIVED` (409) for a live page.
+   `DELETE /api/pages/[pageId]?state=live` deletes a live page, and answers `PAGE_ARCHIVED` (409)
+   for an archived one. _Why not one door that takes either:_ an archived page's confirm, left open
+   while somebody else restores the page, would then delete a page that is back in use and the
+   sub-pages people have added to it since.
+4. **Where it is offered.** Only on the page's own screen. The tree's row menus carry no Delete…, and
+   neither the public REST API nor the MCP server deletes a page.
 
 ---
 

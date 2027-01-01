@@ -19391,10 +19391,13 @@
       "levelFailed": "안의 내용을 불러오지 못했습니다.",
       "loadMore": "더 불러오기",
       "shown": "{count}개 표시",
+      "moved": "“{title}”을(를) “{place}”(으)로 이동함",
+      "movedToRoot": "“{title}”을(를) 프로젝트 루트로 이동함",
       "picker": {
         "listLabel": "폴더와 페이지",
         "loading": "폴더와 페이지를 불러오는 중…",
-        "isThisPage": "이 페이지입니다 — 페이지는 자기 자신이나 하위 페이지로 이동할 수 없습니다."
+        "isThisPage": "이 페이지입니다 — 페이지는 자기 자신이나 하위 페이지로 이동할 수 없습니다.",
+        "moving": "이동하는 중…"
       },
       "refusal": {
         "cycle": "페이지를 자신의 하위 페이지로 이동할 수 없습니다. 원래 위치에 남았습니다.",
@@ -19621,7 +19624,14 @@
         "actionOne": "페이지 삭제",
         "deleting": "삭제하는 중…",
         "failed": "“{title}”을(를) 삭제하지 못했습니다. 삭제된 것은 없습니다 — 다시 시도하세요.",
-        "deleted": "{count, plural, =0 {“{title}”을(를) 삭제함} other {“{title}”과(와) 하위 페이지 #개를 삭제함}}"
+        "deleted": "{count, plural, =0 {“{title}”을(를) 삭제함} other {“{title}”과(와) 하위 페이지 #개를 삭제함}}",
+        "live": {
+          "subPages": "{count, plural, other {다음 하위 페이지도 함께 삭제됩니다: {names}.}}",
+          "archiveInstead": "{total, plural, other {나중에 되돌릴 수 있게 하려면 대신 <b>보관…</b>을 사용하세요. 보관된 페이지는 기록이 유지되며 복원할 수 있습니다.}}",
+          "frozen": "“{title}”에는 결정을 위해 승인된 버전이 있어 삭제할 수 없습니다. 삭제된 것은 없습니다. 대신 보관하세요.",
+          "frozenSet": "이 페이지 중 하나에 결정을 위해 승인된 버전이 있어 삭제할 수 없습니다. 삭제된 것은 없습니다. 대신 보관하세요.",
+          "gone": "“{title}”은(는) 이미 삭제되었습니다"
+        }
       },
       "list": {
         "link": "보관된 페이지",

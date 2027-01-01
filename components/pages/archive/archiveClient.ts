@@ -11,9 +11,10 @@ import type {
 // turns each answer into a typed outcome, so the tree, the page's own menu, the
 // archived banner and the Archived pages list read the SAME refusal codes:
 //
-//   409 PAGE_ARCHIVED               → 'alreadyArchived' (archive, from a stale tab)
+//   409 PAGE_ARCHIVED               → 'alreadyArchived' (archive or live delete, stale)
 //   409 PAGE_NOT_ARCHIVED           → 'notArchived'     (restore or delete, stale)
 //   409 PAGE_ARCHIVE_ROOT_REQUIRED  → 'rootRequired'    (with the root's id)
+//   409 PAGE_HOLDS_FROZEN_VERSION   → 'frozen'          (with the page that holds it)
 //   404 PAGE_NOT_FOUND              → 'gone'
 //   anything else, or no answer     → 'failed'
 
@@ -21,6 +22,8 @@ export type ArchiveRefusal =
   | { kind: 'alreadyArchived' }
   | { kind: 'notArchived' }
   | { kind: 'rootRequired'; rootId: string | null }
+  /** A page of the set holds a version approved for a decision (AMENDMENT 3). */
+  | { kind: 'frozen'; pageId: string | null }
   | { kind: 'gone' }
   | { kind: 'failed' };
 
@@ -49,6 +52,13 @@ async function call<T>(url: string, init?: RequestInit): Promise<ArchiveOutcome<
       rootId: typeof body.rootId === 'string' ? body.rootId : null,
     };
   }
+  if (code === 'PAGE_HOLDS_FROZEN_VERSION') {
+    return {
+      ok: false,
+      kind: 'frozen',
+      pageId: typeof body.pageId === 'string' ? body.pageId : null,
+    };
+  }
   if (res.status === 404) return { ok: false, kind: 'gone' };
   return { ok: false, kind: 'failed' };
 }
@@ -71,6 +81,18 @@ export function restorePageRequest(pageId: string): Promise<ArchiveOutcome<Resto
 /** Permanently delete an archive root and its set (Manager only). */
 export function deletePageRequest(pageId: string): Promise<ArchiveOutcome<DeletePageResultDto>> {
   return call<DeletePageResultDto>(`/api/pages/${encodeURIComponent(pageId)}`, {
+    method: 'DELETE',
+  });
+}
+
+/**
+ * Permanently delete a LIVE page with its live sub-pages (Manager only,
+ * MOTIR-13838). A page archived meanwhile answers `alreadyArchived`.
+ */
+export function deleteLivePageRequest(
+  pageId: string,
+): Promise<ArchiveOutcome<DeletePageResultDto>> {
+  return call<DeletePageResultDto>(`/api/pages/${encodeURIComponent(pageId)}?state=live`, {
     method: 'DELETE',
   });
 }

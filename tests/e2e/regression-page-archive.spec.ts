@@ -566,6 +566,73 @@ test('Archived pages: the empty state, Load more past 50, and a refused restore'
   await expect(listRow(page, 'Chapter one')).toHaveCount(0);
 });
 
+test('from the page’s own ⋯: a move shows in the breadcrumb and the tree at once, and a live page is deleted with its sub-page', async ({
+  page,
+}) => {
+  await resetDatabase();
+  const seed = await seedProject();
+  const handbook = await make(seed, 'Handbook');
+  const runbook = await make(seed, 'Runbook');
+  const deploy = await make(seed, 'Deploy', { kind: 'page', id: runbook });
+  const earlier = await make(seed, 'Old notes', { kind: 'page', id: runbook });
+  await pagesService.archivePage(seed.manager, at(seed, earlier));
+
+  // The tree beside an open page, which carries its own name.
+  const sidebarRow = (title: string) =>
+    page
+      .getByRole('tree', { name: 'Page tree', exact: true })
+      .getByRole('treeitem', { name: title, exact: true });
+
+  await signIn(page, MANAGER_EMAIL, PASSWORD);
+  expect((await page.goto(`/pages/${runbook}`))?.status()).toBe(200);
+  await expect(sidebarRow('Runbook')).toHaveAttribute('aria-level', '1');
+  const body = page.getByRole('textbox', { name: 'Page body', exact: true });
+  await expect(body).toBeVisible();
+  // A mark only THIS mount of the editor carries: a move must not remount it.
+  await body.evaluate((el) => el.setAttribute('data-e2e-mount', 'first'));
+
+  // ── Move under Handbook: both surfaces follow, with no reload. ───────────
+  const opened = levelRead(page, 'root');
+  await rowMenu(page, 'Runbook', 'Move to…');
+  expect((await opened).status()).toBe(200);
+  const moved = respondsTo(page, `/api/pages/${runbook}/placement`, 'PATCH');
+  await page
+    .getByRole('listbox', { name: 'Folders and pages', exact: true })
+    .getByRole('option', { name: 'Handbook', exact: true })
+    .click();
+  expect((await moved).status()).toBe(200);
+  await expect(toastOf(page, 'Moved “Runbook” to “Handbook”')).toBeVisible();
+  await expect(sidebarRow('Runbook')).toHaveAttribute('aria-level', '2');
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Where this page is', exact: true })
+      .getByRole('link', { name: 'Handbook', exact: true }),
+  ).toHaveAttribute('href', `/pages/${handbook}`);
+  await expect(body).toHaveAttribute('data-e2e-mount', 'first');
+
+  // ── Delete the live page: its live sub-page goes, the archived one stays. ─
+  const described = respondsTo(page, `/api/pages/${runbook}/archive`, 'GET');
+  await rowMenu(page, 'Runbook', 'Delete…');
+  expect((await described).status()).toBe(200);
+  const dialog = page.getByRole('alertdialog', { name: 'Delete “Runbook” permanently?' });
+  await expect(dialog).toContainText('This sub-page goes with it: Deploy.');
+  const deleted = deleteOf(page, runbook);
+  await dialog.getByRole('button', { name: 'Delete 2 pages', exact: true }).click();
+  const answer = await deleted;
+  expect(answer.status()).toBe(200);
+  expect(await answer.json()).toEqual({ deletedIds: [runbook, deploy] });
+  await page.waitForURL((u) => u.pathname === '/pages');
+  await expect(toastOf(page, 'Deleted “Runbook” and 1 sub-page')).toBeVisible();
+  await expect(rowOf(page, 'Handbook')).toBeVisible();
+  await expect(rowOf(page, 'Runbook')).toHaveCount(0);
+
+  await openArchivedPages(page);
+  await expect(listRow(page, 'Old notes')).toContainText('Handbook');
+  const restored = restoreOf(page, earlier);
+  await page.getByRole('button', { name: 'Restore “Old notes”', exact: true }).click();
+  expect((await restored).status()).toBe(200);
+});
+
 test('a member archives and restores but never deletes; a viewer sees no Archive, Restore or Delete', async ({
   page,
 }) => {

@@ -27,6 +27,10 @@ import { parentKey, type LevelKey } from './pageTreeRow';
 //                                   (Story MOTIR-5755 · MOTIR-7423); the target's
 //                                   title comes from the request (`parentTitle`),
 //                                   and the source level is re-read
+//   409 PAGE_ARCHIVED             → `archived`: the MOVING page was archived
+//                                   meanwhile. The page's own menu reads the kind
+//                                   and shows the archived state (MOTIR-13838);
+//                                   the sentence is the transport one, as before
 // A stale neighbour (422 PAGE_NEIGHBOUR_INVALID — a sibling moved meanwhile)
 // is the same story from the reader's side — the place they aimed at is no longer
 // there — so it reads `gone` and the source level is re-read. Anything else (a
@@ -44,6 +48,7 @@ export type PageMoveRefusal =
   | 'crossProject'
   | 'gone'
   | 'parentArchived'
+  | 'archived'
   | 'failed';
 
 export type PageMoveOutcome =
@@ -107,6 +112,7 @@ const REFUSAL_BY_CODE: Record<string, Exclude<PageMoveRefusal, 'failed'>> = {
   FOLDER_NOT_FOUND: 'gone',
   PAGE_NEIGHBOUR_INVALID: 'gone',
   PAGE_PARENT_ARCHIVED: 'parentArchived',
+  PAGE_ARCHIVED: 'archived',
 };
 
 /** The depth limit the design's sentence names when a 422 omits it (`PAGE_DEPTH_LIMIT`). */
@@ -160,7 +166,7 @@ export function usePageMove({ refresh, detach }: PageMoveOptions): PageMoveContr
       }
       const limit = typeof body.limit === 'number' ? body.limit : DEFAULT_DEPTH_LIMIT;
       const message =
-        refusal === 'failed'
+        refusal === 'failed' || refusal === 'archived'
           ? tv('actionTransportError')
           : refusal === 'depth'
             ? t('depth', { limit })

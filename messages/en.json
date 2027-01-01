@@ -19394,10 +19394,13 @@
       "levelFailed": "Couldn’t load what’s inside.",
       "loadMore": "Load more",
       "shown": "{count} shown",
+      "moved": "Moved “{title}” to “{place}”",
+      "movedToRoot": "Moved “{title}” to the project root",
       "picker": {
         "listLabel": "Folders and pages",
         "loading": "Loading folders and pages…",
-        "isThisPage": "It’s this page — a page can’t move into itself or its sub-pages."
+        "isThisPage": "It’s this page — a page can’t move into itself or its sub-pages.",
+        "moving": "Moving…"
       },
       "refusal": {
         "cycle": "A page can’t move into one of its own sub-pages. It stayed where it was.",
@@ -19624,7 +19627,14 @@
         "actionOne": "Delete page",
         "deleting": "Deleting…",
         "failed": "Couldn’t delete “{title}”. Nothing was deleted — try again.",
-        "deleted": "{count, plural, =0 {Deleted “{title}”} one {Deleted “{title}” and # sub-page} other {Deleted “{title}” and # sub-pages}}"
+        "deleted": "{count, plural, =0 {Deleted “{title}”} one {Deleted “{title}” and # sub-page} other {Deleted “{title}” and # sub-pages}}",
+        "live": {
+          "subPages": "{count, plural, one {This sub-page goes with it: {names}.} other {These sub-pages go with it: {names}.}}",
+          "archiveInstead": "{total, plural, one {To be able to get it back, use <b>Archive…</b> instead. An archived page keeps its history and can be restored.} other {To be able to get them back, use <b>Archive…</b> instead. Archived pages keep their history and can be restored.}}",
+          "frozen": "“{title}” can’t be deleted, because it holds the version a person approved for a decision. Nothing was deleted. Archive it instead.",
+          "frozenSet": "One of these pages can’t be deleted, because it holds the version a person approved for a decision. Nothing was deleted. Archive them instead.",
+          "gone": "“{title}” was already deleted"
+        }
       },
       "list": {
         "link": "Archived pages",

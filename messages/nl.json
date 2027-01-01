@@ -19397,10 +19397,13 @@
       "levelFailed": "Kan de inhoud niet laden.",
       "loadMore": "Meer laden",
       "shown": "{count} getoond",
+      "moved": "‘{title}’ verplaatst naar ‘{place}’",
+      "movedToRoot": "‘{title}’ verplaatst naar de projectroot",
       "picker": {
         "listLabel": "Mappen en pagina’s",
         "loading": "Mappen en pagina’s laden…",
-        "isThisPage": "Dit is deze pagina — een pagina kan niet in zichzelf of in haar subpagina’s worden verplaatst."
+        "isThisPage": "Dit is deze pagina — een pagina kan niet in zichzelf of in haar subpagina’s worden verplaatst.",
+        "moving": "Verplaatsen…"
       },
       "refusal": {
         "cycle": "Een pagina kan niet in een van haar eigen subpagina’s worden verplaatst. Ze bleef waar ze was.",
@@ -19627,7 +19630,14 @@
         "actionOne": "Pagina verwijderen",
         "deleting": "Verwijderen…",
         "failed": "Kan ‘{title}’ niet verwijderen. Er is niets verwijderd — probeer het opnieuw.",
-        "deleted": "{count, plural, =0 {‘{title}’ verwijderd} one {‘{title}’ en # subpagina verwijderd} other {‘{title}’ en # subpagina’s verwijderd}}"
+        "deleted": "{count, plural, =0 {‘{title}’ verwijderd} one {‘{title}’ en # subpagina verwijderd} other {‘{title}’ en # subpagina’s verwijderd}}",
+        "live": {
+          "subPages": "{count, plural, one {Deze subpagina wordt mee verwijderd: {names}.} other {Deze subpagina’s worden mee verwijderd: {names}.}}",
+          "archiveInstead": "{total, plural, one {Wil je haar terug kunnen halen, gebruik dan <b>Archiveren…</b>. Een gearchiveerde pagina behoudt haar geschiedenis en kan worden teruggezet.} other {Wil je ze terug kunnen halen, gebruik dan <b>Archiveren…</b>. Gearchiveerde pagina’s behouden hun geschiedenis en kunnen worden teruggezet.}}",
+          "frozen": "‘{title}’ kan niet worden verwijderd, omdat ze de versie bevat die iemand voor een besluit heeft goedgekeurd. Er is niets verwijderd. Archiveer haar in plaats daarvan.",
+          "frozenSet": "Een van deze pagina’s kan niet worden verwijderd, omdat ze de versie bevat die iemand voor een besluit heeft goedgekeurd. Er is niets verwijderd. Archiveer ze in plaats daarvan.",
+          "gone": "‘{title}’ was al verwijderd"
+        }
       },
       "list": {
         "link": "Gearchiveerde pagina’s",

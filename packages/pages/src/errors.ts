@@ -211,8 +211,8 @@ export class PageVersionNotFoundError extends PageError {
 
 /**
  * A write to a page that is ARCHIVED — a save, a rename, a move, a version
- * restore, or a second archive. An archived page is read-only until it is
- * restored (§7).
+ * restore, a second archive, or a delete that was confirmed for a live page. An
+ * archived page is read-only until it is restored (§7).
  */
 export class PageArchivedError extends PageError {
   readonly code = 'PAGE_ARCHIVED' as const;
@@ -223,7 +223,10 @@ export class PageArchivedError extends PageError {
   }
 }
 
-/** A restore or a delete of a page that is not archived — "archive it first" on a delete. */
+/**
+ * A restore of a page that is not archived, or a delete that was confirmed for an
+ * archived page somebody has restored meanwhile.
+ */
 export class PageNotArchivedError extends PageError {
   readonly code = 'PAGE_NOT_ARCHIVED' as const;
   readonly status = 409 as const;

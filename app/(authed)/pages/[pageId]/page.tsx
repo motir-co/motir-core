@@ -11,7 +11,7 @@ import type { PageDto, PageTrailDto, PageTreeLevelDto } from '@/lib/dto/pages';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
 import { PageSkeleton } from '@/components/ui/PageSkeleton';
 import { PageTree } from '@/components/pages/tree/PageTree';
-import { parentOf } from '@/components/pages/tree/pageTreeRow';
+import { ROOT_LEVEL, parentOf } from '@/components/pages/tree/pageTreeRow';
 import { PageBreadcrumb } from '@/components/pages/tree/PageBreadcrumb';
 import { PageSidebarLayout } from '@/components/pages/tree/PageSidebarLayout';
 import { PageView } from './_components/PageView';
@@ -46,7 +46,8 @@ import { PageView } from './_components/PageView';
 // shows this page selected with its path open. Both come from
 // `pagesService.getPageTrail`, read ALONGSIDE the gate's read (a trail for a
 // page the gate refuses is never used) and on every request — so after a move,
-// reopening the page shows the new trail in both. A trail that cannot be read
+// from here (the ⋯'s Move to…, MOTIR-13838) or elsewhere, a re-read shows the new
+// trail in both. A trail that cannot be read
 // is not a failure of the page: the breadcrumb falls back to Pages › page and
 // the tree opens at its root. The sidebar's levels — the root and each level
 // on the path — are read on the server behind their OWN in-page <Suspense>,
@@ -215,6 +216,8 @@ export default async function PageAtItsAddress({ params }: Params) {
   if ('error' in read) throw read.error;
   if (!read.loaded) notFound();
   const { page, viewerId } = read.loaded;
+  // The tree rows on the way to the page; the last is the place it sits in.
+  const placePath = expandedPathOf(trail);
   // `work_item:edit`, for the Linked work items strip (MOTIR-9200): its own value, so
   // the strip can paint before its read answers. `page.canEdit` is `page:edit`. The
   // scope, the context and the reader's permissions settle in ONE wave — both
@@ -241,10 +244,15 @@ export default async function PageAtItsAddress({ params }: Params) {
   return (
     <PageSidebarLayout
       tree={
-        // Keyed on the archive state: archiving or restoring this page re-reads
-        // the route, and the tree is a client island seeded once — the new key
-        // remounts it on the server's fresh levels, so it drops or lists the page.
-        <Suspense key={page.archivedAt ?? 'live'} fallback={<SidebarFrame />}>
+        // Keyed on the archive state and the page's place: archiving, restoring or
+        // moving this page re-reads the route, and the tree is a client island
+        // seeded once — the new key remounts it on the server's fresh levels, open
+        // to where the page now is. `PageView` is keyed on the page alone, so the
+        // editor keeps its unsaved words through all three.
+        <Suspense
+          key={[page.archivedAt ?? 'live', ...placePath].join(' ')}
+          fallback={<SidebarFrame />}
+        >
           <PageSidebarTree
             service={scope.service}
             projectId={scope.projectId}
@@ -273,6 +281,9 @@ export default async function PageAtItsAddress({ params }: Params) {
             canLinkWorkItems,
             projectId: page.projectId,
             workItemRefs: page.workItemRefs,
+            canDelete: page.canDelete,
+            currentParent: trail ? parentOf(placePath.at(-1) ?? ROOT_LEVEL) : null,
+            placePath,
             parentTitle: trail?.pages.at(-1)?.title ?? null,
             archived:
               page.archivedAt === null

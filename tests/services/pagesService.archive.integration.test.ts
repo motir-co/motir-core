@@ -247,6 +247,81 @@ describe('pagesService.deletePage', () => {
   });
 });
 
+describe('pagesService.deletePage — a live page (MOTIR-13838)', () => {
+  const live = (f: Fixture, pageId: string) => ({ ...act(f, pageId), state: 'live' as const });
+
+  it('a Member is forbidden and nothing goes; a Manager deletes the page with its live sub-pages', async () => {
+    const f = await makeFixture();
+    const member = await memberAs(f, 'member', 'member');
+    const keep = await create(f, 'Keep');
+    const page = await create(f, 'Page');
+    const sub = await create(f, 'Sub', { kind: 'page', id: page.id });
+    const deep = await create(f, 'Deep', { kind: 'page', id: sub.id });
+
+    expect(await refusal(pagesService.deletePage(member, live(f, page.id)))).toBeInstanceOf(
+      ProjectAccessDeniedError,
+    );
+    expect(await adminDb.page.count({ where: { projectId: f.projectId } })).toBe(4);
+
+    const result = await pagesService.deletePage(f.manager, live(f, page.id));
+    const ids = [page.id, sub.id, deep.id];
+    expect([...result.deletedIds].sort()).toEqual([...ids].sort());
+    expect(await levelPages(f, member, { kind: 'root' })).toEqual([keep.id]);
+    expect(await adminDb.page.count({ where: { id: { in: ids } } })).toBe(0);
+    expect(await adminDb.pageVersion.count({ where: { pageId: { in: ids } } })).toBe(0);
+    // And it is not in the archive either.
+    const archived = await pagesService.listArchivedPages(f.manager, { projectId: f.projectId });
+    expect(archived.items).toEqual([]);
+  });
+
+  it('a sub-page archived on its own before stays in the archive, and restores', async () => {
+    const f = await makeFixture();
+    const top = await create(f, 'Top');
+    const page = await create(f, 'Page', { kind: 'page', id: top.id });
+    const earlier = await create(f, 'Earlier', { kind: 'page', id: page.id });
+    const child = await create(f, 'Earlier child', { kind: 'page', id: earlier.id });
+    await pagesService.archivePage(f.manager, act(f, earlier.id));
+
+    // What the confirm counts is what goes: the archived one is not in it.
+    const set = await pagesService.describeArchiveSet(f.manager, act(f, page.id));
+    expect(set.subPageCount).toBe(0);
+    expect(await pagesService.deletePage(f.manager, live(f, page.id))).toEqual({
+      deletedIds: [page.id],
+    });
+
+    const archived = await pagesService.listArchivedPages(f.manager, { projectId: f.projectId });
+    expect(archived.items.map((p) => p.id)).toEqual([earlier.id]);
+    const restored = await pagesService.restorePage(f.manager, act(f, earlier.id));
+    expect([...restored.restoredIds].sort()).toEqual([earlier.id, child.id].sort());
+    expect(restored.landing).toMatchObject({ kind: 'original', parentPageId: top.id });
+  });
+
+  it('one frozen version in a sub-page refuses the whole delete', async () => {
+    const f = await makeFixture();
+    const page = await create(f, 'Page');
+    const sub = await create(f, 'Sub', { kind: 'page', id: page.id });
+    await adminDb.pageVersion.updateMany({
+      where: { pageId: sub.id },
+      data: { sealedAt: new Date(), frozenAt: new Date() },
+    });
+    await expect(pagesService.deletePage(f.manager, live(f, page.id))).rejects.toMatchObject({
+      code: 'PAGE_HOLDS_FROZEN_VERSION',
+      pageId: sub.id,
+    });
+    expect(await adminDb.page.count({ where: { id: { in: [page.id, sub.id] } } })).toBe(2);
+  });
+
+  it('a page archived meanwhile is PAGE_ARCHIVED, and stays archived', async () => {
+    const f = await makeFixture();
+    const page = await create(f, 'Page');
+    await pagesService.archivePage(f.manager, act(f, page.id));
+    await expect(pagesService.deletePage(f.manager, live(f, page.id))).rejects.toMatchObject({
+      code: 'PAGE_ARCHIVED',
+    });
+    expect(await adminDb.page.count({ where: { id: page.id } })).toBe(1);
+  });
+});
+
 describe('pagesService.getPage — an archived page', () => {
   it('reads with its archive state, never editable, and only its root restores', async () => {
     const f = await makeFixture();
