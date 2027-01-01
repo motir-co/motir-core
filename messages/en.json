@@ -2091,6 +2091,7 @@
       },
       "details": "Details",
       "phase": "Phase",
+      "releases": "Releases",
       "members": "Members & access",
       "publicPage": "Public page",
       "publicAddress": "Public address",
@@ -4035,6 +4036,55 @@
         "link": "Open release trains"
       }
     },
+    "releases": {
+      "title": "Releases",
+      "pageDescription": "What this project ships next: each release's version, its date and the features in it.",
+      "create": "Create a release",
+      "version": "Version",
+      "releaseDate": "Release date",
+      "description": "Description",
+      "noDescription": "No description yet.",
+      "released": "Released",
+      "edit": "Edit",
+      "empty": {
+        "title": "No releases yet",
+        "body": "Create a release to say what ships, and when."
+      },
+      "readError": {
+        "title": "Couldn't load releases",
+        "body": "The project's releases couldn't be read. Nothing was changed.",
+        "retry": "Try again"
+      },
+      "readOnly": "Read-only",
+      "readOnlyNote": "Only a project administrator can change releases.",
+      "form": {
+        "titleEdit": "Edit {version}",
+        "descriptionNote": "Say which features are in this release.",
+        "create": "Create release",
+        "save": "Save",
+        "cancel": "Cancel",
+        "saving": "Saving…",
+        "saveFailed": "Couldn't save the release. Nothing was changed.",
+        "retry": "Try again",
+        "requiredVersion": "Give this release a version.",
+        "requiredDate": "Choose the release date."
+      },
+      "delete": {
+        "action": "Delete",
+        "title": "Delete {version}?",
+        "body": "The release and its description are removed from this project. This can't be undone.",
+        "confirm": "Delete release",
+        "failed": "Couldn't delete the release. Nothing was changed."
+      },
+      "refused": {
+        "versionTaken": "This project already has a release {version}. Use another version.",
+        "released": "This release has already gone out, so it can't be changed or deleted."
+      },
+      "notFound": {
+        "title": "No releases here",
+        "body": "A project has releases only while it is live."
+      }
+    },
     "hostedAgent": {
       "title": "Motir agent",
       "pageDescription": "Which models Motir AI and Motir agent runs use on this project. The Run button preselects a run’s model from the work item’s difficulty; whoever starts the run can still pick another.",
@@ -4370,6 +4420,7 @@
       "section": {
         "details": "Project details, and the acts that change them — the name, the key, the avatar, archiving — are managed by project admins. Ask an admin if something here needs to change.",
         "phase": "Whether this project is developing or live is shown to people who can browse this project. Ask a project admin if you need to see it.",
+        "releases": "This project's releases are shown to people who can browse this project. Ask a project admin if you need to see them.",
         "repositories": "Where this project's code lives, and who takes it over, is managed by project admins. Ask an admin if a repository needs connecting or moving.",
         "members": "Who is on this project, and what each of them can do, is managed by project admins. Ask an admin if you need someone added or a role changed.",
         "public-page": "What this project shows on its public page — its tagline, tags and README — is written by project admins. Ask an admin if something there needs changing.",

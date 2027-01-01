@@ -28,7 +28,7 @@ import { ONBOARDING_RESUME_PATH } from '@/lib/onboarding/resumeVisibility';
 import { useOnboardingResume } from './OnboardingResumeProvider';
 import { SidebarToggle } from '@/components/ui/SidebarToggle';
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed';
-import type { ProjectDTO, ProjectKind } from '@/lib/dto/projects';
+import type { ProjectDTO, ProjectKind, ProjectPhase } from '@/lib/dto/projects';
 import {
   groupSettingsNav,
   isProjectSettingsPath,
@@ -195,6 +195,8 @@ export interface SidebarNavProps {
    * by default, like the flags above.
    */
   projectKind?: ProjectKind;
+  /** The active project's phase: a developing project has no Releases room. */
+  projectPhase?: ProjectPhase;
   /**
    * The build record of the active project's one app (Story MOTIR-13134 ·
    * MOTIR-13453), resolved by the layout. The settings rail's App row opens its
@@ -255,6 +257,7 @@ export function SidebarNav({
   hostedRunsAvailable = false,
   motirRepositoriesPresent = false,
   projectKind = 'regular',
+  projectPhase = 'developing',
   projectAppId = null,
   helpMenu,
 }: SidebarNavProps) {
@@ -303,6 +306,7 @@ export function SidebarNav({
     // door below both read this one object, so they cannot disagree about which
     // rooms a build-directly project has.
     projectKind,
+    projectPhase,
   };
 
   // WORKSPACE-settings AREA (Story MOTIR-4843 · MOTIR-4846): the FOURTH and last

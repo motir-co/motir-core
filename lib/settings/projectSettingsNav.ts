@@ -4,6 +4,7 @@ import {
   Bot,
   Box,
   Bug,
+  CalendarRange,
   Cloud,
   Columns3,
   FolderGit2,
@@ -25,12 +26,13 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { PermissionKey } from '@/lib/permissions/catalog';
-import type { ProjectKind } from '@/lib/dto/projects';
+import type { ProjectKind, ProjectPhase } from '@/lib/dto/projects';
 import {
   APP_SURFACE_ROUTE_PATH,
   projectAppSurfaceHref,
 } from '@/lib/settings/projectAppSurfaceHref';
 import { isProjectKindInScope } from '@/lib/settings/projectKindScope';
+import { RELEASE_TRAINS_SETTINGS_HREF } from '@/lib/settings/releaseTrainsHref';
 
 // The project-settings navigation REGISTRY (Story 6.5 · Subtask 6.5.2) — ONE
 // typed entry per project-settings page. It is the single source that drives
@@ -132,6 +134,12 @@ export interface SettingsNavAvailability {
    * not threaded the kind yet answers exactly as before.
    */
   projectKind?: ProjectKind;
+  /**
+   * The ACTIVE PROJECT's phase (Story MOTIR-7138 · MOTIR-13855). It drops every
+   * {@link SettingsNavEntry.liveProjectsOnly} row on a developing project. OPTIONAL,
+   * and absent reads as developing, closed like the fields above.
+   */
+  projectPhase?: ProjectPhase;
 }
 
 /**
@@ -171,6 +179,7 @@ export function isSettingsEntryAvailable(
   if (entry.cloudOnly && !available.publicProjectsAvailable) return false;
   if (entry.hostedRunsOnly && available.hostedRunsAvailable !== true) return false;
   if (entry.motirRepositoriesOnly && available.motirRepositoriesPresent !== true) return false;
+  if (entry.liveProjectsOnly && available.projectPhase !== 'live') return false;
   if (!isSettingsEntryOfferedForKind(entry, available.projectKind ?? 'regular')) return false;
   return true;
 }
@@ -286,6 +295,13 @@ export interface SettingsNavEntry {
    */
   motirRepositoriesOnly?: true;
   /**
+   * This room exists ONLY for a LIVE project ({@link SettingsNavAvailability.projectPhase})
+   * — the same second axis, decided by the project's phase (MOTIR-13855). On a
+   * developing project the destination answers `notFound()`, and the totality test pairs
+   * the route regardless.
+   */
+  liveProjectsOnly?: true;
+  /**
    * Routes reached by DRILLING DOWN from this entry, which deliberately get no
    * rail row of their own (Subtask MOTIR-2263 — the role DETAIL screen). Each
    * must be a strict sub-path of {@link href}: this field declares a nested
@@ -397,6 +413,28 @@ export const PROJECT_SETTINGS_NAV: SettingsNavEntry[] = [
     // `project:browse`. In rail order this is the first room a member or a viewer may
     // open, so the area door lands here for them.
     viewPermission: 'project:browse',
+  },
+  {
+    id: 'releases',
+    group: 'general',
+    href: RELEASE_TRAINS_SETTINGS_HREF,
+    icon: CalendarRange,
+    labelKey: 'nav.releases',
+    // Story MOTIR-7138 · MOTIR-13855, drawn by MOTIR-13849
+    // (`design/settings/releases.mock.html` · `design/settings/design-notes.md`
+    // § Releases room). DIRECTLY UNDER Phase, which is where a project is made
+    // live, and a developing project has no such room.
+    //
+    // ⚠️ NEVER ABOVE Phase: a refused actor is sent back to the first room their own
+    // rail offers, and this one is there on a live project only.
+    //
+    // VERIFIED (write key): every write route asserts `project:administer` through
+    // `assertCanManage` (`app/api/projects/[key]/releases`).
+    permission: 'project:administer',
+    // VERIFIED (view key): the list route resolves the project through
+    // `projectsService.getByKey`, which asserts `project:browse`.
+    viewPermission: 'project:browse',
+    liveProjectsOnly: true,
   },
   {
     id: 'repositories',
