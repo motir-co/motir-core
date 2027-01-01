@@ -46,7 +46,7 @@
     {
       "id": "JIRA-07",
       "subject": "items:*",
-      "assertion": "Every item's Motir parent is the fixture parentId, translated through the fixture-id to Jira key map the loader records.",
+      "assertion": "Every item's Motir parent, except that of the bugs F-34, F-35 and F-36, is the fixture parentId, translated through the fixture-id to Jira key map the loader records.",
       "arrival": "must_arrive",
       "reason": "jiraConnector.mapIssue reads fields.parent.key into parentExternalId; the importer resolves it in a second pass."
     },
@@ -62,7 +62,7 @@
       "subject": "parent",
       "assertion": "The hierarchy reaches depth 3 (epic > story > subtask) and no deeper than the fixture.",
       "arrival": "must_arrive",
-      "reason": "Every parent edge arrives through fields.parent.key."
+      "reason": "Every parent edge Jira can hold arrives through fields.parent.key."
     },
     {
       "id": "JIRA-10",
@@ -399,6 +399,20 @@
       "assertion": "Each item's iteration assignment (iterationId) arrives.",
       "arrival": "known_not_read",
       "reason": "SourceIssue has no sprint or cycle field and jiraConnector.mapIssue reads no Jira Sprint."
+    },
+    {
+      "id": "JIRA-58",
+      "subject": "parent",
+      "assertion": "The bugs F-34, F-35 and F-36 arrive with no parent.",
+      "arrival": "must_arrive",
+      "reason": "Jira cannot hold their fixture parent, a story, so the loader creates them without one; fields.parent is absent and parentExternalId is null."
+    },
+    {
+      "id": "JIRA-59",
+      "subject": "parent",
+      "assertion": "The fixture parents of the bugs that sit under a story arrive: F-34 under F-4, F-35 under F-8 and F-36 under F-6.",
+      "arrival": "known_not_read",
+      "reason": "Vendor limit, not an importer defect: in Jira's default hierarchy Story, Task and Bug share one level and a parent sits exactly one level above its child, so Jira refuses a story as the parent of a bug."
     }
   ]
 }
