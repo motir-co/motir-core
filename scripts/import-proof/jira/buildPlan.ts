@@ -44,6 +44,7 @@ export type JiraOperation =
       assigneeId: string | null;
       reporterId: string | null;
       labels: string[];
+      /** Null too when Jira cannot hold the fixture's parent; that is `unholdable`. */
       parentId: string | null;
     }
   | { type: 'clearPriority'; fixtureId: string }
@@ -98,7 +99,17 @@ function readCells(table: TranslationTable): CellOf {
 const depthRank = (item: FixtureItem): number =>
   item.kind === 'epic' ? 0 : item.kind === 'subtask' ? 2 : 1;
 
-function createIssue(item: FixtureItem): JiraOperation {
+/** The items whose fixture parent Jira can hold: a sub-task's parent, or an epic
+ *  above a standard issue. Jira refuses one standard issue under another. */
+function itemsWithJiraParent(project: FixtureProject): Set<string> {
+  const epics = new Set(project.items.filter(({ kind }) => kind === 'epic').map(({ id }) => id));
+  const held = project.items.filter(
+    ({ kind, parentId }) => parentId !== null && (kind === 'subtask' || epics.has(parentId)),
+  );
+  return new Set(held.map(({ id }) => id));
+}
+
+function createIssue(item: FixtureItem, hasJiraParent: boolean): JiraOperation {
   return {
     type: 'createIssue',
     fixtureId: item.id,
@@ -109,7 +120,7 @@ function createIssue(item: FixtureItem): JiraOperation {
     assigneeId: item.assigneeId,
     reporterId: item.reporterId,
     labels: item.labels,
-    parentId: item.parentId,
+    parentId: hasJiraParent ? item.parentId : null,
   };
 }
 
@@ -220,12 +231,18 @@ function unholdableFacts(project: FixtureProject, cellOf: CellOf): UnholdableFac
     reason,
     translationRow: cellOf(concept),
   });
+  const withJiraParent = itemsWithJiraParent(project);
   const stamped = 'Jira stamps this time itself, at the moment of the load.';
+  const parentReason =
+    'Jira takes only an epic as the parent of a standard issue, so this one is created without a parent.';
   const perItem = project.items.flatMap((item) => [
     fact(item.id, 'created_at', `createdAt = ${item.createdAt}`, stamped),
     ...(item.closedAt ? [fact(item.id, 'closed_at', `closedAt = ${item.closedAt}`, stamped)] : []),
     ...(item.reporterId === null
       ? [fact(item.id, 'reporter', 'no reporter', 'Jira makes the loading account the reporter.')]
+      : []),
+    ...(item.parentId !== null && !withJiraParent.has(item.id)
+      ? [fact(item.id, 'parent', `parentId = ${item.parentId}`, parentReason)]
       : []),
     ...item.comments.map((comment, index) =>
       fact(item.id, 'created_at', `comments[${index}].createdAt = ${comment.createdAt}`, stamped),
@@ -244,12 +261,13 @@ function unholdableFacts(project: FixtureProject, cellOf: CellOf): UnholdableFac
 /** The ordered operations that build `project` in Jira, and what Jira cannot hold. */
 export function buildPlan(project: FixtureProject, table: TranslationTable): JiraPlan {
   const cellOf = readCells(table);
+  const withJiraParent = itemsWithJiraParent(project);
   // Epics, then what sits under them, then sub-tasks: a parent always exists
   // before its children. The sort is stable, so the fixture's order holds within.
   const items = [...project.items].sort((a, b) => depthRank(a) - depthRank(b));
   return {
     operations: [
-      ...items.map(createIssue),
+      ...items.map((item) => createIssue(item, withJiraParent.has(item.id))),
       ...items
         .filter((item) => item.priority === null)
         .map((item): JiraOperation => ({ type: 'clearPriority', fixtureId: item.id })),

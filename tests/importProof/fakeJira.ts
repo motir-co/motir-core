@@ -28,6 +28,10 @@ const named = (names: string[]) => names.map((name, index) => ({ id: `${name}-id
 const json = (status: number, body?: unknown, headers?: Record<string, string>) =>
   new Response(body === undefined ? null : JSON.stringify(body), { status, headers });
 
+const LEVELS: Record<string, number> = { 'Epic-id': 1, 'Sub-task-id': -1 };
+const levelOf = (fields: Record<string, unknown>) =>
+  LEVELS[(fields['issuetype'] as { id: string }).id] ?? 0;
+
 export class FakeJira {
   calls: Call[] = [];
   issues: FakeIssue[] = [];
@@ -140,7 +144,15 @@ export class FakeJira {
 
   private createIssue(fields: Record<string, unknown>): Response {
     const parent = fields['parent'] as { key: string } | undefined;
-    if (parent && !this.issue(parent.key)) return json(400, { errors: { parent: 'missing' } });
+    if (parent) {
+      const above = this.issue(parent.key);
+      if (!above) return json(400, { errors: { parent: 'missing' } });
+      // Jira's default hierarchy: a parent sits exactly one level above its child.
+      if (levelOf(above.fields) !== levelOf(fields) + 1) {
+        const parentId = 'Given parent issue does not belong to appropriate hierarchy.';
+        return json(400, { errors: { parentId } });
+      }
+    }
     const key = `HAR-${this.issues.length + 1}`;
     this.issues.push({
       key,

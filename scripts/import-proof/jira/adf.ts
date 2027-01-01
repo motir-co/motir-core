@@ -46,7 +46,9 @@ function text(value: string, marks: AdfMark[]): AdfNode[] {
 
 /** ADF lets a `code` mark stand beside a link and nothing else. */
 function codeMarks(marks: AdfMark[]): AdfMark[] {
-  return [...marks.filter((mark) => mark.type === 'link'), { type: 'code' }];
+  const other = marks.find((mark) => mark.type !== 'link');
+  if (other) throw new Error(`Inline code marked '${other.type}' has no ADF translation`);
+  return [...marks, { type: 'code' }];
 }
 
 function inline(node: InlineNode, marks: AdfMark[]): AdfNode[] {
@@ -74,10 +76,12 @@ function inlines(node: { children: InlineNode[] }, marks: AdfMark[] = []): AdfNo
 }
 
 function list(node: List): AdfNode {
-  const content = node.children.map((item) => ({
-    type: 'listItem',
-    content: blocks(item),
-  }));
+  const content = node.children.map((item) => {
+    if (typeof item.checked === 'boolean') {
+      throw new Error('A task-list checkbox has no ADF translation in this loader');
+    }
+    return { type: 'listItem', content: blocks(item) };
+  });
   if (!node.ordered) return { type: 'bulletList', content };
   return { type: 'orderedList', attrs: { order: node.start ?? 1 }, content };
 }

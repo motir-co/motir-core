@@ -36,6 +36,21 @@ describe('buildPlan', () => {
     }
   });
 
+  it('sends a parent only where Jira can hold one, and lists the rest', () => {
+    const lost = plan.unholdable.filter(({ concept }) => concept === 'parent');
+    // Each is a bug under a story, two standard issues on one Jira level.
+    expect(lost.map(({ fixtureId, fact }) => `${fixtureId} ${fact}`)).toEqual([
+      'F-34 parentId = F-4',
+      'F-35 parentId = F-8',
+      'F-36 parentId = F-6',
+    ]);
+    const lostIds = lost.map(({ fixtureId }) => fixtureId);
+    for (const op of only(plan, 'createIssue')) {
+      const { parentId } = itemById.get(op.fixtureId)!;
+      expect(op.parentId).toBe(lostIds.includes(op.fixtureId) ? null : parentId);
+    }
+  });
+
   it('carries every link, comment, attachment, label and status', () => {
     expect(only(plan, 'link')).toHaveLength(total((item) => item.links.length));
     expect(only(plan, 'comment')).toHaveLength(total((item) => item.comments.length));
@@ -195,7 +210,8 @@ describe('the loader', () => {
       expect(fields).toMatchObject({ summary: item.title, labels: item.labels });
       expect(status).toBe(item.statusName);
       expect(Boolean(resolution)).toBe(item.closedAt !== null);
-      expect(fields['parent']).toEqual(item.parentId ? { key: items[item.parentId] } : undefined);
+      const noParent = item.parentId === null || ['F-34', 'F-35', 'F-36'].includes(item.id);
+      expect(fields['parent']).toEqual(noParent ? undefined : { key: items[item.parentId!] });
       const account = (id: string | null) => id && { id: `account:${id}@example.invalid` };
       expect(fields['assignee']).toEqual(account(item.assigneeId));
       expect(fields['reporter'] ?? null).toEqual(account(item.reporterId));
@@ -477,6 +493,8 @@ describe('markdownToAdf', () => {
   it('refuses Markdown it cannot express instead of dropping it', () => {
     expect(() => markdownToAdf('![alt](x.png)')).toThrow(/'image'/);
     expect(() => markdownToAdf('| a |\n| - |')).toThrow(/'table'/);
+    expect(() => markdownToAdf('- [x] a')).toThrow(/checkbox/);
+    expect(() => markdownToAdf('**`a`**')).toThrow(/'strong'/);
   });
 });
 
