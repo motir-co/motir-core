@@ -42,11 +42,6 @@
     "tests/**/*.ts",
     "tests/**/*.tsx",
     "tests/**/*.mts",
-    // The import-sample fixture's data (MOTIR-8240): `index.ts` imports each
-    // file and checks it against its type with `satisfies`, and a composite
-    // project must list every file it reads (TS6307). Named narrowly so no other
-    // JSON under `tests/` is pulled into the program.
-    "tests/fixtures/importSample/**/*.json",
     "tests/fixtures/calculatorPinnedVector.json",
     // The hoster host agent (MOTIR-9480) is a standalone, dependency-free service
     // with no project of its own; its source is type-checked here, beside its
@@ -68,6 +63,9 @@
     "node_modules",
     "packages",
     ".tsout",
+    // The import-sample fixture belongs to the scripts project, which this one
+    // references: the import-proof loaders read it (MOTIR-9331).
+    "tests/fixtures/importSample/**",
     "tests/e2e/**/*.spec.ts",
     "tests/components/**",
     "tests/integration/**/*.test.ts",

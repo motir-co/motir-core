@@ -23,6 +23,7 @@
     "deploy:aws": "tsx --tsconfig tsconfig.node.json scripts/aws-deploy/awsDeploy.ts",
     "deploy:image": "tsx --tsconfig tsconfig.node.json scripts/aws-deploy/imageSmoke.ts",
     "deploy:static": "tsx --tsconfig tsconfig.node.json scripts/aws-deploy/staticAssets.ts",
+    "import-proof:jira": "tsx --tsconfig tsconfig.node.json scripts/import-proof/jira/load.ts",
     "db:seed": "tsx --tsconfig tsconfig.node.json scripts/plan-seed/seed.ts",
     "db:seed:large": "tsx --tsconfig tsconfig.node.json scripts/seed-large.ts",
     "db:seed:collab": "tsx --tsconfig tsconfig.node.json scripts/seed-collab.ts",
