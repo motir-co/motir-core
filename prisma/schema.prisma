@@ -1969,6 +1969,9 @@ model Workspace {
   // A Motir repository's environment configuration and its change record (Story
   // MOTIR-9795 · MOTIR-9960). Workspace-scoped tenant data — cascade with the workspace.
   environmentConfigEntries         EnvironmentConfigEntry[]
+  releaseTrains                    ReleaseTrain[]
+  releases                         Release[]
+  releaseTrainRepositories         ReleaseTrainRepository[]
   environmentConfigChanges         EnvironmentConfigChange[]
   workItemRepos                    WorkItemRepo[]
   workItemDeliveries               WorkItemDelivery[]
@@ -2611,6 +2614,7 @@ model Project {
   reviewBotPosts       ReviewBotPost[]
   onboardingChoices    OnboardingChoice[]
   buildRecords         BuildRecord[]
+  releaseTrains        ReleaseTrain[]
 
   @@unique([workspaceId, slug])
   @@unique([workspaceId, identifier])
@@ -11584,6 +11588,7 @@ model ProjectRepo {
   environmentConfigChanges EnvironmentConfigChange[]
   hostedApplication        HostedApplication?
   generationManifest       GenerationManifest?
+  releaseTrainClaim        ReleaseTrainRepository?
   /// Serves every read of this table, not just an explicit `where workspaceId`:
   /// RLS policy `project_repository_active_workspace` predicates all of them on
   /// `workspace_id = current_setting('app.workspace_id')`.
@@ -18427,4 +18432,117 @@ enum DirectDeployFailureCode {
   unknown
 
   @@map("direct_deploy_failure_code")
+}
+
+/// How often a release train leaves (Story MOTIR-7138 · MOTIR-13850).
+/// `every_n_weeks` carries its N in `ReleaseTrain.cadenceIntervalWeeks`.
+enum ReleaseTrainCadence {
+  weekly
+  every_n_weeks
+  monthly
+  quarterly
+
+  @@map("release_train_cadence")
+}
+
+/// How a train names its releases (MOTIR-13850). `calendar` derives `YYYY.MM` from
+/// the release's date; `semantic` and `free_name` carry the train's `versionLabel`.
+enum ReleaseVersionScheme {
+  calendar
+  semantic
+  free_name
+
+  @@map("release_version_scheme")
+}
+
+/// Whether a scheduled release has gone out (MOTIR-13850).
+enum ReleaseStage {
+  planned
+  released
+
+  @@map("release_stage")
+}
+
+/// ONE RELEASE TRAIN of a live project (Story MOTIR-7138 · MOTIR-13850): the rhythm a
+/// set of repositories ships on. A release is a version on a date, nothing more: no
+/// branch, no tag, no build.
+///
+/// CHECKs back the service's refusals for a path that bypasses it: a non-blank name and
+/// timezone, an interval of at least 1 on `every_n_weeks` and on no other cadence, and a
+/// non-blank version label on `semantic` and `free_name` and on no other scheme.
+/// Workspace-scoped under row-level security (`release_train_active_workspace`).
+model ReleaseTrain {
+  id                   String               @id @default(cuid())
+  workspaceId          String               @map("workspace_id")
+  projectId            String               @map("project_id")
+  name                 String
+  cadence              ReleaseTrainCadence
+  /// The N of `every_n_weeks`; null on every other cadence.
+  cadenceIntervalWeeks Int?                 @map("cadence_interval_weeks")
+  /// The anchor the schedule steps from: a calendar day read in `timezone`, never an instant.
+  nextReleaseDate      DateTime             @map("next_release_date") @db.Date
+  /// An IANA zone name.
+  timezone             String
+  versionScheme        ReleaseVersionScheme @default(calendar) @map("version_scheme")
+  /// The semantic or free-name version a person sets; null on `calendar`.
+  versionLabel         String?              @map("version_label")
+  /// Set while the train is paused: it schedules nothing and keeps what it scheduled.
+  pausedAt             DateTime?            @map("paused_at")
+  /// Set once the train is archived, in the transaction that deletes its repository rows.
+  archivedAt           DateTime?            @map("archived_at")
+  createdAt            DateTime             @default(now()) @map("created_at")
+  updatedAt            DateTime             @updatedAt @map("updated_at")
+
+  workspace    Workspace                @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project      Project                  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  releases     Release[]
+  repositories ReleaseTrainRepository[]
+
+  @@index([workspaceId])
+  @@index([projectId])
+  @@map("release_train")
+}
+
+/// ONE SCHEDULED RELEASE of a train (MOTIR-13850): a version on a calendar day. The
+/// version carries no uniqueness, because the semantic and free-name schemes give every
+/// scheduled release the train's one label. Workspace-scoped under row-level security
+/// (`release_active_workspace`).
+model Release {
+  id          String       @id @default(cuid())
+  workspaceId String       @map("workspace_id")
+  trainId     String       @map("train_id")
+  version     String
+  releaseDate DateTime     @map("release_date") @db.Date
+  stage       ReleaseStage @default(planned)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  workspace Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  train     ReleaseTrain @relation(fields: [trainId], references: [id], onDelete: Cascade)
+
+  @@unique([trainId, releaseDate])
+  @@index([workspaceId])
+  @@map("release")
+}
+
+/// THE REPOSITORY CLAIMS of the trains that are not archived (MOTIR-13850).
+///
+/// ⚠️ ARCHIVING A TRAIN DELETES ITS ROWS HERE, in the transaction that sets
+/// `archivedAt`. That is what makes the unique repository column mean "at most one active
+/// train per repository", and what frees a repository for another train.
+/// Workspace-scoped under row-level security (`release_train_repository_active_workspace`).
+model ReleaseTrainRepository {
+  id                  String   @id @default(cuid())
+  workspaceId         String   @map("workspace_id")
+  trainId             String   @map("train_id")
+  projectRepositoryId String   @unique @map("project_repository_id")
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  workspace         Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  train             ReleaseTrain @relation(fields: [trainId], references: [id], onDelete: Cascade)
+  projectRepository ProjectRepo  @relation(fields: [projectRepositoryId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([trainId])
+  @@map("release_train_repository")
 }
