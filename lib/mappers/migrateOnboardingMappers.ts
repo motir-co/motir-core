@@ -1,4 +1,6 @@
-import type { Import, MigrateOnboarding } from '@/generated/prisma/client';
+import type { MigrateOnboarding } from '@/generated/prisma/client';
+import type { ImportRow } from '@/lib/repositories/importRepository';
+import { effectiveImportStatus } from '@/lib/import/engine/importRunLease';
 import type {
   MigrateLatestImportDto,
   MigrateOnboardingDto,
@@ -16,7 +18,7 @@ import type {
 // reports null.
 export function toMigrateOnboardingDto(
   row: MigrateOnboarding,
-  latestImport: Import | null = null,
+  latestImport: ImportRow | null = null,
 ): MigrateOnboardingDto {
   return {
     id: row.id,
@@ -40,10 +42,10 @@ export function toMigrateOnboardingDto(
   };
 }
 
-export function toMigrateLatestImportDto(row: Import): MigrateLatestImportDto {
+export function toMigrateLatestImportDto(row: ImportRow): MigrateLatestImportDto {
   return {
     source: row.source,
-    status: row.status,
+    status: effectiveImportStatus(row),
     processedCount: row.createdCount + row.updatedCount + row.skippedCount + row.failedCount,
   };
 }

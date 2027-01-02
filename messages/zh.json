@@ -10644,6 +10644,11 @@
       "failedBody": "{reason}",
       "retry": "重试",
       "startImport": "开始导入",
+      "stopping": "正在停止…",
+      "stoppedTitle": "导入已停止",
+      "stoppedBody": "Motir 已处理 {total} 个工作项中的 {done} 个。已导入的内容保留在 {project} 中，导入其余部分不会产生重复。",
+      "importRest": "导入其余部分",
+      "newImport": "开始新的导入",
       "incompleteTitle": "{count, plural, other {# 个工作项}}导入时内容不完整",
       "incompleteHint": "来源未能提供全部内容。再次导入会补上当时无法获取的评论。其他缺少的部分请在 Motir 中补上。",
       "logLabel": "导入进度"

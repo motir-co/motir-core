@@ -4,11 +4,13 @@
 // → run), builds the per-source connector from the connection config + the
 // acting member's stored credential, and delegates:
 //   • classify/preview → `importEngineService` (the write-free SLICE-A engine)
-//   • persist/run      → `importPersistService` (the write-enabled engine)
+//   • persist/run      → `importPersistService` (the write-enabled engine), from the
+//     `import/run.requested` background job
 // The persist/classify engines own their own transactions; this service owns the
 // `Import`-row transactions.
 
-import type { ImportSource } from '@/generated/prisma/client';
+import { randomUUID } from 'node:crypto';
+import type { Import, ImportSource, ImportStatus } from '@/generated/prisma/client';
 import { importRepository } from '@/lib/repositories/importRepository';
 import { projectAccessService } from '@/lib/services/projectAccessService';
 import { githubIdentityService } from '@/lib/services/githubIdentityService';
@@ -27,11 +29,10 @@ import { importEngineService } from '@/lib/import/engine/importEngineService';
 import { markDerivedParentStatuses } from '@/lib/import/engine/importDerivedStatus';
 import { projectRepository } from '@/lib/repositories/projectRepository';
 import { workItemRepository } from '@/lib/repositories/workItemRepository';
+import { importPersistService, type ImportRunPass } from '@/lib/import/engine/importPersistService';
+import { dispatchEventInTransaction, prepareEventInTransaction } from '@/lib/jobs/sendEvent';
 import {
-  importPersistService,
-  type ImportRunProgress,
-} from '@/lib/import/engine/importPersistService';
-import {
+  ConnectorError,
   CsvConnector,
   GithubConnector,
   JiraConnector,
@@ -39,12 +40,14 @@ import {
   PlaneConnector,
   type IssueSourceConnector,
 } from '@/lib/import/connectors';
+import { effectiveImportStatus, importRunLeaseCutoff } from '@/lib/import/engine/importRunLease';
 import {
+  ImportAlreadyRunningError,
   ImportConnectionConfigError,
   ImportNotFoundError,
   ImportSourceNotConnectedError,
 } from '@/lib/import/errors';
-import { ProjectNotFoundError } from '@/lib/projects/errors';
+import { PermissionDeniedError, ProjectNotFoundError } from '@/lib/projects/errors';
 import { readProject } from '@/lib/workspaces/tenantRead';
 import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
 
@@ -79,7 +82,7 @@ export interface PreviewResult {
  * custom roles — a role holding `import:run` and nothing else administrative —
  * not a wider default.
  *
- * Only the five PROJECT-SCOPED operations are here. The six importer OAuth legs
+ * Only the PROJECT-SCOPED operations are here. The six importer OAuth legs
  * bind a provider credential to a WORKSPACE and resolve no project at all, so
  * MOTIR-2346 re-decided them as `workspace-scoped`; wiring a project permission
  * onto them is impossible, not merely wrong.
@@ -172,6 +175,11 @@ export const importService = {
    * (CREATE/UPDATE/SKIP + resolved payload + warnings) with NO writes, via the
    * SLICE-A engine. Stores the confirmed mapping + a `previewed` status on the
    * `Import` so a subsequent run reuses them.
+   *
+   * Refused with `ImportAlreadyRunningError` while a live run holds the import:
+   * writing `previewed` over its `running` would let a second run start beside it
+   * (MOTIR-13899). Asked twice: up front, so the source is not read for nothing,
+   * and by the write itself, for a run that starts while the source is read.
    */
   async preview(
     importId: string,
@@ -180,6 +188,7 @@ export const importService = {
   ): Promise<PreviewResult> {
     const imp = await this.requireImport(importId, ctx);
     await assertCanRunImports(imp.projectId, ctx);
+    if (effectiveImportStatus(imp) === 'running') throw new ImportAlreadyRunningError(importId);
 
     const connector = await this.buildConnector(imp.source, args.connection, ctx);
     const resolveCtx = await importEngineService.buildResolveContext(
@@ -245,27 +254,33 @@ export const importService = {
     // is checked against `USING` *and* `WITH CHECK`, so unbound it could neither
     // find the row nor write it: the confirmed mapping and the `previewed` status
     // were silently lost between the preview and the run.
-    await withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
-      importRepository.update(
+    const saved = await withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
+      importRepository.savePreview(
         importId,
-        { mapping: args.mapping as object, sourceRef, status: 'previewed' },
+        importRunLeaseCutoff(),
+        { mapping: args.mapping as object, sourceRef, plannedCount: rows.length },
         tx,
       ),
     );
+    if (!saved) throw new ImportAlreadyRunningError(importId);
     return { rows, counts, unread };
   },
 
   /**
-   * Execute the import (POST /api/import/:id/run) — the SLICE-A engine with
-   * writes ON. Loads + gates + builds the connector up front (so a 4xx is thrown
-   * before streaming), then returns the persist engine's streamed progress
-   * generator; the route serialises it to the HTTP response.
+   * Start the import (POST /api/import/:id/run) and answer at once. The run is a
+   * background job, so it goes on whatever the page that started it does, and a
+   * deploy only makes the job start over (MOTIR-13898). The screen follows it
+   * through `getImport`.
+   *
+   * What the person can fix is refused here: no mapping, a source that is not
+   * connected, an import already running. The claim and the job's event commit
+   * together, so an import never reads `running` with no job to run it.
    */
-  async run(
+  async startRun(
     importId: string,
     args: { mapping?: ImportMapping; connection: ImportConnectionConfig },
     ctx: ServiceContext,
-  ): Promise<AsyncGenerator<ImportRunProgress>> {
+  ): Promise<ImportDto> {
     const imp = await this.requireImport(importId, ctx);
     await assertCanRunImports(imp.projectId, ctx);
 
@@ -273,15 +288,123 @@ export const importService = {
     if (!mapping) {
       throw new ImportConnectionConfigError('no mapping supplied and none stored on the import');
     }
+    await this.buildConnector(imp.source, args.connection, ctx);
 
-    const connector = await this.buildConnector(imp.source, args.connection, ctx);
-    const resolveCtx = await importEngineService.buildResolveContext(
-      imp.projectId,
-      ctx.workspaceId,
-      ctx.userId,
+    const event = await prepareEventInTransaction('import/run.requested');
+    const runId = randomUUID();
+    await withWorkspaceServiceContext(ctx.workspaceId, async (tx) => {
+      const claimed = await importRepository.claimForRun(
+        importId,
+        { runId, mapping: mapping as object, connection: args.connection as object },
+        importRunLeaseCutoff(),
+        tx,
+      );
+      if (!claimed) throw new ImportAlreadyRunningError(importId);
+      await dispatchEventInTransaction(tx, event, {
+        workspaceId: ctx.workspaceId,
+        importId,
+        runId,
+        userId: ctx.userId,
+        idempotencyKey: runId,
+      });
+    });
+    return toImportDto(await this.requireImport(importId, ctx));
+  },
+
+  /**
+   * Run a started import to its end: the `import/run.requested` job. Runs as the
+   * person who started it. Called again for the same run (a deploy took the worker
+   * away), it takes the run over and goes on with what is left.
+   *
+   * A source that cannot be read ends the run as `failed`, which its screen
+   * reports with Retry, so it is an outcome of the job. Anything else throws.
+   */
+  async executeRun(input: {
+    workspaceId: string;
+    importId: string;
+    runId: string;
+    userId: string;
+  }): Promise<{ importId: string; status: ImportStatus | 'superseded' }> {
+    const { importId, runId, workspaceId } = input;
+    const ctx: ServiceContext = { userId: input.userId, workspaceId };
+    const owner = randomUUID();
+    const imp = await withWorkspaceServiceContext(workspaceId, (tx) =>
+      importRepository.takeRun(importId, { runId, owner }, tx),
     );
+    if (!imp) return { importId, status: 'superseded' };
 
-    return importPersistService.runImport({ importId, connector, mapping, ctx: resolveCtx });
+    const run: ImportRunPass = {
+      runId,
+      owner,
+      processedBefore: imp.createdCount + imp.updatedCount + imp.skippedCount + imp.failedCount,
+    };
+    try {
+      const { connector, resolveCtx } = await this.prepareRun(imp, ctx, run);
+      let status: ImportStatus | 'superseded' = 'superseded';
+      for await (const event of importPersistService.runImport({
+        importId,
+        run,
+        connector,
+        mapping: imp.mapping as unknown as ImportMapping,
+        ctx: resolveCtx,
+      })) {
+        if (event.type === 'summary') status = event.status;
+      }
+      return { importId, status };
+    } catch (err) {
+      if (!isSourceFailure(err)) throw err;
+      console.warn('[importService] an import run failed', { importId, runId, err });
+      return { importId, status: 'failed' };
+    }
+  },
+
+  /** What a run reads and writes with. A run that cannot get them is closed. */
+  async prepareRun(imp: Import, ctx: ServiceContext, run: ImportRunPass) {
+    try {
+      await assertCanRunImports(imp.projectId, ctx);
+      const connector = await this.buildConnector(
+        imp.source,
+        imp.runConnection as unknown as ImportConnectionConfig,
+        ctx,
+      );
+      const resolveCtx = await importEngineService.buildResolveContext(
+        imp.projectId,
+        ctx.workspaceId,
+        ctx.userId,
+      );
+      return { connector, resolveCtx };
+    } catch (err) {
+      await importPersistService.failRun(imp.id, ctx.workspaceId, run, err);
+      throw err;
+    }
+  },
+
+  /**
+   * Stop a running import (POST /api/import/:id/stop). It ends before its next
+   * issue and closes as `stopped`; what it imported stays, and the import can run
+   * again. An import that is not running is answered as it is.
+   */
+  async stopRun(importId: string, ctx: ServiceContext): Promise<ImportDto> {
+    const imp = await this.requireImport(importId, ctx);
+    await assertCanRunImports(imp.projectId, ctx);
+    await withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
+      importRepository.requestStop(importId, tx),
+    );
+    return toImportDto(await this.requireImport(importId, ctx));
+  },
+
+  /** The project's import that is running now, for a page opened while it runs. */
+  async getRunningImport(projectId: string, ctx: ServiceContext): Promise<ImportDto | null> {
+    await assertCanRunImports(projectId, ctx);
+    const row = await withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
+      importRepository.findRunningForProject(
+        projectId,
+        ctx.workspaceId,
+        importRunLeaseCutoff(),
+        tx,
+      ),
+    );
+    return row && toImportDto(row);
   },
 
   /** Load an import in the acting workspace or throw a 404. */
@@ -431,6 +554,17 @@ export const importService = {
     return exhaustive(connection);
   },
 };
+
+/** A run ended by its source, its connection or the starter's own access: the
+ *  person who started it acts on it, not an operator. */
+function isSourceFailure(err: unknown): boolean {
+  return (
+    err instanceof ConnectorError ||
+    err instanceof ImportSourceNotConnectedError ||
+    err instanceof PermissionDeniedError ||
+    err instanceof ProjectNotFoundError
+  );
+}
 
 /** The `buildConnector` dispatch is TOTAL over `ImportConnectionConfig`. This
  *  makes that a compile-time claim: a new `ImportSource` variant lands here as a

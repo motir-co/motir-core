@@ -153,7 +153,7 @@ describe('PlaneConnector.listIssues', () => {
     expect(page.issues).toHaveLength(1);
     expect(page.issues[0]!.comments).toEqual([]);
     expect(page.issues[0]!.commentsUnavailable).toBe(true);
-    expect(page.errors[0]).toMatchObject({ externalId: 'wi-1' });
+    expect(page.errors[0]).toMatchObject({ externalId: 'wi-1', about: 'comments' });
   });
 
   it('tolerates a malformed related field by degrading to null (never throws)', async () => {

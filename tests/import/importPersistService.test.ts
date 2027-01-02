@@ -1,14 +1,17 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/lib/db';
 import { importRepository } from '@/lib/repositories/importRepository';
 import { importedIssueRepository } from '@/lib/repositories/importedIssueRepository';
 import { commentsService } from '@/lib/services/commentsService';
 import { workItemsService } from '@/lib/services/workItemsService';
 import { importEngineService } from '@/lib/import/engine/importEngineService';
+import type { ImportRunProgress } from '@/lib/import/engine/importPersistService';
 import {
-  importPersistService,
-  type ImportRunProgress,
-} from '@/lib/import/engine/importPersistService';
+  IMPORT_RUN_HEARTBEAT_MS,
+  IMPORT_RUN_LEASE_MS,
+  IMPORT_RUN_PROGRESS_MS,
+} from '@/lib/import/engine/importRunLease';
+import { ImportAlreadyRunningError } from '@/lib/import/errors';
 import type { ImportEngineDeps } from '@/lib/import/engine/importEngineService';
 import type { ImportMapping, ImportResolveContext } from '@/lib/import/engine/types';
 import type {
@@ -23,6 +26,7 @@ import { truncateAuthTables } from '../helpers/db';
 import { makeWorkItemFixture, createTestWorkItem } from '../fixtures';
 import type { WorkItemFixture } from '../fixtures/workItemFixtures';
 import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
+import { claimAndRunImport, claimImport, runImportPass } from '../helpers/importRun';
 
 // Engine-level tests for the Story-7.16 PERSIST slice (MOTIR-941): the
 // write-enabled importer engine + the `setImportedStatus` extension. Real
@@ -39,6 +43,7 @@ async function truncateAll(): Promise<void> {
 }
 
 beforeEach(truncateAll);
+afterEach(() => vi.restoreAllMocks());
 afterAll(() => db.$disconnect());
 
 // ── fixtures ────────────────────────────────────────────────────────────────
@@ -85,6 +90,25 @@ function fakeConnector(
       return { issues, nextCursor: null, errors };
     },
   };
+}
+
+/** One issue, then a source that answers the second page with a 502. */
+function failingOnPage2(beforeFailing?: () => Promise<void>): IssueSourceConnector {
+  return {
+    ...fakeConnector('jira', []),
+    async listIssues(cursor: string | null): Promise<SourceIssuePage> {
+      if (cursor === null) {
+        const issues = [makeSourceIssue({ externalId: 'ACME-1' })];
+        return { issues, nextCursor: 'page-2', errors: [] };
+      }
+      await beforeFailing?.();
+      throw new Error('502');
+    },
+  };
+}
+
+function readImport(importId: string) {
+  return adminDb.import.findUniqueOrThrow({ where: { id: importId } });
 }
 
 async function makeDraftImport(fx: WorkItemFixture, source = 'jira' as const): Promise<string> {
@@ -136,7 +160,7 @@ describe('importPersistService.runImport', () => {
     ]);
 
     const events = await drain(
-      importPersistService.runImport({
+      claimAndRunImport({
         importId,
         connector,
         mapping: MAPPING,
@@ -192,7 +216,7 @@ describe('importPersistService.runImport', () => {
     // First run — two creates.
     const run1 = summaryOf(
       await drain(
-        importPersistService.runImport({
+        claimAndRunImport({
           importId,
           connector: fakeConnector('jira', issues),
           mapping: MAPPING,
@@ -207,7 +231,7 @@ describe('importPersistService.runImport', () => {
     // Second run, IDENTICAL issues — all skip, zero new work items.
     const run2 = summaryOf(
       await drain(
-        importPersistService.runImport({
+        claimAndRunImport({
           importId,
           connector: fakeConnector('jira', issues),
           mapping: MAPPING,
@@ -225,7 +249,7 @@ describe('importPersistService.runImport', () => {
     );
     const run3 = summaryOf(
       await drain(
-        importPersistService.runImport({
+        claimAndRunImport({
           importId,
           connector: fakeConnector('jira', [
             makeSourceIssue({ externalId: 'ACME-1', title: 'First (edited)', status: 'todo' }),
@@ -263,7 +287,7 @@ describe('importPersistService.runImport', () => {
     ]);
 
     const events = await drain(
-      importPersistService.runImport({
+      claimAndRunImport({
         importId,
         connector,
         mapping: MAPPING,
@@ -305,7 +329,7 @@ describe('importPersistService.runImport', () => {
     ]);
 
     const events = await drain(
-      importPersistService.runImport({
+      claimAndRunImport({
         importId,
         connector,
         mapping: MAPPING,
@@ -345,10 +369,7 @@ describe('importPersistService.runImport', () => {
     };
 
     const events = await drain(
-      importPersistService.runImport(
-        { importId, connector, mapping: MAPPING, ctx: await resolveCtx(fx) },
-        deps,
-      ),
+      claimAndRunImport({ importId, connector, mapping: MAPPING, ctx: await resolveCtx(fx) }, deps),
     );
 
     const summary = summaryOf(events);
@@ -376,7 +397,7 @@ describe('importPersistService.runImport', () => {
     );
 
     const events = await drain(
-      importPersistService.runImport({
+      claimAndRunImport({
         importId,
         connector,
         mapping: MAPPING,
@@ -415,7 +436,11 @@ describe('importPersistService.runImport', () => {
       commentsUnavailable: false,
       comments: [comment('a'), comment('b')],
     };
-    const NOTE = { externalId: 'GH-1', message: 'comments unavailable: 502' };
+    const NOTE: SourceIssueError = {
+      externalId: 'GH-1',
+      message: 'comments unavailable: 502',
+      about: 'comments',
+    };
 
     async function setup() {
       const fx = await makeWorkItemFixture();
@@ -424,7 +449,7 @@ describe('importPersistService.runImport', () => {
       const run = async (issue: SourceIssue, errors: SourceIssueError[] = []) => {
         const connector = fakeConnector('github', [issue], errors);
         const events = await drain(
-          importPersistService.runImport({ importId, connector, mapping: MAPPING, ctx }),
+          claimAndRunImport({ importId, connector, mapping: MAPPING, ctx }),
         );
         const item = events.find((e) => e.type === 'item');
         if (item?.type !== 'item') throw new Error('no item event');
@@ -492,11 +517,153 @@ describe('importPersistService.runImport', () => {
       const { run, mapped, bodies } = await setup();
       await run(GIVEN);
 
-      await run(REFUSED, [NOTE]);
+      // Nor is it reported as incomplete: nothing is missing (MOTIR-13902). A note on
+      // anything else of the issue still is.
+      const NO_TITLE = { externalId: 'GH-1', message: 'no title' };
+      const again = await run(REFUSED, [NOTE, NO_TITLE]);
+      expect(again).toMatchObject({ plan: 'update', notes: ['no title'] });
+      expect(await run(REFUSED, [NOTE])).not.toHaveProperty('notes');
       expect((await mapped()).commentsMissing).toBe(false);
 
       await run(GIVEN);
       expect(await bodies()).toHaveLength(2);
+    });
+  });
+
+  // MOTIR-13897: the mapping is written with the work item, so a write that fails
+  // after it leaves something a later run can find.
+  describe('an issue that fails after its work item was created', () => {
+    const BAD_LABEL = 'x'.repeat(300);
+    const comment = (body: string) => ({
+      authorEmail: null,
+      authorName: 'octo',
+      body,
+      createdAt: null,
+    });
+    const attributed = (body: string) => `_Imported comment — originally by octo_\n\n${body}`;
+
+    async function setup() {
+      const fx = await makeWorkItemFixture();
+      const importId = await makeDraftImport(fx);
+      const ctx = await resolveCtx(fx);
+      const run = (...issues: SourceIssue[]) =>
+        drain(
+          claimAndRunImport({
+            importId,
+            connector: fakeConnector('github', issues),
+            mapping: MAPPING,
+            ctx,
+          }),
+        );
+      const items = () =>
+        adminDb.workItem.findMany({
+          where: { projectId: fx.projectId },
+          include: { labels: true },
+          orderBy: { key: 'asc' },
+        });
+      const mapped = () =>
+        adminDb.importedIssue.findFirstOrThrow({ where: { projectId: fx.projectId } });
+      const bodies = async () => {
+        const rows = await adminDb.comment.findMany({ orderBy: { createdAt: 'asc' } });
+        return rows.map((r) => r.bodyMd);
+      };
+      return { run, items, mapped, bodies };
+    }
+
+    it('is updated, not created again, by every retry — and counts once as failed', async () => {
+      const { run, items, mapped } = await setup();
+      const issue = makeSourceIssue({
+        externalId: 'GH-1',
+        title: 'Long label',
+        labels: [BAD_LABEL],
+      });
+
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const summary = summaryOf(await run(issue));
+        expect(summary.counts).toEqual({ created: 0, updated: 0, skipped: 0, failed: 1 });
+        // The work item is there, so this is not an import that brought nothing.
+        expect(summary.status).toBe('partially_failed');
+      }
+      const [item, ...others] = await items();
+      expect(others).toEqual([]);
+      expect(await mapped()).toMatchObject({ workItemId: item?.id, sourceHash: null });
+
+      const fixed = { ...issue, labels: ['short'] };
+      const retry = summaryOf(await run(fixed));
+      expect(retry).toMatchObject({
+        counts: { created: 0, updated: 1, skipped: 0, failed: 0 },
+        status: 'succeeded',
+      });
+      expect((await items()).map((i) => [i.id, i.labels.length])).toEqual([[item?.id, 1]]);
+      expect(summaryOf(await run(fixed)).counts.skipped).toBe(1);
+    });
+
+    it('gets the comments it is still missing from the retry, each one once', async () => {
+      const { run, items, mapped, bodies } = await setup();
+      const issue = makeSourceIssue({ externalId: 'GH-1' });
+      // The two identical ones are two comments.
+      const comments = [comment('+1'), comment('why'), comment('+1')];
+      const write = commentsService.addComment;
+      const addComment = vi.spyOn(commentsService, 'addComment');
+      addComment.mockImplementationOnce(write).mockRejectedValueOnce(new Error('write failed'));
+
+      const first = summaryOf(await run({ ...issue, comments }));
+      addComment.mockRestore();
+      expect(first.counts).toMatchObject({ created: 0, failed: 1 });
+      expect(await bodies()).toEqual([attributed('+1')]);
+      expect(await mapped()).toMatchObject({ sourceHash: null, commentsMissing: true });
+
+      const retry = summaryOf(await run({ ...issue, comments }));
+      expect(retry.counts).toMatchObject({ updated: 1, failed: 0 });
+      expect(await bodies()).toEqual([attributed('+1'), attributed('why'), attributed('+1')]);
+      expect((await mapped()).commentsMissing).toBe(false);
+      expect(await items()).toHaveLength(1);
+    });
+
+    it('still parents the children that came in with it', async () => {
+      const { run, items } = await setup();
+      await run(
+        makeSourceIssue({
+          externalId: 'GH-2',
+          title: 'Child',
+          type: 'bug',
+          parentExternalId: 'GH-1',
+        }),
+        makeSourceIssue({
+          externalId: 'GH-1',
+          title: 'Parent',
+          type: 'story',
+          labels: [BAD_LABEL],
+        }),
+      );
+
+      const [child, parent] = await items();
+      expect(child).toMatchObject({ title: 'Child', parentId: parent?.id });
+    });
+
+    it('gets its own parent from the retry, when that parent has not changed since', async () => {
+      const { run, items } = await setup();
+      const parent = makeSourceIssue({ externalId: 'GH-1', title: 'Parent', type: 'story' });
+      const child = makeSourceIssue({
+        externalId: 'GH-2',
+        title: 'Child',
+        parentExternalId: 'GH-1',
+      });
+      await run(parent, { ...child, labels: [BAD_LABEL] });
+
+      expect(summaryOf(await run(parent, child)).counts).toMatchObject({ updated: 1, skipped: 1 });
+      const [parentItem, childItem] = await items();
+      expect(childItem).toMatchObject({ kind: 'task', parentId: parentItem?.id });
+    });
+
+    it('counts a failed UPDATE once too', async () => {
+      const { run, items } = await setup();
+      const issue = makeSourceIssue({ externalId: 'GH-1' });
+      await run(issue);
+
+      const summary = summaryOf(await run({ ...issue, labels: [BAD_LABEL] }));
+      expect(summary.counts).toEqual({ created: 0, updated: 0, skipped: 0, failed: 1 });
+      expect(await items()).toHaveLength(1);
     });
   });
 
@@ -510,7 +677,7 @@ describe('importPersistService.runImport', () => {
     expect(before[0]!.plan).toBe('create');
 
     await drain(
-      importPersistService.runImport({
+      claimAndRunImport({
         importId,
         connector: fakeConnector('jira', issues),
         mapping: MAPPING,
@@ -531,13 +698,409 @@ describe('importPersistService.runImport', () => {
       importRepository.update(importId, { status: 'running' }, tx),
     );
 
-    const gen = importPersistService.runImport({
+    const gen = claimAndRunImport({
       importId,
       connector: fakeConnector('jira', [makeSourceIssue()]),
       mapping: MAPPING,
       ctx: await resolveCtx(fx),
     });
     await expect(drain(gen)).rejects.toThrow(/already running/i);
+  });
+
+  // ── A run that does not finish (MOTIR-13885) ────────────────────────────
+  // A source that fails part way must not leave the import `running`: nothing
+  // would ever close it, and every later run of it would be refused.
+
+  it('closes the import as failed, with the counts so far, when the source fails on a later page', async () => {
+    const fx = await makeWorkItemFixture();
+    const importId = await makeDraftImport(fx);
+    const ctx = await resolveCtx(fx);
+    const run = (connector: IssueSourceConnector) =>
+      drain(claimAndRunImport({ importId, connector, mapping: MAPPING, ctx }));
+
+    await expect(run(failingOnPage2())).rejects.toThrow('502');
+
+    expect(await readImport(importId)).toMatchObject({
+      status: 'failed',
+      createdCount: 1,
+      updatedCount: 0,
+      skippedCount: 0,
+      failedCount: 0,
+    });
+
+    // The same import runs again, and brings in only what the first run missed.
+    const retry = fakeConnector('jira', [
+      makeSourceIssue({ externalId: 'ACME-1' }),
+      makeSourceIssue({ externalId: 'ACME-2' }),
+    ]);
+    const summary = summaryOf(await run(retry));
+    expect(summary).toMatchObject({
+      status: 'succeeded',
+      counts: { created: 1, updated: 0, skipped: 1, failed: 0 },
+    });
+    expect(await adminDb.workItem.count({ where: { projectId: fx.projectId } })).toBe(2);
+  });
+
+  it('closes the import when its consumer stops reading part way', async () => {
+    const fx = await makeWorkItemFixture();
+    const importId = await makeDraftImport(fx);
+    const gen = claimAndRunImport({
+      importId,
+      connector: fakeConnector('jira', [
+        makeSourceIssue({ externalId: 'ACME-1' }),
+        makeSourceIssue({ externalId: 'ACME-2' }),
+      ]),
+      mapping: MAPPING,
+      ctx: await resolveCtx(fx),
+    });
+    await gen.next();
+    await gen.return(undefined);
+
+    expect(await readImport(importId)).toMatchObject({ status: 'failed', createdCount: 1 });
+  });
+
+  describe('an issue whose parent and links were not wired', () => {
+    const parent = makeSourceIssue({ externalId: 'ACME-1', title: 'Parent', type: 'story' });
+    const child = makeSourceIssue({
+      externalId: 'ACME-2',
+      title: 'Child',
+      type: 'subtask',
+      parentExternalId: 'ACME-1',
+      links: [{ type: 'relates', targetExternalId: 'ACME-3' }],
+    });
+    const other = makeSourceIssue({ externalId: 'ACME-3', title: 'Other' });
+
+    async function setup() {
+      const fx = await makeWorkItemFixture();
+      const importId = await makeDraftImport(fx);
+      const ctx = await resolveCtx(fx);
+      const run = (connector: IssueSourceConnector) =>
+        drain(claimAndRunImport({ importId, connector, mapping: MAPPING, ctx }));
+      const expectWired = async () => {
+        const byTitle = async (title: string) =>
+          adminDb.workItem.findFirstOrThrow({ where: { projectId: fx.projectId, title } });
+        expect(await byTitle('Child')).toMatchObject({
+          kind: 'subtask',
+          parentId: (await byTitle('Parent')).id,
+        });
+        // One relationship: a symmetric link is stored once in each direction.
+        const links = await adminDb.workItemLink.findMany();
+        const ends = [(await byTitle('Child')).id, (await byTitle('Other')).id];
+        expect(links.map((l) => [l.fromId, l.toId]).sort()).toEqual(
+          [ends, [...ends].reverse()].sort(),
+        );
+      };
+      return { run, expectWired };
+    }
+
+    it('gets them from the retry of a run that ended before they were written', async () => {
+      const { run, expectWired } = await setup();
+      const issues = [parent, child, other];
+      const cutShort: IssueSourceConnector = {
+        ...fakeConnector('jira', []),
+        async listIssues(cursor: string | null): Promise<SourceIssuePage> {
+          if (cursor === null) return { issues, nextCursor: 'page-2', errors: [] };
+          throw new Error('502');
+        },
+      };
+      await expect(run(cutShort)).rejects.toThrow('502');
+
+      const retry = summaryOf(await run(fakeConnector('jira', issues)));
+      expect(retry).toMatchObject({
+        status: 'succeeded',
+        counts: { created: 0, updated: 0, skipped: 3, failed: 0 },
+      });
+      await expectWired();
+      // All in now, so the next run has nothing to do.
+      expect(summaryOf(await run(fakeConnector('jira', issues))).counts.skipped).toBe(3);
+    });
+
+    it('gets them from the retry that brings in the parent the source could not give', async () => {
+      const { run, expectWired } = await setup();
+      const unread = [{ externalId: 'ACME-1', message: 'could not read ACME-1' }];
+      const first = summaryOf(await run(fakeConnector('jira', [child, other], unread)));
+      expect(first.counts).toMatchObject({ created: 2, failed: 1 });
+
+      const retry = summaryOf(await run(fakeConnector('jira', [parent, child, other])));
+      expect(retry.counts).toEqual({ created: 1, updated: 0, skipped: 2, failed: 0 });
+      await expectWired();
+    });
+  });
+
+  it('still reports the source error when the import cannot be closed', async () => {
+    const fx = await makeWorkItemFixture();
+    const importId = await makeDraftImport(fx);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const connector = failingOnPage2(async () => {
+      vi.spyOn(importRepository, 'updateRun').mockRejectedValue(new Error('connection lost'));
+    });
+
+    await expect(
+      drain(
+        claimAndRunImport({
+          importId,
+          connector,
+          mapping: MAPPING,
+          ctx: await resolveCtx(fx),
+        }),
+      ),
+    ).rejects.toThrow('502');
+    expect(logged).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes over an import whose process died, and starts its counts again', async () => {
+    const fx = await makeWorkItemFixture();
+    const importId = await makeDraftImport(fx);
+    await adminDb.import.update({
+      where: { id: importId },
+      data: {
+        status: 'running',
+        createdCount: 50,
+        updatedAt: new Date(Date.now() - IMPORT_RUN_LEASE_MS - 1_000),
+      },
+    });
+
+    const events = await drain(
+      claimAndRunImport({
+        importId,
+        connector: fakeConnector('jira', [makeSourceIssue()]),
+        mapping: MAPPING,
+        ctx: await resolveCtx(fx),
+      }),
+    );
+
+    expect(summaryOf(events).status).toBe('succeeded');
+    expect(await readImport(importId)).toMatchObject({ status: 'succeeded', createdCount: 1 });
+  });
+
+  it('lets only one of two runs started at the same moment claim the import', async () => {
+    const fx = await makeWorkItemFixture();
+    const importId = await makeDraftImport(fx);
+    const ctx = await resolveCtx(fx);
+    const start = () =>
+      drain(
+        claimAndRunImport({
+          importId,
+          connector: fakeConnector('jira', [makeSourceIssue()]),
+          mapping: MAPPING,
+          ctx,
+        }),
+      );
+
+    const results = await Promise.allSettled([start(), start(), start(), start()]);
+
+    // A run that starts after another has finished is a legal re-run (a SKIP), so
+    // the claim under test is that the issue was never created twice.
+    const refused = results.filter((r) => r.status === 'rejected');
+    for (const r of refused) expect(r.reason).toBeInstanceOf(ImportAlreadyRunningError);
+    expect(refused.length).toBeGreaterThan(0);
+    expect(await adminDb.workItem.count({ where: { projectId: fx.projectId } })).toBe(1);
+  });
+
+  it('keeps a slow run alive while the source takes long over a page', async () => {
+    const fx = await makeWorkItemFixture();
+    const importId = await makeDraftImport(fx);
+    const ctx = await resolveCtx(fx);
+    let answer!: () => void;
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    const slow: IssueSourceConnector = {
+      ...fakeConnector('jira', []),
+      async listIssues() {
+        // The run was claimed long ago and this page is still on its way.
+        await adminDb.import.update({
+          where: { id: importId },
+          data: { updatedAt: new Date(Date.now() - IMPORT_RUN_LEASE_MS - 1_000) },
+        });
+        // And nobody has renewed it for a heartbeat.
+        const realNow = Date.now;
+        vi.spyOn(Date, 'now').mockImplementation(() => realNow() + IMPORT_RUN_HEARTBEAT_MS);
+        await answered;
+        return { issues: [makeSourceIssue()], nextCursor: null, errors: [] };
+      },
+    };
+    const running = drain(claimAndRunImport({ importId, connector: slow, mapping: MAPPING, ctx }));
+    await vi.waitFor(async () => {
+      const row = await readImport(importId);
+      expect(row.status).toBe('running');
+      expect(Date.now() - row.updatedAt.getTime()).toBeLessThan(IMPORT_RUN_LEASE_MS);
+    }, 10_000);
+    await expect(
+      drain(
+        claimAndRunImport({
+          importId,
+          connector: fakeConnector('jira', []),
+          mapping: MAPPING,
+          ctx,
+        }),
+      ),
+    ).rejects.toBeInstanceOf(ImportAlreadyRunningError);
+    answer();
+    expect(summaryOf(await running).status).toBe('succeeded');
+  });
+
+  it('beats between issues too, and a beat that cannot be written does not end the run', async () => {
+    const fx = await makeWorkItemFixture();
+    const importId = await makeDraftImport(fx);
+    const ctx = await resolveCtx(fx);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let now = Date.now();
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const gen = claimAndRunImport({
+      importId,
+      connector: fakeConnector('jira', [
+        makeSourceIssue({ externalId: 'ACME-1' }),
+        makeSourceIssue({ externalId: 'ACME-2' }),
+        makeSourceIssue({ externalId: 'ACME-3', parentExternalId: 'NOPE' }),
+      ]),
+      mapping: MAPPING,
+      ctx,
+    });
+
+    await gen.next();
+    expect((await readImport(importId)).createdCount).toBe(0);
+    now += IMPORT_RUN_HEARTBEAT_MS;
+    await gen.next(); // ACME-1 was followed by a beat on the way to ACME-2.
+    expect((await readImport(importId)).createdCount).toBe(1);
+
+    now += IMPORT_RUN_HEARTBEAT_MS;
+    const update = vi
+      .spyOn(importRepository, 'updateRun')
+      .mockRejectedValueOnce(new Error('connection lost'));
+    const rest = await drain(gen);
+    update.mockRestore();
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(summaryOf(rest)).toMatchObject({ status: 'succeeded', counts: { created: 3 } });
+  });
+
+  // ── A run whose job starts over (MOTIR-13898) ───────────────────────────
+  // A deploy takes the worker away in the middle; the queue gives the same run to
+  // another one, and the pass that was cut off may still be finishing its issue.
+
+  async function makeInterruptedRun() {
+    const fx = await makeWorkItemFixture();
+    const importId = await makeDraftImport(fx);
+    const params = {
+      importId,
+      connector: fakeConnector('jira', [
+        makeSourceIssue({ externalId: 'SUB', type: 'Sub', parentExternalId: 'TOP' }),
+        makeSourceIssue({ externalId: 'TOP', type: 'Story' }),
+        makeSourceIssue({ externalId: 'LAST' }),
+      ]),
+      mapping: { typeToKind: { sub: 'subtask', story: 'story' }, defaultKind: 'task' } as const,
+      ctx: await resolveCtx(fx),
+    };
+    const runId = await claimImport(params);
+    return { fx, importId, params, runId };
+  }
+
+  it('goes on with what is left, counts every issue once, and wires the parents', async () => {
+    const { fx, importId, params, runId } = await makeInterruptedRun();
+    const cutOff = runImportPass(params, runId);
+    await cutOff.next(); // SUB
+    await cutOff.next(); // TOP
+    await adminDb.import.update({ where: { id: importId }, data: { createdCount: 2 } });
+
+    const second = runImportPass(params, runId);
+    await second.next();
+    // The pass that lost the run writes nothing more, and does not close it.
+    expect(await drain(cutOff)).toEqual([]);
+    expect(await readImport(importId)).toMatchObject({ status: 'running', createdCount: 2 });
+
+    const summary = summaryOf(await drain(second));
+    expect(summary).toMatchObject({
+      status: 'succeeded',
+      counts: { created: 3, updated: 0, skipped: 0, failed: 0 },
+    });
+    const items = await adminDb.workItem.findMany({ where: { projectId: fx.projectId } });
+    expect(items).toHaveLength(3);
+    const top = items.find((w) => w.kind === 'story')!;
+    expect(items.find((w) => w.kind === 'subtask')!.parentId).toBe(top.id);
+    expect(await adminDb.importedIssue.count({ where: { edgesPending: true } })).toBe(0);
+  });
+
+  it('keeps the counts already reached when it is stopped before it caught up', async () => {
+    const { importId, params, runId } = await makeInterruptedRun();
+    const cutOff = runImportPass(params, runId);
+    await cutOff.next();
+    await cutOff.next();
+    await adminDb.import.update({
+      where: { id: importId },
+      data: { createdCount: 2, stopRequestedAt: new Date() },
+    });
+
+    expect(summaryOf(await drain(runImportPass(params, runId))).status).toBe('stopped');
+    expect(await readImport(importId)).toMatchObject({ status: 'stopped', createdCount: 2 });
+  });
+
+  it('finishes an issue the cut-off pass had only created, and counts it as created', async () => {
+    const { fx, params, runId } = await makeInterruptedRun();
+    const comment = { authorEmail: null, authorName: 'octo', body: 'why', createdAt: null };
+    const connector = fakeConnector('github', [makeSourceIssue({ comments: [comment] })]);
+    const addComment = vi
+      .spyOn(commentsService, 'addComment')
+      .mockImplementationOnce(() => new Promise(() => {}));
+    void runImportPass({ ...params, connector }, runId).next(); // Never comes back.
+    await vi.waitFor(() => expect(addComment).toHaveBeenCalledTimes(1), 10_000);
+
+    const summary = summaryOf(await drain(runImportPass({ ...params, connector }, runId)));
+    expect(summary.counts).toEqual({ created: 1, updated: 0, skipped: 0, failed: 0 });
+    expect(await adminDb.workItem.count({ where: { projectId: fx.projectId } })).toBe(1);
+    expect(await adminDb.comment.count()).toBe(1);
+  });
+
+  it('does not show fewer issues than before while it goes over them again', async () => {
+    const { importId, params, runId } = await makeInterruptedRun();
+    await adminDb.import.update({ where: { id: importId }, data: { createdCount: 2 } });
+    let now = Date.now();
+    vi.spyOn(Date, 'now').mockImplementation(() => (now += IMPORT_RUN_PROGRESS_MS));
+    const pass = runImportPass(params, runId);
+    const shown: number[] = [];
+    for await (const event of pass) {
+      if (event.type === 'item') shown.push((await readImport(importId)).createdCount);
+    }
+    expect(shown).toEqual([2, 2, 2]);
+    expect((await readImport(importId)).createdCount).toBe(3);
+  });
+
+  it('counts an issue it updated as updated again, not as unchanged', async () => {
+    const { params, runId } = await makeInterruptedRun();
+    await drain(runImportPass(params, runId));
+    const connector = fakeConnector('jira', [
+      makeSourceIssue({ externalId: 'LAST', title: 'Renamed' }),
+      makeSourceIssue({ externalId: 'NEW' }),
+    ]);
+    const next = { ...params, connector };
+    const again = await claimImport(next);
+    await runImportPass(next, again).next();
+
+    const summary = summaryOf(await drain(runImportPass(next, again)));
+    expect(summary.counts).toEqual({ created: 1, updated: 1, skipped: 0, failed: 0 });
+  });
+
+  it('counts an issue the source lists twice as imported once', async () => {
+    const { params, runId } = await makeInterruptedRun();
+    const twice = makeSourceIssue({ externalId: 'TWICE' });
+    const connector = fakeConnector('jira', [twice, twice]);
+    const summary = summaryOf(await drain(runImportPass({ ...params, connector }, runId)));
+    expect(summary.counts).toEqual({ created: 1, updated: 0, skipped: 1, failed: 0 });
+  });
+
+  it('stops between the issues and their parents too, and the next run wires them', async () => {
+    const { fx, importId, params, runId } = await makeInterruptedRun();
+    const first = runImportPass(params, runId);
+    for (let i = 0; i < 3; i += 1) await first.next();
+    await withWorkspaceServiceContext(fx.workspaceId, (tx) =>
+      importRepository.requestStop(importId, tx),
+    );
+    expect(summaryOf(await drain(first))).toMatchObject({
+      status: 'stopped',
+      counts: { created: 3 },
+    });
+    expect(await adminDb.workItem.count({ where: { parentId: { not: null } } })).toBe(0);
+
+    const summary = summaryOf(await drain(claimAndRunImport(params)));
+    expect(summary).toMatchObject({ status: 'succeeded', counts: { skipped: 3 } });
+    expect(await adminDb.workItem.count({ where: { parentId: { not: null } } })).toBe(1);
   });
 });
 
@@ -564,7 +1127,7 @@ describe('workItemsService.setImportedStatus (system-context)', () => {
     const ctx = await resolveCtx(fx);
     const runWith = async (issues: SourceIssue[]) =>
       drain(
-        importPersistService.runImport({
+        claimAndRunImport({
           importId,
           connector: fakeConnector('jira', issues),
           mapping: MAPPING,

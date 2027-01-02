@@ -465,3 +465,27 @@ A later import now adds the comments the source could not give the first time, s
 copy them by hand would leave them twice. `import.run.incompleteHint` reads "The source could not give
 everything. Importing again adds comments that were unavailable. Add anything else that is missing in
 Motir."
+
+## 2027-01-02 — Import run: stopped, and followed from a page opened later (MOTIR-13898)
+
+Amends **Panel 4** above and Panel 4 of `design/import/import-wizard.mock.html`. Drawn in
+`design/import/import-wizard--stopped-run.mock.html`, rendered from the shipped `RunStep`.
+
+The import runs in the background. The screen only reads it, so closing the tab does not end it, and
+Panel 4's "do not close this tab" no longer holds. Only Stop ends an import early.
+
+- **Stopping** — the import finishes the issue in hand first. The running screen stays, and the button
+  reads `import.run.stopping`, "Stopping…", disabled.
+- **Stopped** — the same terminal layout as a complete or a failed import. It is neither, so it takes its
+  own tint: `--el-tint-sky` with a stop glyph in `--el-text-strong`. Title `import.run.stoppedTitle`,
+  "Import stopped". Body `import.run.stoppedBody`, "Motir got through 198 of 339 issues. What it
+  imported stays in Payments, and importing the rest creates no duplicates." The counts line and the list
+  of issues that arrived incomplete follow, as on a complete import.
+- **Actions** — secondary `import.run.importRest`, "Import the rest", runs the import again and passes over
+  what is there. Primary is View imported backlog, or Continue inside the migrate wizard.
+- **Progress** — the count and the bar are the issues the import has dealt with, unchanged ones included,
+  out of all the issues the preview planned. So importing the rest starts from where the first run ended.
+- **Opened again while an import runs** — `/onboarding/import` opens on the running import. That page does
+  not hold the connection details, so on a stopped, failed or partly failed import its action is
+  `import.run.newImport`, "Start a new import", which goes back to Connect. Inside the migrate wizard the
+  status line of `design/onboarding-migrate/design-notes.md` § Revision A already says it, and stays.

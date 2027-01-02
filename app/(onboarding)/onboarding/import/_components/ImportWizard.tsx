@@ -43,6 +43,9 @@ export interface ImportWizardProps {
   statuses: WizardStatusOption[];
   connected: Record<'jira' | 'linear' | 'github' | 'plane', WizardConnected>;
   existingImportId: string | null;
+  /** An import of this project that is running now: the wizard opens on its run
+   *  (MOTIR-13898). */
+  runningImportId?: string | null;
   /** A source just returned from an OAuth round-trip (`?jira=connected` …), so
    *  the wizard can re-select it and surface a connect result/error. */
   justConnected?: { source: ImportSourceId | null; failed: boolean };
@@ -80,12 +83,14 @@ export function ImportWizard({
   statuses,
   connected,
   existingImportId,
+  runningImportId = null,
   justConnected,
   embedded,
 }: ImportWizardProps) {
   const t = useTranslations('import');
 
-  const [step, setStep] = useState<WizardStep>('connect');
+  const [step, setStep] = useState<WizardStep>(runningImportId ? 'run' : 'connect');
+  const [following, setFollowing] = useState(runningImportId !== null);
   const initialSource = justConnected?.source ?? null;
   const [source, setSource] = useState<ImportSourceId | null>(initialSource);
   const [draft, setDraft] = useState<ConnectionDraft>(() =>
@@ -93,12 +98,12 @@ export function ImportWizard({
       ? { ...emptyDraft, ...seedDraft(connected[initialSource]) }
       : emptyDraft,
   );
-  const [importId, setImportId] = useState<string | null>(existingImportId);
+  const [importId, setImportId] = useState<string | null>(runningImportId ?? existingImportId);
 
   const [discovered, setDiscovered] = useState<DiscoverResult | null>(null);
   const [mapping, setMapping] = useState<Mapping>({});
   const [previewResult, setPreviewResult] = useState<PreviewResult | null>(null);
-  const [previewed, setPreviewed] = useState(false);
+  const [previewed, setPreviewed] = useState(runningImportId !== null);
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ code: string } | null>(null);
@@ -170,6 +175,14 @@ export function ImportWizard({
     setStep(target);
   }, []);
 
+  /** Leave a finished import behind and begin another at the first step. */
+  const newImport = useCallback(() => {
+    setFollowing(false);
+    setImportId(null);
+    setPreviewed(false);
+    setStep('connect');
+  }, []);
+
   const chromeTitle = t('chrome.titleInto', { project: project.name });
 
   const steps = (
@@ -225,15 +238,12 @@ export function ImportWizard({
         />
       ) : null}
 
-      {step === 'run' && importId && connection ? (
+      {step === 'run' && importId && (following || connection) ? (
         <RunStep
           importId={importId}
-          connection={connection}
-          mapping={mapping}
+          start={following || !connection ? null : { connection, mapping }}
           project={project}
-          confirmCount={
-            previewResult ? previewResult.counts.create + previewResult.counts.update : 0
-          }
+          onNewImport={newImport}
           onContinue={embedded?.onContinue}
           continueLabel={embedded?.continueLabel}
         />

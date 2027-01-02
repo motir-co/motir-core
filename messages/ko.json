@@ -10647,6 +10647,11 @@
       "failedBody": "{reason}",
       "retry": "다시 시도",
       "startImport": "가져오기 시작",
+      "stopping": "중지하는 중…",
+      "stoppedTitle": "가져오기 중지됨",
+      "stoppedBody": "Motir가 항목 {total}개 중 {done}개를 처리했습니다. 가져온 항목은 {project}에 그대로 남으며, 나머지를 가져와도 중복이 생기지 않습니다.",
+      "importRest": "나머지 가져오기",
+      "newImport": "새 가져오기 시작",
       "incompleteTitle": "{count, plural, other {항목 #개}}가 불완전하게 도착했습니다",
       "incompleteHint": "소스에서 모든 내용을 제공하지 못했습니다. 다시 가져오면 받지 못한 댓글이 추가됩니다. 그 밖에 빠진 내용은 Motir에 추가하세요.",
       "logLabel": "가져오기 진행 상황"

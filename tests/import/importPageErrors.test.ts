@@ -24,6 +24,6 @@ describe('splitPageErrors', () => {
       ],
     });
     expect(split.unread).toEqual([]);
-    expect(split.notes.get('X-1')).toEqual(['no title', 'short row']);
+    expect(split.notes.get('X-1')?.map((note) => note.message)).toEqual(['no title', 'short row']);
   });
 });

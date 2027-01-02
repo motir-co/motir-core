@@ -4,10 +4,7 @@ import { resetRateLimitStore } from '@/lib/api/v1/rateLimit';
 import { db } from '@/lib/db';
 import { importRepository } from '@/lib/repositories/importRepository';
 import { importEngineService } from '@/lib/import/engine/importEngineService';
-import {
-  importPersistService,
-  type ImportRunProgress,
-} from '@/lib/import/engine/importPersistService';
+import type { ImportRunProgress } from '@/lib/import/engine/importPersistService';
 import type { IssueSourceConnector, SourceIssue } from '@/lib/import/connectors/types';
 import { workItemTodosService } from '@/lib/services/workItemTodosService';
 import { workItemsService } from '@/lib/services/workItemsService';
@@ -23,6 +20,7 @@ import {
   storedLanguages,
   unrecordedItem,
 } from './_fixtures';
+import { claimAndRunImport } from '../../helpers/importRun';
 
 // Story MOTIR-7731 (MOTIR-8099) — what a write does NOT touch: an edit
 // re-records only the field it edits; a row written before content languages
@@ -158,7 +156,7 @@ describe('imported text records no language', () => {
 
   async function runImport(fx: WorkItemFixture, importId: string, issues: SourceIssue[]) {
     const events: ImportRunProgress[] = [];
-    for await (const e of importPersistService.runImport({
+    for await (const e of claimAndRunImport({
       importId,
       connector: connectorOf(issues),
       mapping: { defaultKind: 'task', typeToKind: {}, statusToKey: {} },

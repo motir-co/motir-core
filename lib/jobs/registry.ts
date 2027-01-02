@@ -89,6 +89,7 @@ import { codeGraphIndexCatchUp } from './definitions/codeGraphIndexCatchUp';
 import { jobRunReap } from './definitions/jobRunReap';
 import { jobQueueRetention } from './definitions/jobQueueRetention';
 import { dataExportBuild } from './definitions/dataExportBuild';
+import { importRun } from './definitions/importRun';
 import { dataExportExpirySweep } from './definitions/dataExportExpirySweep';
 import {
   hostedApplicationExport,
@@ -253,6 +254,8 @@ export const jobDefinitions = [
   jobRunReap,
   jobQueueRetention,
   dataExportBuild,
+  // An issue import, apart from the page that started it (MOTIR-13898).
+  importRun,
   dataExportExpirySweep,
   hostedApplicationExport,
   hostedApplicationExportExpire,

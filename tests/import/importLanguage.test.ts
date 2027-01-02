@@ -3,10 +3,7 @@ import { db } from '@/lib/db';
 import { importRepository } from '@/lib/repositories/importRepository';
 import { workItemsService } from '@/lib/services/workItemsService';
 import { importEngineService } from '@/lib/import/engine/importEngineService';
-import {
-  importPersistService,
-  type ImportRunProgress,
-} from '@/lib/import/engine/importPersistService';
+import type { ImportRunProgress } from '@/lib/import/engine/importPersistService';
 import type { ImportMapping } from '@/lib/import/engine/types';
 import type {
   IssueSourceConnector,
@@ -17,6 +14,7 @@ import { adminDb } from '../helpers/adminDb';
 import { truncateAuthTables } from '../helpers/db';
 import { makeWorkItemFixture } from '../fixtures';
 import type { WorkItemFixture } from '../fixtures/workItemFixtures';
+import { claimAndRunImport } from '../helpers/importRun';
 
 // Story MOTIR-7731 · MOTIR-8097 — imported text records NO language. Motir
 // cannot vouch for what an imported issue was written in, and the story never
@@ -82,7 +80,7 @@ async function fixtureIn(language: string): Promise<WorkItemFixture> {
 
 async function runImport(fx: WorkItemFixture, importId: string, issues: SourceIssue[]) {
   const events: ImportRunProgress[] = [];
-  for await (const e of importPersistService.runImport({
+  for await (const e of claimAndRunImport({
     importId,
     connector: connectorOf(issues),
     mapping: MAPPING,
