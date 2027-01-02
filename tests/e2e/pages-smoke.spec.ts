@@ -127,6 +127,65 @@ test.describe('@smoke the page at its own address', () => {
     expect(await linesShownWhole(title)).toBeGreaterThan(1);
   });
 
+  test('a title pasted or dropped over several lines is one line, and undo takes it back (MOTIR-13940)', async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await signUp(page, USER);
+    const created = await page.request.post('/api/pages', { data: { title: 'Billing runbook' } });
+    expect(created.status(), await created.text()).toBe(201);
+    const { id } = (await created.json()) as { id: string };
+    await page.goto(`/pages/${id}`);
+    await expect(page.getByRole('textbox', { name: 'Page body' })).toBeVisible();
+    const title = page.getByRole('textbox', { name: 'Page title' });
+
+    await title.press('End');
+    await title.pressSequentially(' v2');
+    await title.press('ControlOrMeta+a');
+    await page.evaluate(() => navigator.clipboard.writeText('wrong\ntext'));
+    await title.press('ControlOrMeta+v');
+    await expect(title).toHaveValue('wrong text');
+    await title.press('ControlOrMeta+z');
+    await expect(title).toHaveValue('Billing runbook v2');
+
+    // The limit counts the one line, not the breaks and indentation it arrived with.
+    await title.press('ControlOrMeta+a');
+    await page.evaluate(() =>
+      navigator.clipboard.writeText(Array.from({ length: 60 }, () => 'word').join('\n\n      ')),
+    );
+    await title.press('ControlOrMeta+v');
+    await expect(title).toHaveValue(
+      Array.from({ length: 60 }, () => 'word')
+        .join(' ')
+        .slice(0, 255),
+    );
+    await title.press('ControlOrMeta+z');
+    await expect(title).toHaveValue('Billing runbook v2');
+
+    // A drop from elsewhere on the page lands where it is let go. The undo left the title
+    // selected, and a browser takes no drop onto selected text.
+    await title.press('End');
+    await page.evaluate(() => {
+      const source = document.createElement('div');
+      source.draggable = true;
+      source.id = 'drag-source';
+      source.textContent = 'drag me';
+      source.style.cssText = 'position:fixed;left:0;bottom:0;z-index:9999';
+      source.addEventListener('dragstart', (e) =>
+        e.dataTransfer!.setData('text/plain', 'two\nlines '),
+      );
+      document.body.append(source);
+    });
+    await page
+      .locator('#drag-source')
+      .first()
+      .dragTo(title, { targetPosition: { x: 1, y: 16 } });
+    await expect(title).toHaveValue('two lines Billing runbook v2');
+    await title.press('ControlOrMeta+z');
+    await expect(title).toHaveValue('Billing runbook v2');
+  });
+
   test('the Pages section: the rail entry, the tree, New page, then the row (MOTIR-7300 · MOTIR-7373)', async ({
     page,
   }) => {

@@ -318,6 +318,53 @@ describe('the title is one logical line that wraps (MOTIR-13940)', () => {
     expect(fireEvent.keyDown(titleField(), { key: 'Enter' })).toBe(false);
     expect(fireEvent.keyDown(titleField(), { key: 'Enter', shiftKey: true })).toBe(false);
   });
+
+  // The edit itself and its undo are the browser's: `pages-smoke.spec.ts` proves them in one.
+  describe('a pasted or dropped text', () => {
+    const doc = document as unknown as Record<'execCommand' | 'caretPositionFromPoint', unknown>;
+    const carrying = (text: string) => ({ getData: () => text });
+    afterEach(() => {
+      Reflect.deleteProperty(doc, 'execCommand');
+      Reflect.deleteProperty(doc, 'caretPositionFromPoint');
+    });
+
+    it.each([
+      ['with line breaks goes in as one line, by the browser’s own edit', 'a\r\n  b', true, 'a b'],
+      ['with line breaks is left to the browser when it refuses that edit', 'a\nb', false, 'a b'],
+      ['on one line is left to the browser', 'a  b', true, null],
+    ])('a paste %s', async (_name, text, accepts, inserted) => {
+      await mount({ title: 'Plan' });
+      const execCommand = (doc.execCommand = vi.fn(() => accepts));
+      const left = fireEvent.paste(titleField(), { clipboardData: carrying(text) });
+      expect(left).toBe(!(accepts && inserted));
+      expect(execCommand.mock.calls).toEqual(inserted ? [['insertText', false, inserted]] : []);
+    });
+
+    it.each([
+      ['with line breaks goes in where it was let go', 'a\nb', 'field', true],
+      ['with line breaks is left to the browser when it refuses the edit', 'a\nb', 'field', false],
+      ['is left to the browser when the place is not in the title', 'a\nb', 'elsewhere', true],
+      ['is left to a browser that cannot say the place', 'a\nb', 'unknown', true],
+      ['on one line is left to the browser', 'a b', 'field', true],
+    ])('a drop %s', async (_name, text, place, accepts) => {
+      await mount({ title: 'Plan' });
+      const title = titleField();
+      const execCommand = (doc.execCommand = vi.fn(() => accepts));
+      if (place !== 'unknown')
+        doc.caretPositionFromPoint = () => ({
+          offsetNode: place === 'field' ? title : document.body,
+          offset: 2,
+        });
+      const tried = place === 'field' && text.includes('\n');
+      const left = fireEvent.drop(title, { dataTransfer: carrying(text) });
+      expect(left).toBe(!(tried && accepts));
+      expect(execCommand.mock.calls).toEqual(tried ? [['insertText', false, 'a b']] : []);
+      if (tried) {
+        expect(document.activeElement).toBe(title);
+        expect([title.selectionStart, title.selectionEnd]).toEqual([2, 2]);
+      }
+    });
+  });
 });
 
 describe('a 400 PAGE_UPDATE_MALFORMED from the save door (MOTIR-7281)', () => {

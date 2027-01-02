@@ -8,6 +8,8 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type ClipboardEvent,
+  type DragEvent,
   type KeyboardEvent,
 } from 'react';
 import { useTranslations } from 'next-intl';
@@ -777,6 +779,15 @@ function asOneLine(text: string): string {
   return text.replace(/\s+/g, (run) => (/[\r\n]/.test(run) ? ' ' : run));
 }
 
+/**
+ * Insert a text that holds line breaks as one line, and say whether it was done. It is
+ * typed in by the browser's own edit, so undo takes it back; a value written from script
+ * is unknown to the undo history and corrupts it. `execCommand` is the one API for that.
+ */
+function insertAsOneLine(text: string): boolean {
+  return /[\r\n]/.test(text) && document.execCommand('insertText', false, asOneLine(text));
+}
+
 // A `<textarea>`, because a single-line `<input>` cannot wrap and clipped a long title
 // (MOTIR-13940). It fills a grid cell whose height is the title's own: the wrapper's
 // invisible `::after` holds the same text in the same type, so the browser lays the
@@ -865,7 +876,8 @@ function EditableTitle({
   const onChange = ({ target }: ChangeEvent<HTMLTextAreaElement>) => {
     const next = asOneLine(target.value);
     if (next !== target.value) {
-      // Written here, not left to React, which would drop the caret at the end.
+      // Only what `onPaste` and `onDrop` could not insert themselves. Written here, not
+      // left to React, which would drop the caret at the end.
       const caret = asOneLine(target.value.slice(0, target.selectionStart)).length;
       target.value = next;
       target.setSelectionRange(caret, caret);
@@ -873,6 +885,22 @@ function EditableTitle({
     setTitle(next);
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => void send(next), TITLE_RENAME_QUIET_MS);
+  };
+
+  const onPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    if (insertAsOneLine(event.clipboardData.getData('text/plain'))) event.preventDefault();
+  };
+
+  const onDrop = (event: DragEvent<HTMLTextAreaElement>) => {
+    const field = event.currentTarget;
+    const text = event.dataTransfer.getData('text/plain');
+    if (!/[\r\n]/.test(text)) return;
+    // Where the text was let go; a browser that cannot say drops it itself.
+    const at = document.caretPositionFromPoint?.(event.clientX, event.clientY);
+    if (at?.offsetNode !== field) return;
+    field.focus();
+    field.setSelectionRange(at.offset, at.offset);
+    if (insertAsOneLine(text)) event.preventDefault();
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -901,6 +929,8 @@ function EditableTitle({
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
           onChange={onChange}
+          onPaste={onPaste}
+          onDrop={onDrop}
           onBlur={() => void send(title)}
           onKeyDown={onKeyDown}
           className={cn(
