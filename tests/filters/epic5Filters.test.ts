@@ -44,6 +44,7 @@ function referentsFor(fieldType: CustomFieldFilterType): ProjectFilterReferents 
     labelIds: new Set(['label-1', 'label-2']),
     componentIds: new Set(['component-1']),
     folderIds: new Set(['folder-1']),
+    releaseIds: new Set<string>(),
   };
 }
 
@@ -313,6 +314,7 @@ describe('the injection fuzz, extended over the dynamic ids (the 6.1.2 AC)', () 
         labelIds: new Set([payload]),
         componentIds: new Set(),
         folderIds: new Set(),
+        releaseIds: new Set<string>(),
       };
       const fragment = compileFilterConditionsSql(
         {

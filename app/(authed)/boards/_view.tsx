@@ -21,6 +21,7 @@ import { customFieldsService } from '@/lib/services/customFieldsService';
 import { componentsService } from '@/lib/services/componentsService';
 import { labelsService } from '@/lib/services/labelsService';
 import { foldersService } from '@/lib/services/foldersService';
+import { releaseService } from '@/lib/services/releaseService';
 import { NoAccessState } from '@/components/projects/NoAccessState';
 import { AdvancedFilterProvider } from '../items/_components/AdvancedFilterContext';
 import { SavedFilterSessionProvider } from '../items/_components/SavedFilterContext';
@@ -154,6 +155,7 @@ export default async function BoardView({
     customFields,
     components,
     folders,
+    releases,
     referencedLabels,
     titleTranslation,
   ] = await Promise.all([
@@ -170,6 +172,11 @@ export default async function BoardView({
     // (MOTIR-11667) — the same browse-gated read /items makes, bounded at
     // FOLDER_PICKER_MAX.
     foldersService.listProjectFolders({ projectId: ctx.projectId }, wsCtx),
+    releaseService.listForFilter({
+      projectId: ctx.projectId,
+      ctx: wsCtx,
+      offer: ctx.visitor === null,
+    }),
     labelsService.resolveByIds(ctx.project.identifier, referencedLabelIds, wsCtx),
     // The reader's title-translation context (Story MOTIR-7738 · MOTIR-8833).
     resolveSurfaceTranslation(ctx.project, ctx.read),
@@ -229,6 +236,7 @@ export default async function BoardView({
                       customFields,
                       components,
                       folders,
+                      releases,
                       referencedLabels,
                       projectKey: ctx.project.identifier,
                     }}
@@ -252,6 +260,7 @@ export default async function BoardView({
                     customFields={customFields}
                     components={components}
                     folders={folders}
+                    releases={releases}
                     referencedLabels={referencedLabels}
                     projectKey={ctx.project.identifier}
                     viewer={viewer}
@@ -288,6 +297,7 @@ export default async function BoardView({
                   customFields={customFields}
                   components={components}
                   folders={folders}
+                  releases={releases}
                   referencedLabels={referencedLabels}
                   boardFilterOff={boardFilterOff}
                   canConfigure={canConfigureBoard}

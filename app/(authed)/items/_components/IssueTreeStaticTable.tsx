@@ -8,6 +8,7 @@ import type { WorkflowDto } from '@/lib/dto/workflows';
 import type { WorkspaceMemberDTO } from '@/lib/dto/workspaces';
 import { ISSUE_TITLE_MIN_TRACK } from '@/lib/issues/issueListView';
 import { buildIssueColumns } from './issueColumns';
+import { issueTableLayout } from './issueTableLayout';
 import { IssueInlineEditProvider } from './IssueInlineEdit';
 import { usePeekRowClick } from './IssueQuickView';
 import { useTreeSelection } from './useTreeSelection';
@@ -31,9 +32,16 @@ export interface IssueTreeStaticTableProps {
    *  (Subtask 2.5.5); omit them to render read-only cells. */
   workflow?: WorkflowDto;
   members?: WorkspaceMemberDTO[];
+  /** With the Release column (MOTIR-13923). */
+  releases?: boolean;
 }
 
-export function IssueTreeStaticTable({ rows, workflow, members }: IssueTreeStaticTableProps) {
+export function IssueTreeStaticTable({
+  rows,
+  workflow,
+  members,
+  releases = false,
+}: IssueTreeStaticTableProps) {
   const routes = useReaderRoutes();
   const t = useTranslations();
   const resolveTitle = useSurfaceTitleResolver();
@@ -41,13 +49,11 @@ export function IssueTreeStaticTable({ rows, workflow, members }: IssueTreeStati
   // MOTIR-1306); ⌘/ctrl/middle-click still opens the detail page via the href.
   const onPeekClick = usePeekRowClick();
   const selection = useTreeSelection(everyRow);
-  const columns: TreeTableColumn<IssueRowData>[] = buildIssueColumns(t).map(
-    ({ key, header, width, align, cell, sortColumn }) => ({
+  const columns: TreeTableColumn<IssueRowData>[] = buildIssueColumns(t, { releases }).map(
+    ({ key, header, width, align, cell }) => ({
       key,
-      // The filtered tree's headers are plain (no sorting here), but the
-      // non-sortable trailing actions column (2.5.19) still needs its label
-      // hidden — a screen-reader-only "Actions" rather than a visible caption.
-      header: sortColumn ? header : <span className="sr-only">{header}</span>,
+      // The filtered tree's headers are plain: nothing sorts here.
+      header,
       headerLabel: header,
       width,
       align,
@@ -66,6 +72,7 @@ export function IssueTreeStaticTable({ rows, workflow, members }: IssueTreeStati
       label={t('issues.list.tableLabel')}
       columns={columns}
       flexMin={ISSUE_TITLE_MIN_TRACK}
+      layout={issueTableLayout(releases)}
       rows={rows}
       selection={selection}
       expandedIds={expandedIds}

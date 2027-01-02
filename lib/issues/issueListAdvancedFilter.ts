@@ -206,6 +206,8 @@ const SUPPORTED_EDITOR_KINDS: ReadonlySet<FilterValueEditorKind> = new Set([
   // Story MOTIR-5309 · MOTIR-5378: the Folder condition row. The registry entry
   // (MOTIR-5376) stays out of the menu until this gate lets it in.
   'folder-select',
+  // Story MOTIR-7139 · MOTIR-13923: the Release condition row.
+  'release-select',
   'cf-option-select',
   'text',
   'number',

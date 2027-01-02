@@ -14,6 +14,7 @@ import { WorkItemTypeChip } from '@/components/issues/WorkItemTypeChip';
 import { EstimateBadge } from '@/components/issues/EstimateBadge';
 import { ParentRollupBadge } from '@/components/issues/ParentRollupBadge';
 import type { IssueSortColumn } from '@/lib/issues/issueListView';
+import { AboveRowLink } from './AboveRowLink';
 import { Avatar } from './issueCellPrimitives';
 import {
   InlineStatusCell,
@@ -35,7 +36,7 @@ type Translator = ReturnType<typeof useTranslations>;
 // sortable headers — so a cell renders IDENTICALLY in either view
 // (design/work-items/tree.png + list.mock.html). Extracted here so neither
 // table re-declares the cells; the columns are Title · Type · Priority ·
-// Assignee · Reporter · Est. · Points · Status (Due is intentionally not a
+// Assignee · Reporter · Est. · Points · Release · Status (Due is intentionally not a
 // list/tree column — see the note where it used to sit).
 //
 // Status is the LAST column. MOTIR-4258 removed the trailing 76px row-actions
@@ -55,10 +56,8 @@ type Translator = ReturnType<typeof useTranslations>;
  * the List header sorts by when clicked (the Tree ignores it). The flexible
  * Title column has no `width` (it takes the remaining space) and sorts by the
  * issue `key` — the mono identifier leading the cell, the canonical order. A
- * column with NO `sortColumn` is non-sortable: both tables render its header as
- * a screen-reader-only label, not a sort button. NO column declares one today —
- * the trailing row-actions cell was the only member and MOTIR-4258 removed it —
- * so that branch is kept for a future non-sortable column, not for a live one.
+ * column with NO `sortColumn` (Release) has a plain heading, in the letters of
+ * the others, with no button and no `aria-sort`.
  */
 
 /**
@@ -80,7 +79,8 @@ function DecisionGlyph({ row }: { row: IssueRowData }) {
 export interface IssueColumn {
   key: string;
   header: string;
-  width?: number;
+  /** Pixels, or a length its table sets for the width it has. */
+  width?: number | string;
   align?: 'start' | 'end';
   sortColumn?: IssueSortColumn;
   cell: (row: IssueRowData) => ReactNode;
@@ -90,7 +90,13 @@ export interface IssueColumn {
 // headers + the inline priority/"Unassigned" labels resolve in the active
 // locale. Both table views (IssueListTable, IssueTreeTable) call this once with
 // `useTranslations()` and consume the result.
-export function buildIssueColumns(t: Translator): IssueColumn[] {
+//
+// `releases` adds the Release column (MOTIR-13923), for a live project's members. Its table
+// then sets the widths that depend on its own (`issueTableLayout`).
+export function buildIssueColumns(
+  t: Translator,
+  { releases = false }: { releases?: boolean } = {},
+): IssueColumn[] {
   return [
     {
       key: 'title',
@@ -148,7 +154,7 @@ export function buildIssueColumns(t: Translator): IssueColumn[] {
     {
       key: 'priority',
       header: t('issues.columns.priority'),
-      width: 120,
+      width: releases ? 'var(--issue-priority)' : 120,
       sortColumn: 'priority',
       // Inline-editable inside an IssueInlineEditProvider (2.5.5); read-only chip
       // otherwise. The cell owns its own PRIORITY_META chip rendering.
@@ -170,14 +176,23 @@ export function buildIssueColumns(t: Translator): IssueColumn[] {
     {
       key: 'reporter',
       header: t('issues.columns.reporter'),
-      width: 150,
+      width: releases ? 'var(--issue-reporter)' : 150,
       sortColumn: 'reporter',
-      cell: (r) => (
-        <span className="flex min-w-0 items-center gap-2">
-          <Avatar name={r.reporterName} />
-          <span className="truncate text-(--el-text-secondary)">{r.reporterName}</span>
-        </span>
-      ),
+      cell: (r) =>
+        releases ? (
+          <AboveRowLink tooltip={r.reporterName} className="flex items-center gap-2">
+            <Avatar name={r.reporterName} />
+            {/* In a narrow list the avatar stands alone, and a screen reader keeps the name. */}
+            <span className="truncate text-(--el-text-secondary) @max-[1382px]:sr-only">
+              {r.reporterName}
+            </span>
+          </AboveRowLink>
+        ) : (
+          <span className="flex min-w-0 items-center gap-2">
+            <Avatar name={r.reporterName} />
+            <span className="truncate text-(--el-text-secondary)">{r.reporterName}</span>
+          </span>
+        ),
     },
     // No Due column — due dates aren't a meaningful list/tree axis for Motir's
     // work (Yue): the column is removed from all three views (List · lazy Tree ·
@@ -225,6 +240,25 @@ export function buildIssueColumns(t: Translator): IssueColumn[] {
           />
         ),
     },
+    ...(releases
+      ? [
+          {
+            // The card's own release (MOTIR-13923; `releases--read-and-delete.mock.html`
+            // panel 7). Nothing sorts by it and nothing edits it here.
+            key: 'release',
+            header: t('cardRelease.field'),
+            width: 'var(--issue-release)',
+            cell: (r: IssueRowData) =>
+              r.release ? (
+                <AboveRowLink tooltip={r.release} className="truncate text-(--el-text)">
+                  {r.release}
+                </AboveRowLink>
+              ) : (
+                <span className="text-(--el-text-secondary)">—</span>
+              ),
+          },
+        ]
+      : []),
     {
       key: 'status',
       header: t('issues.columns.status'),

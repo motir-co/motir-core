@@ -14,6 +14,10 @@ import type { FilterAst } from '@/lib/filters/ast';
 // The count's whole promise is that it counts what the collection would page,
 // and that promise starts here, at the point where a filter becomes an AST.
 
+/** What a caller reads about the `release` field wherever `?filter=` is described (MOTIR-13923). */
+export const RELEASE_FILTER_NOTE =
+  'The field `release` matches an item’s own release: `is_any_of` and `is_none_of` take a list of releases, each given by its version or its id, and `is_empty` and `is_not_empty` take none.';
+
 /**
  * Decode `?filter=` into the AST the service takes, or `{}` when absent.
  *
@@ -25,7 +29,9 @@ import type { FilterAst } from '@/lib/filters/ast';
  * the row cap) are raised by `validateFilterAst` beneath the service and carry
  * their own codes into `DOMAIN_ERROR_STATUS`.
  */
-export function parseFilterParam(req: Request): { filter?: { ast: FilterAst } } {
+export function parseFilterParam(req: Request): {
+  filter?: { ast: FilterAst; releasesByVersion: true };
+} {
   const raw = new URL(req.url).searchParams.get(FILTER_PARAM);
   if (raw === null || raw === '') return {};
 
@@ -51,5 +57,6 @@ export function parseFilterParam(req: Request): { filter?: { ast: FilterAst } } 
       'The `filter` parameter is not a valid encoded filter.',
     );
   }
-  return { filter: { ast: decoded.ast } };
+  // A release is named here by version or by id (MOTIR-13923).
+  return { filter: { ast: decoded.ast, releasesByVersion: true } };
 }

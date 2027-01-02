@@ -71,6 +71,8 @@ export interface IssueTreeSectionProps {
   /** Pre-read by the page (the toolbar's filter facets need them up front). */
   workflow: WorkflowDto;
   members: WorkspaceMemberDTO[];
+  /** The rows show each card's release (MOTIR-13923). */
+  releases: boolean;
 }
 
 export async function IssueTreeSection({
@@ -84,6 +86,7 @@ export async function IssueTreeSection({
   page,
   workflow,
   members,
+  releases,
 }: IssueTreeSectionProps) {
   const ctx = service;
   // The reader's addresses (MOTIR-6888): a Visitor's clear-all stays in their view.
@@ -183,6 +186,7 @@ export async function IssueTreeSection({
           pagination={{ total, page: clampedPage, pageSize }}
           workflow={workflow}
           members={members}
+          releases={releases}
         />
       </div>,
     );
@@ -203,6 +207,7 @@ export async function IssueTreeSection({
           rows={toIssueRows(tree, workflow, members, locale, pending, reviews)}
           workflow={workflow}
           members={members}
+          releases={releases}
         />
       </div>,
     );
@@ -242,6 +247,7 @@ export async function IssueTreeSection({
       filter={filter}
       workflow={workflow}
       members={members}
+      releases={releases}
       canEdit={caps.canEdit}
       emptyState={empty}
     />,

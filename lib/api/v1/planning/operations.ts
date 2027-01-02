@@ -1,6 +1,7 @@
 import { z } from 'zod/v4';
 import type { ZodType } from 'zod/v4';
 import { FILTER_PARAM } from '@/lib/filters/ast';
+import { RELEASE_FILTER_NOTE } from '@/lib/api/v1/workItems/filterParam';
 import { meSchema, workspaceSummarySchema } from '@/lib/api/v1/identity/schema';
 import { v1CursorSchema } from '@/lib/api/v1/openapi/envelopes';
 import {
@@ -84,7 +85,8 @@ function filterParameter(): V1Parameter {
     in: 'query',
     required: false,
     description:
-      'A serialised filter expression, in the same grammar the product’s own list views use — never an ad-hoc `?status=&assignee=` axis. An unknown field, operator or value is a 422 naming which.',
+      'A serialised filter expression, in the same grammar the product’s own list views use — never an ad-hoc `?status=&assignee=` axis. An unknown field, operator or value is a 422 naming which. ' +
+      RELEASE_FILTER_NOTE,
     schema: z.string().min(1),
   };
 }

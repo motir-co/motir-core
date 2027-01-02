@@ -27,6 +27,7 @@ import type { SprintDto } from '@/lib/dto/sprints';
 import type { CustomFieldDefinitionDTO } from '@/lib/dto/customFields';
 import type { ComponentDto } from '@/lib/dto/components';
 import type { ProjectFoldersDto } from '@/lib/dto/folders';
+import type { FilterReleasesDto } from '@/lib/dto/releases';
 import type { LabelDto } from '@/lib/dto/labels';
 import type { SavedFilterSummaryDto } from '@/lib/dto/savedFilters';
 
@@ -53,6 +54,8 @@ export interface BoardFilterLookups {
    * Required: a host that left it out would silently hide the Folder field, so
    * the type check catches it instead. */
   folders: ProjectFoldersDto;
+  /** The project’s releases, in the order of the Releases page (MOTIR-13923). */
+  releases: FilterReleasesDto;
   /** Labels the page already resolved (its URL filter's). The section adds the
    * labels a copied saved filter references. */
   referencedLabels: LabelDto[];
@@ -125,6 +128,7 @@ export function useBoardFilterDraft(lookups: BoardFilterLookups): BoardFilterDra
     customFields: lookups.customFields,
     components: lookups.components,
     folders: lookups.folders,
+    releases: lookups.releases,
     referencedLabels,
   });
 
@@ -370,6 +374,7 @@ export function BoardFilterSection({
               customFields={lookups.customFields}
               components={lookups.components}
               folders={lookups.folders}
+              releases={lookups.releases}
               referencedLabels={draft.referencedLabels}
               projectKey={lookups.projectKey}
               host="form"

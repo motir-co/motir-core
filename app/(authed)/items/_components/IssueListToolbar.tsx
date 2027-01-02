@@ -8,6 +8,7 @@ import type { SprintDto } from '@/lib/dto/sprints';
 import type { CustomFieldDefinitionDTO } from '@/lib/dto/customFields';
 import type { ComponentDto } from '@/lib/dto/components';
 import type { ProjectFoldersDto } from '@/lib/dto/folders';
+import type { FilterReleasesDto } from '@/lib/dto/releases';
 import type { LabelDto } from '@/lib/dto/labels';
 import type { Viewer } from '@/app/(authed)/filters/_components/savedFiltersClient';
 import Link from 'next/link';
@@ -60,6 +61,8 @@ export interface IssueListToolbarProps {
   components: ComponentDto[];
   /** The project's folders by path — the builder's Folder field (MOTIR-5378). */
   folders: ProjectFoldersDto;
+  /** The project’s releases, in the order of the Releases page (MOTIR-13923). */
+  releases: FilterReleasesDto;
   referencedLabels: LabelDto[];
   /** Project identifier — the Label editor's autocomplete read (6.1.5) AND
    * the [Saved] dropdown's reads (6.2.3). */
@@ -84,6 +87,7 @@ export async function IssueListToolbar({
   customFields,
   components,
   folders,
+  releases,
   referencedLabels,
   projectKey,
   viewer,
@@ -134,6 +138,7 @@ export async function IssueListToolbar({
         customFields={customFields}
         components={components}
         folders={folders}
+        releases={releases}
         referencedLabels={referencedLabels}
         projectKey={projectKey}
       />

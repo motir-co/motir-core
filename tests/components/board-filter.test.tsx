@@ -125,6 +125,7 @@ function renderControls(
       customFields={[]}
       components={[]}
       folders={opts.folders ?? FOLDERS}
+      releases={{ offered: false, releases: [] }}
       referencedLabels={[]}
       projectKey="BRD"
       viewer={VIEWER}

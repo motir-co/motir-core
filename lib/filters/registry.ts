@@ -73,6 +73,7 @@ export type FilterValueEditorKind =
   | 'label-select'
   | 'component-select'
   | 'folder-select'
+  | 'release-select'
   | 'cf-option-select'
   | 'text'
   | 'number'
@@ -249,6 +250,12 @@ export const FILTER_FIELDS: ReadonlyArray<FilterFieldDef> = [
   // enum none-of rule). Value ids are open folder cuids, stale-checked against
   // the project's folders exactly like labels and components.
   enumField('folder', 'folder-select', { nullable: true }),
+  // The RELEASE field (Story MOTIR-7139 · MOTIR-13923) — the release a card is in
+  // itself, never its parent's or a child's. Nullable: a card in no release is in
+  // "none of" any list. Value ids are open release cuids, stale-checked against the
+  // project's releases exactly like folders. MCP and REST also take a version, which
+  // `filterReleasesById` turns into the id before the filter is read.
+  enumField('release', 'release-select', { nullable: true }),
 ];
 
 const FIELDS_BY_ID: ReadonlyMap<string, FilterFieldDef> = new Map(
@@ -495,6 +502,8 @@ export interface ProjectFilterReferents {
   componentIds: ReadonlySet<string>;
   /** The project's folders the filter names that still exist (MOTIR-5376). */
   folderIds: ReadonlySet<string>;
+  /** The project's releases the filter names that still exist (MOTIR-13923). */
+  releaseIds: ReadonlySet<string>;
 }
 
 export const EMPTY_PROJECT_FILTER_REFERENTS: ProjectFilterReferents = {
@@ -502,6 +511,7 @@ export const EMPTY_PROJECT_FILTER_REFERENTS: ProjectFilterReferents = {
   labelIds: new Set(),
   componentIds: new Set(),
   folderIds: new Set(),
+  releaseIds: new Set(),
 };
 
 /** Why a condition went stale (the per-row notice 6.1.5 renders). */
@@ -520,13 +530,14 @@ export interface ResolvedFilterAst {
 }
 
 /** True when the AST carries any referent-backed condition (label / component
- * / folder / custom field) — the service's "do I need to load referents?" probe. */
+ * / folder / release / custom field) — the service's "do I need to load referents?" probe. */
 export function astHasEpic5Conditions(ast: FilterAst): boolean {
   return ast.conditions.some(
     (c) =>
       c.field === 'lbl' ||
       c.field === 'cmp' ||
       c.field === 'folder' ||
+      c.field === 'release' ||
       customFieldIdOfFilterField(c.field) !== null,
   );
 }
@@ -535,13 +546,14 @@ export function astHasEpic5Conditions(ast: FilterAst): boolean {
  * custom-field definition ids, the string-list values of CF rows (candidate
  * option ids — which are options is only knowable after the definitions
  * load; non-option ids simply resolve to nothing), label ids, component
- * ids, folder ids. */
+ * ids, folder ids, release ids. */
 export interface FilterReferentIds {
   customFieldIds: string[];
   customFieldValueIds: string[];
   labelIds: string[];
   componentIds: string[];
   folderIds: string[];
+  releaseIds: string[];
 }
 
 export function collectFilterReferentIds(ast: FilterAst): FilterReferentIds {
@@ -550,6 +562,7 @@ export function collectFilterReferentIds(ast: FilterAst): FilterReferentIds {
   const labelIds = new Set<string>();
   const componentIds = new Set<string>();
   const folderIds = new Set<string>();
+  const releaseIds = new Set<string>();
   for (const { field, value } of ast.conditions) {
     const values = Array.isArray(value) ? value.filter((v) => typeof v === 'string') : [];
     const cfId = customFieldIdOfFilterField(field);
@@ -562,6 +575,8 @@ export function collectFilterReferentIds(ast: FilterAst): FilterReferentIds {
       for (const v of values) componentIds.add(v);
     } else if (field === 'folder') {
       for (const v of values) folderIds.add(v);
+    } else if (field === 'release') {
+      for (const v of values) releaseIds.add(v);
     }
   }
   return {
@@ -570,11 +585,12 @@ export function collectFilterReferentIds(ast: FilterAst): FilterReferentIds {
     labelIds: [...labelIds],
     componentIds: [...componentIds],
     folderIds: [...folderIds],
+    releaseIds: [...releaseIds],
   };
 }
 
 /** The value ids a resolved enum condition must find among the referents —
- * stale-checked sets only (CF select options, labels, components, folders).
+ * stale-checked sets only (CF select options, labels, components, folders, releases).
  * Open id spaces (members for user-CF / built-in pickers) stay unchecked: a
  * deleted user SetNulls values and simply matches nothing (the 2.5.4 rule). */
 function staleCheckedIdSet(def: FilterFieldDef, referents: ProjectFilterReferents) {
@@ -586,6 +602,7 @@ function staleCheckedIdSet(def: FilterFieldDef, referents: ProjectFilterReferent
   if (def.id === 'lbl') return referents.labelIds;
   if (def.id === 'cmp') return referents.componentIds;
   if (def.id === 'folder') return referents.folderIds;
+  if (def.id === 'release') return referents.releaseIds;
   return undefined;
 }
 

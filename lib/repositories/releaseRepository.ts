@@ -45,6 +45,29 @@ export const releaseRepository = {
     return tx.release.findFirst({ where: { id, projectId, workspaceId } });
   },
 
+  /** The project's releases among the given ids. */
+  async findByIds(
+    ids: readonly string[],
+    projectId: string,
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<Release[]> {
+    if (ids.length === 0) return [];
+    return tx.release.findMany({ where: { id: { in: [...ids] }, projectId, workspaceId } });
+  },
+
+  /** The project's releases among the given versions. */
+  async findByVersions(
+    versions: readonly string[],
+    projectId: string,
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<Release[]> {
+    return tx.release.findMany({
+      where: { version: { in: [...versions] }, projectId, workspaceId },
+    });
+  },
+
   /** Whether the project has a release, in either stage. */
   async existsForProject(
     projectId: string,

@@ -15732,5 +15732,8 @@
   "releases.delete.gotCards": "Nothing was deleted. This release got items while this question was open.",
   "releases.delete.nothingDeleted": "Nothing was deleted.",
   "releases.delete.targetGoneNext": "The release you chose was deleted. The next open release is {next}, on {date}.",
-  "releases.delete.targetGone": "The release you chose was deleted. No other release is open."
+  "releases.delete.targetGone": "The release you chose was deleted. No other release is open.",
+  "issueViews.advancedFieldRelease": "Release",
+  "settings.board.storedFilter.staleRowRelease": "Condition {n} · {field}: a release that was deleted",
+  "boards.headerFilter.staleTooltipRelease": "This release was deleted, so this condition matches nothing."
 }

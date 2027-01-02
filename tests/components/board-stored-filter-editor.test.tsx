@@ -43,6 +43,7 @@ const LOOKUPS: BoardStoredFilterLookups = {
     },
   ],
   components: [],
+  releases: { offered: false, releases: [] },
   // The project's folders (MOTIR-11669): "Done" and a folder inside it.
   folders: {
     truncated: false,

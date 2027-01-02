@@ -446,6 +446,7 @@ const LOOKUPS: BoardFilterLookups = {
   sprints: [],
   customFields: [],
   components: [],
+  releases: { offered: false, releases: [] },
   // The project's folders (MOTIR-11667): a root and a folder inside it.
   folders: {
     truncated: false,

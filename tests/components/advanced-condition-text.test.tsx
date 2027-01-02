@@ -73,6 +73,7 @@ const LOOKUPS: AdvancedConditionTextLookups = {
     folders: [{ id: 'fld-a', parentFolderId: null, name: 'B', position: 'a0', path: ['A', 'B'] }],
     truncated: false,
   },
+  releases: { offered: true, releases: [{ id: 'rel-1', version: '1.4.0' }] },
   referencedLabels: [{ id: 'lab-mobile', name: 'mobile' }],
 };
 
@@ -136,11 +137,15 @@ describe('useAdvancedConditionText', () => {
         c('lbl', 'is_any_of', ['lab-mobile', 'lab-gone']),
         c('cmp', 'is_any_of', ['cmp-api', 'cmp-gone']),
         c('folder', 'is_any_of', ['fld-a', 'fld-gone']),
+        c('release', 'is_none_of', ['rel-1', 'rel-gone']),
+        c('release', 'is_empty', null),
       ]),
     ).toEqual([
       'Label is any of mobile, Unknown value',
       'Component is any of API, Unknown value',
       'Folder is any of A ▸ B, Unknown value',
+      'Release is none of 1.4.0, Unknown value',
+      'Release is empty',
     ]);
   });
 

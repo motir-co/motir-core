@@ -44,6 +44,8 @@ export interface IssueRowData {
   /** The raw workflow status KEY (not the label) — what the inline StatusPicker
    *  edits + `changeStatusAction` commits (2.5.5); `statusLabel` is its display. */
   status: string;
+  /** The version of the card's own release; null for none (MOTIR-13923). */
+  release?: string | null;
   /** Human status label (workflow label, or the raw key as a fallback). */
   statusLabel: string;
   /**
@@ -196,6 +198,7 @@ function shapeRowData(
     ...(item.childrenHidden ? { childrenHidden: true } : {}),
     type: item.type,
     status: item.status,
+    release: item.release?.version ?? null,
     statusLabel: status?.label ?? item.status,
     statusCategory: status?.category ?? null,
     ciState: item.ciState,

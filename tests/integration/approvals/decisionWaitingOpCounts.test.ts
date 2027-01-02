@@ -167,6 +167,7 @@ async function listOps() {
       page: 1,
       workflow,
       members: [],
+      releases: false,
     }),
   );
 }

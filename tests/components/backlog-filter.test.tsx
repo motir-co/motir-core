@@ -123,6 +123,7 @@ function renderControls(
         customFields={[]}
         components={[]}
         folders={opts.folders ?? FOLDERS}
+        releases={{ offered: false, releases: [] }}
         referencedLabels={[]}
         projectKey="BKL"
         viewer={VIEWER}
@@ -288,6 +289,7 @@ describe('BacklogAppliedFilterBar — Folder chips by path (MOTIR-11668)', () =>
           customFields={[]}
           components={[]}
           folders={folders}
+          releases={{ offered: false, releases: [] }}
           referencedLabels={[]}
         />
       </ToastProvider>,

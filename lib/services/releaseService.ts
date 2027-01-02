@@ -1,5 +1,10 @@
 import type { Prisma, Release } from '@/generated/prisma/client';
-import type { CreateReleaseInput, ProjectReleaseDto, UpdateReleaseInput } from '@/lib/dto/releases';
+import type {
+  CreateReleaseInput,
+  FilterReleasesDto,
+  ProjectReleaseDto,
+  UpdateReleaseInput,
+} from '@/lib/dto/releases';
 import { toProjectReleaseDto } from '@/lib/mappers/releaseMappers';
 import { PRISMA_UNIQUE_VIOLATION } from '@/lib/prisma/uniqueViolation';
 import { ProjectNotFoundError } from '@/lib/projects/errors';
@@ -26,6 +31,7 @@ import {
   type TransactionBudget,
   type WorkspaceContext,
 } from '@/lib/workspaces/context';
+import type { ServiceContext } from '@/lib/workItems/serviceContext';
 
 /**
  * A live project's RELEASES (Story MOTIR-7138 · MOTIR-13852): the one place they are read
@@ -155,20 +161,47 @@ async function claimingVersion(
   }
 }
 
+/** The planned ones first, soonest first, then the released ones, latest first. */
+const inListOrder = (rows: Release[]): Release[] => [
+  ...rows.filter((row) => row.stage === 'planned'),
+  ...rows.filter((row) => row.stage === 'released').reverse(),
+];
+
 export const releaseService = {
-  /**
-   * The project's releases as a person reads them: the planned ones first, soonest first,
-   * then the released ones, latest first.
-   */
+  /** The project's releases as a person reads them. */
   async listReleases(at: Keyed): Promise<ProjectReleaseDto[]> {
     const rows = await withWorkspaceContext(at.ctx, async (tx) => {
       const projectId = await browsableProjectId(at, tx);
       await assertLive(projectId, at.key, tx);
       return releaseRepository.listByProject(projectId, at.ctx.workspaceId, tx);
     });
-    const planned = rows.filter((row) => row.stage === 'planned');
-    const released = rows.filter((row) => row.stage === 'released').reverse();
-    return [...planned, ...released].map(toProjectReleaseDto);
+    return inListOrder(rows).map(toProjectReleaseDto);
+  },
+
+  /**
+   * The releases a project's filters offer, and name where a filter is shown as text
+   * (MOTIR-13923). A project that is not live has none, which is an answer and no refusal.
+   * `offer: false` names them without offering them.
+   */
+  async listForFilter({
+    projectId,
+    ctx,
+    offer = true,
+  }: {
+    projectId: string;
+    ctx: ServiceContext;
+    offer?: boolean;
+  }): Promise<FilterReleasesDto> {
+    return withWorkspaceContext(ctx, async (tx) => {
+      await projectAccessService.assertPermission(projectId, ctx, 'project:browse', tx);
+      const project = await projectRepository.findPhase(projectId, tx);
+      if (project?.phase !== 'live') return { offered: false, releases: [] };
+      const rows = await releaseRepository.listByProject(projectId, ctx.workspaceId, tx);
+      return {
+        offered: offer,
+        releases: inListOrder(rows).map(({ id, version }) => ({ id, version })),
+      };
+    });
   },
 
   /** With a caller's `tx`, which must come from `withWorkspaceContext` with the same `ctx`. */

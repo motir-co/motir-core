@@ -41,6 +41,8 @@ import { projectRepository } from '@/lib/repositories/projectRepository';
 import { promoteIfCiAlreadyGreen } from './ciPromotion';
 import { currentHeadsOf } from './releaseHold';
 import { askAgainWithoutTheHold, assertRunStartedAfterTheHold } from './releaseHoldEnd';
+import { filterReleasesById } from '@/lib/services/releaseFilter';
+import { releaseRepository } from '@/lib/repositories/releaseRepository';
 import { readCardReleases, releaseFieldOf, type CardReleases } from '@/lib/services/cardReleases';
 import { repoSetCompletionService } from './repoSetCompletionService';
 import {
@@ -1124,11 +1126,10 @@ export async function loadFilterReferents(
 ): Promise<ProjectFilterReferents | undefined> {
   if (!astHasEpic5Conditions(ast)) return undefined;
   const ids = collectFilterReferentIds(ast);
-  // Five reads of five policy-gated tables, resolved together to decorate ONE
-  // filter — so they share one bound transaction rather than five.
-  const { definitions, options, labels, components, folders } = await withWorkspaceServiceContext(
-    workspaceId,
-    async (tx) => ({
+  // Six reads of six policy-gated tables, resolved together to decorate ONE
+  // filter — so they share one bound transaction rather than six.
+  const { definitions, options, labels, components, folders, releases } =
+    await withWorkspaceServiceContext(workspaceId, async (tx) => ({
       definitions:
         ids.customFieldIds.length > 0
           ? await customFieldDefinitionRepository.listByProject(projectId, workspaceId, tx)
@@ -1144,8 +1145,8 @@ export async function loadFilterReferents(
       // The Folder field's value ids (MOTIR-5376) — bounded by the ids the
       // filter names (empty input reads nothing).
       folders: await folderRepository.findByIds(ids.folderIds, tx),
-    }),
-  );
+      releases: await releaseRepository.findByIds(ids.releaseIds, projectId, workspaceId, tx),
+    }));
 
   const customFields = new Map<string, ProjectFilterCustomField>();
   for (const def of definitions) {
@@ -1171,7 +1172,24 @@ export async function loadFilterReferents(
         .filter((f) => f.projectId === projectId && f.workspaceId === workspaceId)
         .map((f) => f.id),
     ),
+    releaseIds: new Set(releases.map((r) => r.id)),
   };
+}
+
+/** What the project's lists of cards are narrowed by, and their count with them. */
+async function readListFilter(
+  projectId: string,
+  workspaceId: string,
+  filter: ProjectTreeFilter = {},
+): Promise<ReturnType<typeof buildRepoFilter>> {
+  if (!filter.ast) return buildRepoFilter(filter);
+  const ast = filter.releasesByVersion
+    ? await filterReleasesById(filter.ast, projectId, workspaceId)
+    : filter.ast;
+  return buildRepoFilter(
+    { ...filter, ast },
+    await loadFilterReferents(projectId, workspaceId, ast),
+  );
 }
 
 /**
@@ -6162,10 +6180,7 @@ export const workItemsService = {
     const opened = await openCollectionRead(projectId, ctx);
     const project = { workspaceId: opened.workspaceId };
 
-    const referents = params.filter?.ast
-      ? await loadFilterReferents(projectId, project.workspaceId, params.filter.ast)
-      : undefined;
-    const built = buildRepoFilter(params.filter ?? {}, referents);
+    const built = await readListFilter(projectId, project.workspaceId, params.filter);
     const repoFilter = opened.excludeIds ? { ...built, excludeIds: opened.excludeIds } : built;
     const pageSize = clampIssuePageSize(params.pageSize);
 
@@ -6257,10 +6272,7 @@ export const workItemsService = {
     // The SAME referent resolution + filter build the List does, so a label /
     // component / custom-field condition resolves identically — and a STALE
     // referent still compiles to match-nothing rather than erroring.
-    const referents = params.filter?.ast
-      ? await loadFilterReferents(projectId, project.workspaceId, params.filter.ast)
-      : undefined;
-    const repoFilter = buildRepoFilter(params.filter ?? {}, referents);
+    const repoFilter = await readListFilter(projectId, project.workspaceId, params.filter);
 
     const limit = clampV1PageLimit(params.limit);
     const rows = await withWorkspaceServiceContext(project.workspaceId, (tx) =>
@@ -6314,10 +6326,7 @@ export const workItemsService = {
     }
     await projectAccessService.assertCanBrowse(projectId, ctx);
 
-    const referents = params.filter?.ast
-      ? await loadFilterReferents(projectId, project.workspaceId, params.filter.ast)
-      : undefined;
-    const repoFilter = buildRepoFilter(params.filter ?? {}, referents);
+    const repoFilter = await readListFilter(projectId, project.workspaceId, params.filter);
 
     return withWorkspaceServiceContext(project.workspaceId, (tx) =>
       workItemRepository.countProjectIssues(projectId, project.workspaceId, repoFilter, tx),

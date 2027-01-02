@@ -96,6 +96,14 @@ export interface ReleasePageDto {
   pageSize: number;
 }
 
+/** The project's releases as its filters offer and name them (MOTIR-13923). */
+export interface FilterReleasesDto {
+  /** Whether a filter may be built on them: a live project's, for its members. */
+  offered: boolean;
+  /** All of them, in the order of the Releases page. */
+  releases: Array<Pick<ProjectReleaseDto, 'id' | 'version'>>;
+}
+
 /** What a create sends. */
 export interface CreateReleaseInput {
   version: string;

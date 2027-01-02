@@ -7,6 +7,7 @@ import {
   Folder,
   Info,
   Plus,
+  PackageCheck,
   Tag,
   TriangleAlert,
   X,
@@ -44,6 +45,7 @@ import type { SprintDto } from '@/lib/dto/sprints';
 import type { CustomFieldDefinitionDTO } from '@/lib/dto/customFields';
 import type { ComponentDto } from '@/lib/dto/components';
 import type { ProjectFoldersDto } from '@/lib/dto/folders';
+import type { FilterReleasesDto } from '@/lib/dto/releases';
 import type { LabelDto } from '@/lib/dto/labels';
 import { cn } from '@/lib/utils/cn';
 import { AdvancedFilterValueEditor } from './AdvancedFilterValueEditor';
@@ -112,6 +114,9 @@ function fieldIcon(def: FilterFieldDef): ReactNode | undefined {
   if (def.id === 'folder') {
     return <Folder className="h-4 w-4 text-(--el-text-muted)" aria-hidden />;
   }
+  if (def.id === 'release') {
+    return <PackageCheck className="h-4 w-4 text-(--el-text-muted)" aria-hidden />;
+  }
   return undefined;
 }
 
@@ -138,12 +143,15 @@ export function useFilterConditionModel(args: {
    * offers no Folder field, rather than one with nothing to pick, so a host
    * without a project's folder list cannot offer a field it cannot fill. */
   folders?: ProjectFoldersDto;
+  /** The project’s releases, in the order of the Releases page (MOTIR-13923). */
+  releases?: FilterReleasesDto;
   referencedLabels: LabelDto[];
   fields?: FilterFieldDef[];
 }): FilterConditionModel {
-  const { ast, customFields, components, folders, referencedLabels, fields } = args;
+  const { ast, customFields, components, folders, releases, referencedLabels, fields } = args;
 
   const offersFolders = folders !== undefined;
+  const offersReleases = releases?.offered === true;
   const menuFields = useMemo(
     () =>
       advancedBuilderFields(
@@ -151,8 +159,10 @@ export function useFilterConditionModel(args: {
           buildAdvancedFilterFieldDefs(
             customFields.map((f) => ({ id: f.id, fieldType: f.fieldType })),
           ),
-      ).filter((def) => offersFolders || def.id !== 'folder'),
-    [fields, customFields, offersFolders],
+      ).filter(
+        (def) => (offersFolders || def.id !== 'folder') && (offersReleases || def.id !== 'release'),
+      ),
+    [fields, customFields, offersFolders, offersReleases],
   );
 
   const dynamicLabels = useMemo<DynamicFieldLabels>(
@@ -175,8 +185,9 @@ export function useFilterConditionModel(args: {
         // window would flag a real folder past the cap.
         folderIds:
           folders && !folders.truncated ? new Set(folders.folders.map((f) => f.id)) : undefined,
+        releaseIds: new Set(releases?.releases.map((r) => r.id)),
       }),
-    [ast, customFields, referencedLabels, components, folders],
+    [ast, customFields, referencedLabels, components, folders, releases],
   );
 
   const resolveDef = useMemo(
@@ -202,6 +213,8 @@ export interface FilterConditionBuilderProps {
   components: ComponentDto[];
   /** The project's folders — the Folder row's value editor (MOTIR-5378). */
   folders?: ProjectFoldersDto;
+  /** The project’s releases, in the order of the Releases page (MOTIR-13923). */
+  releases?: FilterReleasesDto;
   referencedLabels: LabelDto[];
   projectKey: string;
   /** Hide the combinator sentence when a single-or-empty group makes it noise
@@ -231,6 +244,7 @@ export function FilterConditionBuilder({
   customFields,
   components,
   folders,
+  releases,
   referencedLabels,
   projectKey,
   showCombinator = true,
@@ -382,6 +396,7 @@ export function FilterConditionBuilder({
               customFields={customFields}
               components={components}
               folders={folders}
+              releases={releases}
               referencedLabels={referencedLabels}
               projectKey={projectKey}
               staleValueIds={stale.staleValueIds}

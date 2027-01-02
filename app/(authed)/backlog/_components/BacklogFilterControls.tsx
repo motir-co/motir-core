@@ -10,6 +10,7 @@ import type { SprintDto } from '@/lib/dto/sprints';
 import type { CustomFieldDefinitionDTO } from '@/lib/dto/customFields';
 import type { ComponentDto } from '@/lib/dto/components';
 import type { ProjectFoldersDto } from '@/lib/dto/folders';
+import type { FilterReleasesDto } from '@/lib/dto/releases';
 import type { LabelDto } from '@/lib/dto/labels';
 import type { Viewer } from '@/app/(authed)/filters/_components/savedFiltersClient';
 import { buildBacklogFilterHref } from '@/lib/backlog/backlogFilterHref';
@@ -45,6 +46,8 @@ export interface BacklogFilterControlsProps {
   /** The project's folders by path (MOTIR-11668) — the Advanced builder's Folder field. Required, so a
    * backlog host cannot silently drop it. */
   folders: ProjectFoldersDto;
+  /** The project’s releases, in the order of the Releases page (MOTIR-13923). */
+  releases: FilterReleasesDto;
   referencedLabels: LabelDto[];
   projectKey: string;
   viewer: Viewer;
@@ -59,6 +62,7 @@ export function BacklogFilterControls({
   customFields,
   components,
   folders,
+  releases,
   referencedLabels,
   projectKey,
   viewer,
@@ -90,6 +94,7 @@ export function BacklogFilterControls({
         customFields={customFields}
         components={components}
         folders={folders}
+        releases={releases}
         referencedLabels={referencedLabels}
         projectKey={projectKey}
         buildHref={buildHref}

@@ -16,6 +16,7 @@ import type { SprintDto } from '@/lib/dto/sprints';
 import type { CustomFieldDefinitionDTO } from '@/lib/dto/customFields';
 import type { ComponentDto } from '@/lib/dto/components';
 import type { ProjectFoldersDto } from '@/lib/dto/folders';
+import type { FilterReleasesDto } from '@/lib/dto/releases';
 import type { LabelDto } from '@/lib/dto/labels';
 import {
   advancedFieldLabel,
@@ -46,6 +47,8 @@ export interface AdvancedConditionTextLookups {
   /** The project's folders — a Folder value names each by its path (MOTIR-5378).
    * Absent on a host that loads none, where an id renders as itself. */
   folders?: ProjectFoldersDto;
+  /** The project’s releases, in the order of the Releases page (MOTIR-13923). */
+  releases?: FilterReleasesDto;
   referencedLabels: LabelDto[];
 }
 
@@ -67,6 +70,7 @@ export function useAdvancedConditionText({
   customFields,
   components,
   folders,
+  releases,
   referencedLabels,
 }: AdvancedConditionTextLookups): AdvancedConditionText {
   const t = useTranslations('issueViews');
@@ -87,6 +91,10 @@ export function useAdvancedConditionText({
   const folderPathsById = useMemo(
     () => (folders ? new Map(folders.folders.map((f) => [f.id, f.path.join(' ▸ ')])) : null),
     [folders],
+  );
+  const versionsById = useMemo(
+    () => new Map(releases?.releases.map(({ id, version }) => [id, version])),
+    [releases],
   );
   const labelsById = useMemo(
     () => new Map(referencedLabels.map((l) => [l.id, l.name])),
@@ -150,6 +158,8 @@ export function useAdvancedConditionText({
         return labelsById.get(id) ?? t('advancedStaleValue');
       case 'cmp':
         return componentsById.get(id) ?? t('advancedStaleValue');
+      case 'release':
+        return versionsById.get(id) ?? t('advancedStaleValue');
       case 'folder': {
         const path = folderPathsById?.get(id);
         if (path !== undefined) return path;

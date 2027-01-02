@@ -1,5 +1,6 @@
 import { z } from 'zod/v4';
 import { FILTER_PARAM } from '@/lib/filters/ast';
+import { RELEASE_FILTER_NOTE } from '@/lib/api/v1/workItems/filterParam';
 import { v1CursorSchema } from '@/lib/api/v1/openapi/envelopes';
 import { defineOperation, type V1Operation } from '@/lib/api/v1/openapi/operation';
 import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from '@/lib/api/v1/pagination';
@@ -114,7 +115,8 @@ export const WORK_ITEM_OPERATIONS: readonly V1Operation[] = [
         in: 'query',
         required: false,
         description:
-          'A serialised filter expression, in the same form the product’s own list views use. An unknown field, operator or value is a 422 naming which.',
+          'A serialised filter expression, in the same form the product’s own list views use. An unknown field, operator or value is a 422 naming which. ' +
+          RELEASE_FILTER_NOTE,
         schema: z.string().min(1),
       },
     ],
@@ -146,7 +148,8 @@ export const WORK_ITEM_OPERATIONS: readonly V1Operation[] = [
         in: 'query',
         required: false,
         description:
-          'A serialised filter expression, in the same form the collection takes. Omit to count every work item in the project. An unknown field, operator or value is a 422 naming which.',
+          'A serialised filter expression, in the same form the collection takes. Omit to count every work item in the project. An unknown field, operator or value is a 422 naming which. ' +
+          RELEASE_FILTER_NOTE,
         schema: z.string().min(1),
       },
     ],

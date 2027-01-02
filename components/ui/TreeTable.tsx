@@ -62,10 +62,11 @@ export interface TreeTableColumn<Row> {
   /** Render the cell body for a row. */
   cell: (row: Row) => ReactNode;
   /**
-   * Fixed pixel width. Omit for the flexible tree column (there must be exactly
-   * one flexible column — the first/tree column by convention).
+   * Fixed width: pixels, or a CSS length such as a `var(--…)` the table's `layout`
+   * sets. Omit for the flexible tree column (there must be exactly one flexible
+   * column — the first/tree column by convention).
    */
-  width?: number;
+  width?: number | string;
   /** Right-align the cell + header (for the trailing meta columns if wanted). */
   align?: 'start' | 'end';
   /**
@@ -112,6 +113,22 @@ export interface TreeTableSelection<Row> {
   columnLabel: string;
   stateLabels: { checked: string; unchecked: string };
 }
+
+/** The classes that space a table out. */
+export interface TreeTableLayout {
+  /** On the panel, for a container the widths can follow. */
+  panel?: string;
+  /** On the grid inside it, where `var(--…)` column widths are set. */
+  grid?: string;
+  /** On every row and the heading row: the gap between columns and the space at the end. */
+  row: string;
+}
+
+const DEFAULT_LAYOUT: TreeTableLayout = { row: 'gap-x-4 pr-7' };
+
+/** The grid track of a column that does not flex. */
+export const trackOf = (width: number | string | undefined): string =>
+  typeof width === 'number' ? `${width}px` : (width ?? 'max-content');
 
 export interface TreeTableProps<Row> {
   /** The accessible name of the grid (e.g. "Issues"). */
@@ -164,6 +181,7 @@ export interface TreeTableProps<Row> {
   flexMin?: string;
   /** Rows can be ticked. Omit it for a tree without a selection, which has no tick track. */
   selection?: TreeTableSelection<Row> | undefined;
+  layout?: TreeTableLayout;
   /** Extra classes on the outer container. */
   className?: string;
 }
@@ -255,6 +273,7 @@ export function TreeTable<Row>({
   getScrollElement,
   flexMin = '0',
   selection,
+  layout = DEFAULT_LAYOUT,
   className,
 }: TreeTableProps<Row>) {
   const isControlled = expandedIds !== undefined;
@@ -493,7 +512,7 @@ export function TreeTable<Row>({
   const gridTemplate = [
     ...(selection ? [SELECTION_TRACK] : []),
     `minmax(${flexMin},1fr)`,
-    ...restColumns.map((c) => (c.width ? `${c.width}px` : 'max-content')),
+    ...restColumns.map((c) => trackOf(c.width)),
   ].join(' ');
 
   return (
@@ -509,6 +528,7 @@ export function TreeTable<Row>({
       data-surface="card"
       className={cn(
         'overflow-hidden rounded-(--radius-card) border border-(--el-border)',
+        layout.panel,
         className,
       )}
     >
@@ -516,7 +536,7 @@ export function TreeTable<Row>({
         role="treegrid"
         aria-label={label}
         aria-multiselectable={selection ? true : undefined}
-        className="w-full text-sm"
+        className={cn('w-full text-sm', layout.grid)}
       >
         {/* Header */}
         <div role="rowgroup">
@@ -525,7 +545,10 @@ export function TreeTable<Row>({
             // A MINIMUM height: a header label longer than its fixed track (a
             // translated "Osoba odpowiedzialna") wraps at a word boundary and
             // grows the band instead of being cut off (MOTIR-7759).
-            className="sticky top-0 z-20 grid items-center gap-x-4 border-b border-(--el-border) bg-(--el-surface-soft) py-1 pr-7 pl-4"
+            className={cn(
+              'sticky top-0 z-20 grid items-center border-b border-(--el-border) bg-(--el-surface-soft) py-1 pl-4',
+              layout.row,
+            )}
             style={{ gridTemplateColumns: gridTemplate, minHeight: ROW_PX }}
           >
             {selection ? (
@@ -588,7 +611,8 @@ export function TreeTable<Row>({
                     !href && onRowActivate ? () => onRowActivate(row.id, row.data) : undefined
                   }
                   className={cn(
-                    'group relative grid items-center gap-x-4 border-b border-(--el-border) pr-7 pl-4 hover:bg-(--el-surface) focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:outline-none focus-visible:-outline-offset-2',
+                    'group relative grid items-center border-b border-(--el-border) pl-4 hover:bg-(--el-surface) focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:outline-none focus-visible:-outline-offset-2',
+                    layout.row,
                     // Strip the trailing border only when EVERY row renders — a
                     // windowed slice's last DOM row usually has rows below it.
                     !windowing && 'last:border-b-0',

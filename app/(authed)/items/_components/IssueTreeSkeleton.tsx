@@ -21,7 +21,7 @@
 // `flat` (the List view) drops the per-row indent + the chevron slot — the one
 // delta between the Tree skeleton and the List skeleton (the List is un-nested).
 // It is a delta INSIDE the Title cell, not a track: both variants stand in for
-// tables built from the same EIGHT columns, so both emit the same grid.
+// tables built from the same columns, so both emit the same grid.
 // (Nine until MOTIR-4258 removed the 76px Actions cell. Note which way the
 // derivation cut this time: a column LEAVING is the same sweep failure as one
 // arriving, and it cost nothing here because the template is derived rather
@@ -31,8 +31,8 @@ import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { SELECTION_TRACK } from '@/components/ui/TreeTable';
 import { cn } from '@/lib/utils/cn';
-import { ISSUE_TITLE_MIN_TRACK } from '@/lib/issues/issueListView';
 import { buildIssueColumns, type IssueColumn } from './issueColumns';
+import { issueGridTemplate, issueTableLayout } from './issueTableLayout';
 
 const ROWS = [0, 1, 2, 3, 4, 5, 6, 7];
 // Indent (px) per row — echoes the mockup's depth-varied shimmer.
@@ -131,36 +131,39 @@ function ShimmerCell({
 export function IssueTreeSkeleton({
   flat = false,
   selectable = false,
+  releases = false,
 }: {
   flat?: boolean;
   /** The table it stands in for has a tick track. */
   selectable?: boolean;
+  /** The table it stands in for has the Release column. */
+  releases?: boolean;
 } = {}) {
   const t = useTranslations();
-  const columns = buildIssueColumns(t);
+  const columns = buildIssueColumns(t, { releases });
+  const layout = issueTableLayout(releases);
   // Byte-for-byte the expression both IssueListTable and TreeTable build their
   // template from: the Title column flexes, floored at ISSUE_TITLE_MIN_TRACK so
   // it can't collapse into its neighbour under width pressure (bug MOTIR-1307);
   // every other column takes its registered fixed width.
-  const gridTemplate = [
-    ...(selectable ? [SELECTION_TRACK] : []),
-    `minmax(${ISSUE_TITLE_MIN_TRACK},1fr)`,
-    ...columns.slice(1).map((c) => (c.width ? `${c.width}px` : 'max-content')),
-  ].join(' ');
+  const gridTemplate = issueGridTemplate(columns, selectable ? SELECTION_TRACK : undefined);
 
   return (
     <div
-      className="overflow-hidden rounded-(--radius-card) border border-(--el-border)"
+      className={cn(
+        'overflow-hidden rounded-(--radius-card) border border-(--el-border)',
+        layout.panel,
+      )}
       aria-hidden
       data-testid="issue-tree-skeleton"
     >
-      <div className="w-full animate-pulse text-sm">
-        {/* Header — the registry's labels, in the registry's order. A column
-        with no `sortColumn` has no visible caption in either real table, so it
-        has none here either. No column declares that today (MOTIR-4258 removed
-        the trailing actions cell, which was the only one). */}
+      <div className={cn('w-full animate-pulse text-sm', layout.grid)}>
+        {/* Header — the registry's labels, in the registry's order. */}
         <div
-          className="grid items-center gap-x-4 border-b border-(--el-border) bg-(--el-surface-soft) pr-7 pl-4"
+          className={cn(
+            'grid items-center border-b border-(--el-border) bg-(--el-surface-soft) pl-4',
+            layout.row,
+          )}
           style={{ gridTemplateColumns: gridTemplate, height: 40 }}
         >
           {selectable ? <span /> : null}
@@ -172,7 +175,7 @@ export function IssueTreeSkeleton({
                 col.align === 'end' && 'text-right',
               )}
             >
-              {col.sortColumn ? col.header : <span className="sr-only">{col.header}</span>}
+              {col.header}
             </span>
           ))}
         </div>
@@ -181,7 +184,10 @@ export function IssueTreeSkeleton({
         {ROWS.map((i) => (
           <div
             key={i}
-            className="grid items-center gap-x-4 border-b border-(--el-border) pr-7 pl-4 last:border-b-0"
+            className={cn(
+              'grid items-center border-b border-(--el-border) pl-4 last:border-b-0',
+              layout.row,
+            )}
             style={{ gridTemplateColumns: gridTemplate, height: 40 }}
           >
             {selectable ? (

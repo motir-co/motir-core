@@ -13,6 +13,7 @@ import { sprintsService } from '@/lib/services/sprintsService';
 import { customFieldsService } from '@/lib/services/customFieldsService';
 import { componentsService } from '@/lib/services/componentsService';
 import { foldersService } from '@/lib/services/foldersService';
+import { releaseService } from '@/lib/services/releaseService';
 import { labelsService } from '@/lib/services/labelsService';
 import { NoAccessState } from '@/components/projects/NoAccessState';
 import { AdvancedFilterProvider } from './_components/AdvancedFilterContext';
@@ -132,6 +133,7 @@ export default async function ItemsView({
     customFields,
     components,
     folders,
+    releases,
     referencedLabels,
     archivedCount,
     titleTranslation,
@@ -151,6 +153,11 @@ export default async function ItemsView({
     // The builder's Folder field (Story MOTIR-5309 · MOTIR-5378) — the same
     // browse-gated read the folder picker uses, bounded at FOLDER_PICKER_MAX.
     foldersService.listProjectFolders({ projectId: ctx.projectId }, wsCtx),
+    releaseService.listForFilter({
+      projectId: ctx.projectId,
+      ctx: wsCtx,
+      offer: ctx.visitor === null,
+    }),
     labelsService.resolveByIds(ctx.project.identifier, referencedLabelIds, wsCtx),
     // The [Archived] entry-point's count badge (Story 2.9 · Subtask 2.9.3) —
     // a cheap COUNT(*) of the project's archived items.
@@ -166,11 +173,14 @@ export default async function ItemsView({
 
   // Who may tick cards (MOTIR-13917), decided here so a tick never appears and goes: the
   // one thing a selection can change is a card's release, which a live project has.
-  const selectable = !ctx.visitor && ctx.project.phase === 'live' && held.has('work_item:edit');
+  const showReleases = !ctx.visitor && ctx.project.phase === 'live';
+  const selectable = showReleases && held.has('work_item:edit');
   const table = (
     <Suspense
       key={`${ctx.projectId}:${view}:${serializeSort(sort)}:${JSON.stringify(filter)}:${page}`}
-      fallback={<IssueTreeSkeleton flat={view === 'list'} selectable={selectable} />}
+      fallback={
+        <IssueTreeSkeleton flat={view === 'list'} selectable={selectable} releases={showReleases} />
+      }
     >
       <IssueTreeSection
         projectId={ctx.projectId}
@@ -183,6 +193,7 @@ export default async function ItemsView({
         page={page}
         workflow={workflow}
         members={members}
+        releases={showReleases}
       />
     </Suspense>
   );
@@ -220,6 +231,7 @@ export default async function ItemsView({
                   customFields={customFields}
                   components={components}
                   folders={folders}
+                  releases={releases}
                   referencedLabels={referencedLabels}
                   projectKey={ctx.project.identifier}
                   viewer={viewer}
@@ -257,6 +269,7 @@ export default async function ItemsView({
                     customFields={customFields}
                     components={components}
                     folders={folders}
+                    releases={releases}
                     referencedLabels={referencedLabels}
                   />
                 ) : null}

@@ -123,7 +123,7 @@ describe('/items row — the ⋯ actions menu is gone', () => {
   it('the column builder declares no `actions` column, and Status is last', () => {
     // The columns are shared by BOTH views (the flat List and the nested Tree),
     // so asserting the builder covers the Tree without mounting it.
-    const columns = buildIssueColumns(((key: string) => key) as never);
+    const columns = buildIssueColumns(((key: string) => key) as never, { releases: true });
     expect(columns.map((c) => c.key)).not.toContain('actions');
     expect(columns.at(-1)?.key).toBe('status');
   });

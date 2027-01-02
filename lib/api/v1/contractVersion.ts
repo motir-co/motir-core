@@ -1432,5 +1432,15 @@
  *
  *   ⚠️ RE-READ ON `origin/main` BEFORE MERGE: this claims `1.100.0` after `1.99.0` above. If a
  *   sibling has taken it since, RENUMBER this entry.
+ *
+ * - `1.101.0` — MOTIR-13923 adds the field `release` to the `filter` of the work-item
+ *   collection and its count, and of every other collection that takes the filter:
+ *   `is_any_of` / `is_none_of` with a list of releases, each by version or by id, and
+ *   `is_empty` / `is_not_empty`.
+ *
+ *   Additive: a new field in an existing request parameter.
+ *
+ *   ⚠️ RE-READ ON `origin/main` BEFORE MERGE: this claims `1.101.0` after `1.100.0` above. If a
+ *   sibling has taken it since, RENUMBER this entry.
  */
-export const V1_CONTRACT_VERSION = '1.100.0';
+export const V1_CONTRACT_VERSION = '1.101.0';

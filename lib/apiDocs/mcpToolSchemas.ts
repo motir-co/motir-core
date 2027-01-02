@@ -3820,7 +3820,7 @@ export const MCP_TOOL_INPUT_SCHEMAS: Record<keyof typeof TOOL_PERMISSIONS, McpTo
                 field: {
                   type: 'string',
                   description:
-                    'Field id: a built-in (kind, status, ciState, fixReason, priority, type, difficulty, obsolescence, assignee, reporter, sprint, text, created, updated, due, storyPoints, estimate), a label/component (lbl, cmp), a folder (folder — matches the item’s own folder, else its root ancestor’s, including folders inside the chosen ones), or a custom field (cf:<fieldId>).',
+                    'Field id: a built-in (kind, status, ciState, fixReason, priority, type, difficulty, obsolescence, assignee, reporter, sprint, text, created, updated, due, storyPoints, estimate), a label/component (lbl, cmp), a folder (folder — matches the item’s own folder, else its root ancestor’s, including folders inside the chosen ones), a release (release — the item’s own release, each given by its version or its id, mixed as you like; is_any_of, is_none_of, is_empty or is_not_empty), or a custom field (cf:<fieldId>).',
                 },
                 operator: {
                   type: 'string',

@@ -10,6 +10,7 @@ import { sprintsService } from '@/lib/services/sprintsService';
 import { customFieldsService } from '@/lib/services/customFieldsService';
 import { componentsService } from '@/lib/services/componentsService';
 import { foldersService } from '@/lib/services/foldersService';
+import { releaseService } from '@/lib/services/releaseService';
 import { labelsService } from '@/lib/services/labelsService';
 import { automationRulesService } from '@/lib/services/automationRulesService';
 import { collectFilterReferentIds } from '@/lib/filters/registry';
@@ -127,17 +128,26 @@ async function AutomationPaneBody({
     ),
   ];
 
-  const [workflow, members, sprints, customFields, components, folders, referencedLabels] =
-    await allSettledOrThrow([
-      workflowsService.getWorkflow(projectId, wsCtx.workspaceId),
-      assignableMembersService.list({ projectId, accessMode, ctx: wsCtx }),
-      sprintsService.listByProject(projectId, wsCtx),
-      customFieldsService.listFields({ key: projectKey, actorUserId: userId, ctx: wsCtx }),
-      componentsService.listComponents(projectKey, wsCtx),
-      // The rule condition's Folder field (Story MOTIR-5309 · MOTIR-5378).
-      foldersService.listProjectFolders({ projectId }, wsCtx),
-      labelsService.resolveByIds(projectKey, referencedLabelIds, wsCtx),
-    ]);
+  const [
+    workflow,
+    members,
+    sprints,
+    customFields,
+    components,
+    folders,
+    releases,
+    referencedLabels,
+  ] = await allSettledOrThrow([
+    workflowsService.getWorkflow(projectId, wsCtx.workspaceId),
+    assignableMembersService.list({ projectId, accessMode, ctx: wsCtx }),
+    sprintsService.listByProject(projectId, wsCtx),
+    customFieldsService.listFields({ key: projectKey, actorUserId: userId, ctx: wsCtx }),
+    componentsService.listComponents(projectKey, wsCtx),
+    // The rule condition's Folder field (Story MOTIR-5309 · MOTIR-5378).
+    foldersService.listProjectFolders({ projectId }, wsCtx),
+    releaseService.listForFilter({ projectId, ctx: wsCtx }),
+    labelsService.resolveByIds(projectKey, referencedLabelIds, wsCtx),
+  ]);
 
   return (
     <AutomationSettings
@@ -150,6 +160,7 @@ async function AutomationPaneBody({
       customFields={customFields}
       components={components}
       folders={folders}
+      releases={releases}
       referencedLabels={referencedLabels}
     />
   );

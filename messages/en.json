@@ -1802,6 +1802,7 @@
     "advancedFieldLabel": "Label",
     "advancedFieldComponent": "Component",
     "advancedFieldFolder": "Folder",
+    "advancedFieldRelease": "Release",
     "advancedFolderIncludesInside": "Folders inside a chosen folder are included.",
     "advancedFolderNone": "This project has no folders yet.",
     "advancedOpIsAnyOf": "is any of",
@@ -2626,6 +2627,7 @@
         "staleRowLabel": "Condition {n} · {field}: a label that was deleted",
         "staleRowComponent": "Condition {n} · {field}: a component that was deleted",
         "staleRowFolder": "Condition {n} · {field}: a folder that was deleted",
+        "staleRowRelease": "Condition {n} · {field}: a release that was deleted",
         "staleRowField": "Condition {n}: a custom field that was deleted",
         "staleRowOption": "Condition {n} · {field}: an option that was deleted",
         "staleRowInvalid": "Condition {n} · {field}: this condition can no longer be used",
@@ -5739,6 +5741,7 @@
       "staleTooltipLabel": "This label was deleted, so this condition matches nothing.",
       "staleTooltipComponent": "This component was deleted, so this condition matches nothing.",
       "staleTooltipFolder": "This folder was deleted, so this condition matches nothing.",
+      "staleTooltipRelease": "This release was deleted, so this condition matches nothing.",
       "staleTooltipField": "This custom field was deleted, so this condition matches nothing.",
       "staleTooltipOption": "This option was deleted, so this condition matches nothing.",
       "staleTooltipInvalid": "This condition can no longer be used, so it matches nothing.",
@@ -7950,7 +7953,10 @@
       "tiers": {
         "standard": {
           "useCase": "Plan your projects with the Motir AI planner.",
-          "features": ["Plan the project, in detail", "Credits refresh monthly · top up anytime"]
+          "features": [
+            "Plan the project, in detail",
+            "Credits refresh monthly · top up anytime"
+          ]
         },
         "pro": {
           "useCase": "Standard, plus stronger models for planning.",

@@ -12,6 +12,7 @@ import { sprintsService } from '@/lib/services/sprintsService';
 import { customFieldsService } from '@/lib/services/customFieldsService';
 import { componentsService } from '@/lib/services/componentsService';
 import { foldersService } from '@/lib/services/foldersService';
+import { releaseService } from '@/lib/services/releaseService';
 import { BoardNotFoundError } from '@/lib/boards/errors';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SettingsPaneFrame } from '@/components/settings/SettingsPaneFrame';
@@ -154,6 +155,7 @@ export default async function ProjectBoardSettingsPage({
     // The same browse-gated read /items and the board make, bounded at
     // FOLDER_PICKER_MAX.
     foldersService.listProjectFolders({ projectId: ctx.projectId }, wsCtx),
+    releaseService.listForFilter({ projectId: ctx.projectId, ctx: wsCtx }),
   ]);
 
   return (
@@ -202,6 +204,7 @@ async function BoardPaneBody({
       Awaited<ReturnType<typeof customFieldsService.listFields>>,
       Awaited<ReturnType<typeof componentsService.listComponents>>,
       Awaited<ReturnType<typeof foldersService.listProjectFolders>>,
+      Awaited<ReturnType<typeof releaseService.listForFilter>>,
     ]
   >;
   projectKey: string;
@@ -265,7 +268,7 @@ async function BoardPaneBody({
   // The labels the stored filter names come with the board read itself
   // (`storedFilter.labels`, resolved with the filter's referents), so no read
   // here waits for the board.
-  const [members, sprints, customFields, components, folders] = lookups;
+  const [members, sprints, customFields, components, folders, releases] = lookups;
   const referencedLabels = projection.storedFilter?.labels ?? [];
 
   // Key by boardId so switching the configured board (the `?board=` change)
@@ -286,6 +289,7 @@ async function BoardPaneBody({
           customFields,
           components,
           folders,
+          releases,
           referencedLabels,
           projectKey,
         }}

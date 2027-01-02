@@ -13,6 +13,7 @@ import type { SprintDto } from '@/lib/dto/sprints';
 import type { CustomFieldDefinitionDTO } from '@/lib/dto/customFields';
 import type { ComponentDto } from '@/lib/dto/components';
 import type { ProjectFoldersDto } from '@/lib/dto/folders';
+import type { FilterReleasesDto } from '@/lib/dto/releases';
 import type { LabelDto } from '@/lib/dto/labels';
 import { AutomationRuleList } from './AutomationRuleList';
 import { AutomationRuleEditor } from './AutomationRuleEditor';
@@ -43,6 +44,8 @@ export interface AutomationSettingsProps {
   components: ComponentDto[];
   /** The project's folders — the rule condition's Folder field (MOTIR-5378). */
   folders?: ProjectFoldersDto;
+  /** The project’s releases, in the order of the Releases page (MOTIR-13923). */
+  releases?: FilterReleasesDto;
   referencedLabels: LabelDto[];
 }
 
@@ -56,6 +59,7 @@ export function AutomationSettings({
   customFields,
   components,
   folders,
+  releases,
   referencedLabels,
 }: AutomationSettingsProps) {
   const t = useTranslations('settings.automation');
@@ -169,6 +173,7 @@ export function AutomationSettings({
         customFields={customFields}
         components={components}
         folders={folders}
+        releases={releases}
         referencedLabels={referencedLabels}
         onCancel={() => setMode({ kind: 'list' })}
         onSaved={handleSaved}

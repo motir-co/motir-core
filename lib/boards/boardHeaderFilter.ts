@@ -151,7 +151,14 @@ export function boardFilterResetHref(boardId?: string): string {
 /** Why a stale condition matches nothing, by what its referent was — one
  * tooltip sentence per kind the board read reports (the settings editor's row
  * keys, MOTIR-11334). */
-export type StaleConditionKind = 'label' | 'component' | 'folder' | 'field' | 'option' | 'invalid';
+export type StaleConditionKind =
+  | 'label'
+  | 'component'
+  | 'folder'
+  | 'release'
+  | 'field'
+  | 'option'
+  | 'invalid';
 
 export function staleConditionKind(stale: StoredFilterStaleConditionDto): StaleConditionKind {
   if (stale.reason === 'invalid' || stale.field === null) return 'invalid';
@@ -161,6 +168,7 @@ export function staleConditionKind(stale: StoredFilterStaleConditionDto): StaleC
   if (stale.field === 'lbl') return 'label';
   if (stale.field === 'cmp') return 'component';
   if (stale.field === 'folder') return 'folder';
+  if (stale.field === 'release') return 'release';
   return 'invalid';
 }
 

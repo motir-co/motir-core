@@ -248,6 +248,7 @@ async function everySurface(actor: Actor, opts: { canEdit: boolean }) {
       page: 1,
       workflow,
       members,
+      releases: false,
     });
 
   const all = Object.values(ids).filter((id) => id !== ids.folder);

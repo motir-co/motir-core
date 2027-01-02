@@ -827,6 +827,7 @@ const NO_LOOKUPS: BoardFilterLookups = {
   customFields: [],
   components: [],
   folders: { folders: [], truncated: false },
+  releases: { offered: false, releases: [] },
   referencedLabels: [],
   projectKey: '',
 };

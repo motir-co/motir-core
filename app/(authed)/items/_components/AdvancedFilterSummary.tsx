@@ -10,6 +10,7 @@ import type { SprintDto } from '@/lib/dto/sprints';
 import type { CustomFieldDefinitionDTO } from '@/lib/dto/customFields';
 import type { ComponentDto } from '@/lib/dto/components';
 import type { ProjectFoldersDto } from '@/lib/dto/folders';
+import type { FilterReleasesDto } from '@/lib/dto/releases';
 import type { LabelDto } from '@/lib/dto/labels';
 import { useAdvancedFilterPopover } from './AdvancedFilterContext';
 import { useAdvancedConditionText } from './useAdvancedConditionText';
@@ -36,6 +37,8 @@ export interface AdvancedFilterSummaryProps {
   /** The project's folders — a Folder chip names each by its path (MOTIR-5378).
    * Absent on a host that loads none, where an id renders as itself. */
   folders?: ProjectFoldersDto;
+  /** The project’s releases, in the order of the Releases page (MOTIR-13923). */
+  releases?: FilterReleasesDto;
   referencedLabels: LabelDto[];
   /**
    * Which conditions match nothing (MOTIR-11565: the board's stored conditions
@@ -56,6 +59,7 @@ export function AdvancedFilterSummary({
   customFields,
   components,
   folders,
+  releases,
   referencedLabels,
   staleTooltip,
   staleLabel,
@@ -69,6 +73,7 @@ export function AdvancedFilterSummary({
     customFields,
     components,
     folders,
+    releases,
     referencedLabels,
   });
 

@@ -7,6 +7,7 @@ import type { SprintDto } from '@/lib/dto/sprints';
 import type { CustomFieldDefinitionDTO } from '@/lib/dto/customFields';
 import type { ComponentDto } from '@/lib/dto/components';
 import type { ProjectFoldersDto } from '@/lib/dto/folders';
+import type { FilterReleasesDto } from '@/lib/dto/releases';
 import type { LabelDto } from '@/lib/dto/labels';
 import { DEFAULT_SORT } from '@/lib/issues/issueListView';
 import { EMPTY_FILTER, parseIssueFilter, type IssueFilter } from '@/lib/issues/issueListFilter';
@@ -189,6 +190,7 @@ function renderBuilder(
     components?: ComponentDto[];
     /** `null` renders a host that passes no folders (the board / backlog). */
     folders?: ProjectFoldersDto | null;
+    releases?: FilterReleasesDto;
     referencedLabels?: LabelDto[];
   } = {},
 ) {
@@ -206,6 +208,7 @@ function renderBuilder(
       customFields={opts.customFields ?? CUSTOM_FIELDS}
       components={opts.components ?? COMPONENTS}
       folders={opts.folders === null ? undefined : (opts.folders ?? FOLDERS)}
+      releases={opts.releases}
       referencedLabels={opts.referencedLabels ?? REFERENCED_LABELS}
       projectKey="PROD"
       fields={opts.fields}
@@ -1298,5 +1301,67 @@ describe('the To fix condition row (MOTIR-6609)', () => {
     );
     expect(document.body.textContent).toContain('To fix');
     expect(document.body.textContent).toContain('is any');
+  });
+});
+
+describe('IssueAdvancedFilter — the Release row (MOTIR-13923)', () => {
+  const RELEASES: FilterReleasesDto = {
+    offered: true,
+    releases: [
+      { id: 'r-two', version: '2.0.0' },
+      { id: 'r-old', version: '1.9.0' },
+    ],
+  };
+  const release = (operator: string, value: string[] | null): FilterAst => ({
+    combinator: 'and',
+    conditions: [{ field: 'release', operator, value }] as FilterAst['conditions'],
+  });
+
+  function addReleaseRow(releases = RELEASES): HTMLElement {
+    renderBuilder({ releases });
+    openBuilder();
+    fireEvent.click(screen.getByRole('button', { name: 'Add condition' }));
+    const row = screen.getByRole('group', { name: 'Condition 1' });
+    fireEvent.click(within(row).getByRole('combobox', { name: 'Field' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Release' }));
+    return row;
+  }
+
+  it('offers every release by version, in the order given, and writes their ids', () => {
+    addReleaseRow();
+    fireEvent.focus(screen.getByRole('combobox', { name: 'Release values' }));
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['2.0.0', '1.9.0']);
+    fireEvent.click(screen.getByRole('option', { name: '1.9.0' }));
+    fireEvent.focus(screen.getByRole('combobox', { name: 'Release values' }));
+    fireEvent.click(screen.getByRole('option', { name: '2.0.0' }));
+    expect(lastPushedAst()).toEqual(release('is_any_of', ['r-old', 'r-two']));
+  });
+
+  it('says that a project has no releases yet', () => {
+    addReleaseRow({ offered: true, releases: [] });
+    fireEvent.focus(screen.getByRole('combobox', { name: 'Release values' }));
+    expect(screen.getByText('No releases yet')).toBeTruthy();
+  });
+
+  it('marks a release that is gone, which can be taken out', () => {
+    renderBuilder({ releases: RELEASES, ast: release('is_any_of', ['r-two', 'r-gone']) });
+    openBuilder();
+    expect(screen.getByText(/this condition matches nothing/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Unknown value' }));
+    expect(lastPushedAst()).toEqual(release('is_any_of', ['r-two']));
+  });
+
+  it('is not offered on a project that is not live, and a condition there stays readable', () => {
+    renderBuilder({
+      releases: { offered: false, releases: [] },
+      ast: release('is_any_of', ['r-two']),
+    });
+    openBuilder();
+    expect(screen.getByText('Unknown value')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add condition' }));
+    const row = screen.getByRole('group', { name: 'Condition 2' });
+    fireEvent.click(within(row).getByRole('combobox', { name: 'Field' }));
+    expect(screen.getByRole('option', { name: 'Kind' })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'Release' })).toBeNull();
   });
 });

@@ -1802,6 +1802,7 @@
     "advancedFieldLabel": "ラベル",
     "advancedFieldComponent": "コンポーネント",
     "advancedFieldFolder": "フォルダー",
+    "advancedFieldRelease": "リリース",
     "advancedFolderIncludesInside": "選択したフォルダー内のフォルダーも含まれます。",
     "advancedFolderNone": "このプロジェクトにはまだフォルダーがありません。",
     "advancedOpIsAnyOf": "がいずれかに一致",
@@ -2626,6 +2627,7 @@
         "staleRowLabel": "条件 {n} · {field}: 削除されたラベル",
         "staleRowComponent": "条件 {n} · {field}: 削除されたコンポーネント",
         "staleRowFolder": "条件 {n} · {field}: 削除されたフォルダー",
+        "staleRowRelease": "条件 {n} · {field}: 削除されたリリース",
         "staleRowField": "条件 {n}: 削除されたカスタムフィールド",
         "staleRowOption": "条件 {n} · {field}: 削除された選択肢",
         "staleRowInvalid": "条件 {n} · {field}: この条件は使用できなくなりました",
@@ -5739,6 +5741,7 @@
       "staleTooltipLabel": "このラベルは削除されたため、この条件は何にも一致しません。",
       "staleTooltipComponent": "このコンポーネントは削除されたため、この条件は何にも一致しません。",
       "staleTooltipFolder": "このフォルダーは削除されたため、この条件は何にも一致しません。",
+      "staleTooltipRelease": "このリリースは削除されたため、この条件は何にも一致しません。",
       "staleTooltipField": "このカスタムフィールドは削除されたため、この条件は何にも一致しません。",
       "staleTooltipOption": "このオプションは削除されたため、この条件は何にも一致しません。",
       "staleTooltipInvalid": "この条件はもう使用できないため、何にも一致しません。",
@@ -7950,7 +7953,10 @@
       "tiers": {
         "standard": {
           "useCase": "Motir AI プランナーでプロジェクトを計画します。",
-          "features": ["プロジェクトを詳細に計画", "クレジットは毎月更新 · いつでも追加購入"]
+          "features": [
+            "プロジェクトを詳細に計画",
+            "クレジットは毎月更新 · いつでも追加購入"
+          ]
         },
         "pro": {
           "useCase": "Standard の全機能に加えて、より高性能な計画モデル。",

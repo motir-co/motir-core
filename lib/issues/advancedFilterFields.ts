@@ -45,7 +45,8 @@ export function buildAdvancedFilterFieldDefs(
  * else (the core columns) under "Fields". */
 export function advancedFieldGroup(def: FilterFieldDef): AdvancedFieldGroup {
   if (def.customField) return 'customFields';
-  if (def.id === 'lbl' || def.id === 'cmp' || def.id === 'folder') return 'other';
+  if (def.id === 'lbl' || def.id === 'cmp' || def.id === 'folder' || def.id === 'release')
+    return 'other';
   return 'fields';
 }
 
@@ -70,6 +71,8 @@ export interface AdvancedFilterReferents {
    * host loaded none, or only a truncated window — then no folder is flagged,
    * because only a complete list can say a folder is gone. */
   folderIds?: ReadonlySet<string>;
+  /** Every release of the project (MOTIR-13923). Left out, none is known. */
+  releaseIds?: ReadonlySet<string>;
 }
 
 /** What the builder renders as stale: the value ids that no longer resolve
@@ -117,6 +120,8 @@ export function computeAdvancedFilterStale(
     } else if (field === 'folder' && referents.folderIds !== undefined) {
       const folderIds = referents.folderIds;
       for (const v of values) if (!folderIds.has(v)) staleValueIds.add(v);
+    } else if (field === 'release') {
+      for (const v of values) if (!referents.releaseIds?.has(v)) staleValueIds.add(v);
     }
   }
   return { staleValueIds, staleFields };

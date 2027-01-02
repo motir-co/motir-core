@@ -73,6 +73,8 @@ interface Seeded {
   ids: Record<'a' | 'b' | 'c' | 'd', string>;
   /** Folder ids — `a` filed in Later, root `c` in Parked ▸ 2025 (so `d` too). */
   folders: Record<'parked' | 'later', string>;
+  /** Releases — `a` and `d` are in 1.0, `b` in 2.0, `c` in none (though `d` is its child). */
+  releases: Record<'one' | 'two', string>;
   memberId: string;
   sprintId: string;
   fields: Record<'severity' | 'effort' | 'golive' | 'owner' | 'notes', string>;
@@ -299,6 +301,23 @@ async function seedMatrix(): Promise<Seeded> {
   const later = await adminDb.folder.create({
     data: { ...folderCommon, name: 'Later', position: 'a1' },
   });
+  const [one, two] = await Promise.all(
+    ['1.0', '2.0'].map((version) =>
+      adminDb.release.create({
+        data: {
+          workspaceId: fx.workspaceId,
+          projectId: fx.projectId,
+          version,
+          releaseDate: new Date('2999-01-01'),
+        },
+      }),
+    ),
+  );
+  await adminDb.workItem.updateMany({
+    where: { id: { in: [a.id, d.id] } },
+    data: { releaseId: one!.id },
+  });
+  await adminDb.workItem.update({ where: { id: b.id }, data: { releaseId: two!.id } });
   await adminDb.workItem.update({ where: { id: a.id }, data: { folderId: later.id } });
   await adminDb.workItem.update({ where: { id: c.id }, data: { folderId: y2025.id } });
 
@@ -306,6 +325,7 @@ async function seedMatrix(): Promise<Seeded> {
     fx,
     ids: { a: a.identifier, b: b.identifier, c: c.identifier, d: d.identifier },
     folders: { parked: parked.id, later: later.id },
+    releases: { one: one!.id, two: two!.id },
     memberId: member.id,
     sprintId: sprint.id,
     fields: {
@@ -510,6 +530,11 @@ const CASES: MatrixCase[] = [
   builtin('folder', 'is_none_of', [], ['a', 'b'], (s) => [s.folders.parked]),
   builtin('folder', 'is_empty', null, ['b']),
   builtin('folder', 'is_not_empty', null, ['a', 'c', 'd']),
+  // release (the card's OWN release: `c` is not found because its child `d` is)
+  builtin('release', 'is_any_of', [], ['a', 'd'], (s) => [s.releases.one]),
+  builtin('release', 'is_none_of', [], ['b', 'c'], (s) => [s.releases.one]),
+  builtin('release', 'is_empty', null, ['c']),
+  builtin('release', 'is_not_empty', null, ['a', 'b', 'd']),
   // cf:select (Severity — archived option included in the option set)
   cf('select', 'severity', 'is_any_of', [], ['a'], (s) => [s.options.high]),
   cf('select', 'severity', 'is_none_of', [], ['b', 'c', 'd'], (s) => [s.options.high]),

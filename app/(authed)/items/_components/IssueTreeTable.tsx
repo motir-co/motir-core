@@ -49,6 +49,8 @@ import type {
 import type { WorkflowDto } from '@/lib/dto/workflows';
 import type { WorkspaceMemberDTO } from '@/lib/dto/workspaces';
 import { buildIssueColumns } from './issueColumns';
+import { PlainHeading } from './issueCellPrimitives';
+import { issueTableLayout } from './issueTableLayout';
 import { IssueInlineEditProvider } from './IssueInlineEdit';
 import { usePeekRowClick } from './IssueQuickView';
 import { useTreeSelection } from './useTreeSelection';
@@ -233,6 +235,8 @@ export interface IssueTreeTableProps {
    * gated on it, and those read it from here.
    */
   canEdit?: boolean;
+  /** With the Release column (MOTIR-13923). */
+  releases?: boolean;
   /**
    * What an EMPTY project renders (the section's drawn empty state). The tree
    * stays mounted for an empty project so the toolbar's "New folder" has a level
@@ -250,6 +254,7 @@ export function IssueTreeTable({
   workflow,
   members,
   canEdit = false,
+  releases = false,
   emptyState,
 }: IssueTreeTableProps) {
   const routes = useReaderRoutes();
@@ -1194,12 +1199,10 @@ export function IssueTreeTable({
   // in the tree column only, (b) make every header a sort button with aria-sort.
   const columns = useMemo<TreeTableColumn<TreeNode>[]>(
     () =>
-      buildIssueColumns(t).map((col, idx, all) => {
+      buildIssueColumns(t, { releases }).map((col, idx, all) => {
         const isTree = idx === 0;
         const isLast = idx === all.length - 1;
-        // A column with no sortColumn gets a plain screen-reader-only header
-        // (no sort button, no aria-sort). None declares that today — MOTIR-4258
-        // removed the trailing actions column, which was the only one.
+        // A column nothing sorts by (Release) has a plain heading and no aria-sort.
         const sortCol = col.sortColumn;
         const active = sortCol ? sort.column === sortCol : false;
         const ariaSort: 'ascending' | 'descending' | 'none' | undefined = sortCol
@@ -1229,7 +1232,7 @@ export function IssueTreeTable({
               alignEnd={col.align === 'end'}
             />
           ) : (
-            <span className="sr-only">{col.header}</span>
+            <PlainHeading>{col.header}</PlainHeading>
           ),
           cell: (node: TreeNode) => {
             if (node.kind === 'issue') return col.cell(node.row);
@@ -1348,6 +1351,7 @@ export function IssueTreeTable({
       sort,
       onSort,
       t,
+      releases,
       toggleFolder,
       canEdit,
       folderMenuEntries,
@@ -1380,6 +1384,7 @@ export function IssueTreeTable({
         label={t('issues.list.tableLabel')}
         columns={columns}
         flexMin={ISSUE_TITLE_MIN_TRACK}
+        layout={issueTableLayout(releases)}
         rows={rows}
         selection={selection}
         expandedIds={expanded}

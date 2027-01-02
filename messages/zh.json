@@ -1802,6 +1802,7 @@
     "advancedFieldLabel": "标签",
     "advancedFieldComponent": "模块",
     "advancedFieldFolder": "文件夹",
+    "advancedFieldRelease": "发布",
     "advancedFolderIncludesInside": "所选文件夹内的文件夹也包含在内。",
     "advancedFolderNone": "此项目还没有文件夹。",
     "advancedOpIsAnyOf": "为其中任一",
@@ -2626,6 +2627,7 @@
         "staleRowLabel": "条件 {n} · {field}：已删除的标签",
         "staleRowComponent": "条件 {n} · {field}：已删除的模块",
         "staleRowFolder": "条件 {n} · {field}：已删除的文件夹",
+        "staleRowRelease": "条件 {n} · {field}：已删除的发布",
         "staleRowField": "条件 {n}：已删除的自定义字段",
         "staleRowOption": "条件 {n} · {field}：已删除的选项",
         "staleRowInvalid": "条件 {n} · {field}：此条件已无法使用",
@@ -5739,6 +5741,7 @@
       "staleTooltipLabel": "此标签已被删除，因此该条件不匹配任何内容。",
       "staleTooltipComponent": "此组件已被删除，因此该条件不匹配任何内容。",
       "staleTooltipFolder": "此文件夹已被删除，因此该条件不匹配任何内容。",
+      "staleTooltipRelease": "此发布已被删除，因此该条件不匹配任何内容。",
       "staleTooltipField": "此自定义字段已被删除，因此该条件不匹配任何内容。",
       "staleTooltipOption": "此选项已被删除，因此该条件不匹配任何内容。",
       "staleTooltipInvalid": "该条件已无法使用，因此不匹配任何内容。",
@@ -7950,12 +7953,18 @@
       "tiers": {
         "standard": {
           "useCase": "用 Motir AI 规划器规划你的项目。",
-          "features": ["详细规划项目", "额度每月刷新 · 随时加购"]
+          "features": [
+            "详细规划项目",
+            "额度每月刷新 · 随时加购"
+          ]
         },
         "pro": {
           "useCase": "Standard 的全部，外加更强的规划模型。",
           "prev": "Standard",
-          "features": ["启用更强的规划模型", "按工作类型切换规划模型"]
+          "features": [
+            "启用更强的规划模型",
+            "按工作类型切换规划模型"
+          ]
         },
         "max": {
           "useCase": "Pro 的全部，外加把规划好的工作交给智能体的余量。",
@@ -7968,7 +7977,10 @@
         "max_x2": {
           "useCase": "Max 的两倍用量。",
           "prev": "Max",
-          "features": ["两倍于 Max 的每月额度池", "自动把更多规划好的工作派给智能体"]
+          "features": [
+            "两倍于 Max 的每月额度池",
+            "自动把更多规划好的工作派给智能体"
+          ]
         },
         "host": {
           "useCase": "在你自己的 AWS 账户上，以集群规模运行 Motir。",

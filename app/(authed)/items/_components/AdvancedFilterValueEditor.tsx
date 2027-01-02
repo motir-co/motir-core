@@ -38,6 +38,7 @@ import type { WorkItemPriorityDto } from '@/lib/dto/workItems';
 import type { CustomFieldDefinitionDTO } from '@/lib/dto/customFields';
 import type { ComponentDto } from '@/lib/dto/components';
 import type { ProjectFoldersDto } from '@/lib/dto/folders';
+import type { FilterReleasesDto } from '@/lib/dto/releases';
 import type { LabelDto } from '@/lib/dto/labels';
 import { cn } from '@/lib/utils/cn';
 
@@ -240,6 +241,8 @@ export interface AdvancedFilterValueEditorProps {
   /** The project's folders (the `folder-select` editor's bounded set) — absent on
    * a host that offers no Folder field. */
   folders?: ProjectFoldersDto;
+  /** The project’s releases, in the order of the Releases page (MOTIR-13923). */
+  releases?: FilterReleasesDto;
   /** The active filter's referenced labels, resolved to names server-side —
    * seeds the `label-select` chips on first paint (the autocomplete window
    * fills in the rest as the user types). */
@@ -373,6 +376,7 @@ export function AdvancedFilterValueEditor({
   customFields,
   components,
   folders,
+  releases,
   referencedLabels,
   projectKey,
   staleValueIds,
@@ -390,6 +394,7 @@ export function AdvancedFilterValueEditor({
   const tFixReason = useTranslations('workbench.toFix.reason');
   const tObsolescence = useTranslations('labels.obsolescence');
   const tFolders = useTranslations('folders');
+  const tReleases = useTranslations('releases');
   const [query, setQuery] = useState('');
 
   // The custom field this row filters on (for cf-option-select) — resolved
@@ -492,6 +497,8 @@ export function AdvancedFilterValueEditor({
           label: f.path.join(' ▸ '),
           glyph: FolderGlyph,
         }));
+      case 'release-select':
+        return (releases?.releases ?? []).map((r) => ({ id: r.id, label: r.version }));
       case 'cf-option-select':
         // Managed options, archived kept for historical matching (5.3.5 mark).
         return (customFieldDef?.options ?? []).map((o) => ({
@@ -509,6 +516,7 @@ export function AdvancedFilterValueEditor({
     sprints,
     components,
     folders,
+    releases,
     customFieldDef,
     t,
     tType,
@@ -555,6 +563,7 @@ export function AdvancedFilterValueEditor({
     case 'sprint-select':
     case 'component-select':
     case 'folder-select':
+    case 'release-select':
     case 'cf-option-select': {
       const ids = Array.isArray(value) ? value : [];
       const optionsById = new Map(enumOptions.map((o) => [o.id, o]));
@@ -579,7 +588,9 @@ export function AdvancedFilterValueEditor({
           emptyText={
             editorKind === 'folder-select' && enumOptions.length === 0
               ? t('advancedFolderNone')
-              : t('advancedNoMatches')
+              : editorKind === 'release-select' && enumOptions.length === 0
+                ? tReleases('empty.title')
+                : t('advancedNoMatches')
           }
           hint={
             editorKind === 'folder-select' && folders?.truncated

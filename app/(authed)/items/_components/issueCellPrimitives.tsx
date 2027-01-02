@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Pill } from '@/components/ui/Pill';
 import { StatusPill } from '@/components/issues/StatusPill';
@@ -20,6 +21,15 @@ import type { WorkItemPriorityDto } from '@/lib/dto/workItems';
 // three other statuses, so the tone had to become key-first — and a rule six
 // files index is a rule six files can disagree about. One component now owns the
 // tone AND the glyph that goes with it.
+
+/** The heading of a column nothing sorts by, in the letters of the sort buttons beside it. */
+export function PlainHeading({ children }: { children: ReactNode }) {
+  return (
+    <span className="truncate text-[11px] font-semibold tracking-wider text-(--el-text-secondary) uppercase">
+      {children}
+    </span>
+  );
+}
 
 /** Initial-letter avatar — mirrors the detail rail / ChildList avatar. */
 export function Avatar({ name }: { name: string }) {

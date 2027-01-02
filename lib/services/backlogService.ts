@@ -5,6 +5,7 @@ import { workflowsRepository } from '@/lib/repositories/workflowsRepository';
 import { workItemRevisionsService } from '@/lib/services/workItemRevisionsService';
 import { workItemsService, loadFilterReferents } from '@/lib/services/workItemsService';
 import { projectAccessService } from '@/lib/services/projectAccessService';
+import { filterReleasesById } from '@/lib/services/releaseFilter';
 import { resolveFilterAst, type ProjectFilterReferents } from '@/lib/filters/registry';
 import type { FilterAst } from '@/lib/filters/ast';
 import { withWorkspaceContext, withWorkspaceServiceContext } from '@/lib/workspaces/context';
@@ -101,6 +102,15 @@ async function assertCanBrowseProject(projectId: string, ctx: ServiceContext): P
 /** Backlog/sprint page size — the bounded read cap (matches ISSUE_LIST_PAGE_SIZE). */
 export const BACKLOG_PAGE_SIZE = 50;
 const MAX_BACKLOG_PAGE_SIZE = 100;
+
+/** One page of a ranked list, with the filter that narrows it. */
+interface RankedReadOptions {
+  cursor?: string;
+  limit?: number;
+  filterAst?: FilterAst;
+  /** REST names a release by its version or its id (MOTIR-13923); the app by its id only. */
+  releasesByVersion?: boolean;
+}
 
 /**
  * The bounded batch cap for the bulk grooming moves (Subtask 4.2.2). A
@@ -449,7 +459,7 @@ export const backlogService = {
    */
   async getBacklog(
     projectId: string,
-    options: { cursor?: string; limit?: number; filterAst?: FilterAst },
+    options: RankedReadOptions,
     ctx: ServiceContext,
   ): Promise<RankedIssuePageDto> {
     await assertCanBrowseProject(projectId, ctx);
@@ -460,7 +470,7 @@ export const backlogService = {
     // AST against the registry (an invalid field/operator/value → a typed
     // `FilterValidationError` the route maps to 422). `undefined` when nothing
     // narrows, so both reads take the byte-for-byte unfiltered path.
-    const filter = await resolveBacklogFilter(projectId, options.filterAst, ctx);
+    const filter = await resolveBacklogFilter(projectId, options, ctx);
     // MOTIR-2846: the page and its denominator share ONE bound transaction —
     // they must agree, and unbound BOTH return empty, so the backlog renders as
     // "0 issues" for a project full of them.
@@ -502,7 +512,7 @@ export const backlogService = {
    */
   async getSprintIssues(
     sprintId: string,
-    options: { cursor?: string; limit?: number; filterAst?: FilterAst },
+    options: RankedReadOptions,
     ctx: ServiceContext,
   ): Promise<RankedIssuePageDto> {
     const sprint = await withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
@@ -518,7 +528,7 @@ export const backlogService = {
     // 422). `undefined` when nothing narrows → both reads take the byte-for-byte
     // unfiltered path. This makes a filtered backlog re-project its sprint
     // containers too (Subtask 8.8.20, the 8.8.16 design).
-    const filter = await resolveBacklogFilter(sprint.projectId, options.filterAst, ctx);
+    const filter = await resolveBacklogFilter(sprint.projectId, options, ctx);
     const [rows, totalCount] = await withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
       Promise.all([
         workItemRepository.findSprintIssues(
@@ -647,10 +657,13 @@ function dedupe(ids: string[]): string[] {
  */
 async function resolveBacklogFilter(
   projectId: string,
-  ast: FilterAst | undefined,
+  { filterAst, releasesByVersion }: Pick<RankedReadOptions, 'filterAst' | 'releasesByVersion'>,
   ctx: ServiceContext,
 ): Promise<{ ast: FilterAst; referents?: ProjectFilterReferents } | undefined> {
-  if (!ast || ast.conditions.length === 0) return undefined;
+  if (!filterAst || filterAst.conditions.length === 0) return undefined;
+  const ast = releasesByVersion
+    ? await filterReleasesById(filterAst, projectId, ctx.workspaceId)
+    : filterAst;
   const referents = await loadFilterReferents(projectId, ctx.workspaceId, ast);
   resolveFilterAst(ast, referents);
   return { ast, referents };

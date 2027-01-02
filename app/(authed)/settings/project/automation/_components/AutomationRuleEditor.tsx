@@ -61,6 +61,7 @@ import type { SprintDto } from '@/lib/dto/sprints';
 import type { CustomFieldDefinitionDTO } from '@/lib/dto/customFields';
 import type { ComponentDto } from '@/lib/dto/components';
 import type { ProjectFoldersDto } from '@/lib/dto/folders';
+import type { FilterReleasesDto } from '@/lib/dto/releases';
 import type { LabelDto } from '@/lib/dto/labels';
 import type { WorkItemPriorityDto } from '@/lib/dto/workItems';
 import {
@@ -104,6 +105,8 @@ export interface AutomationRuleEditorProps {
   components: ComponentDto[];
   /** The project's folders — the condition block's Folder field (MOTIR-5378). */
   folders?: ProjectFoldersDto;
+  /** The project’s releases, in the order of the Releases page (MOTIR-13923). */
+  releases?: FilterReleasesDto;
   referencedLabels: LabelDto[];
   onCancel: () => void;
   onSaved: (rule: AutomationRuleDto) => void;
@@ -123,6 +126,7 @@ export function AutomationRuleEditor({
   customFields,
   components,
   folders,
+  releases,
   referencedLabels,
   onCancel,
   onSaved,
@@ -161,6 +165,7 @@ export function AutomationRuleEditor({
     customFields,
     components,
     folders,
+    releases,
     referencedLabels,
   });
 
@@ -352,6 +357,7 @@ export function AutomationRuleEditor({
             customFields={customFields}
             components={components}
             folders={folders}
+            releases={releases}
             referencedLabels={referencedLabels}
             projectKey={projectKey}
           />

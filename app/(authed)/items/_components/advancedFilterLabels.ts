@@ -45,6 +45,7 @@ const FIELD_LABEL_KEYS: Partial<Record<FilterFieldId, string>> = {
   lbl: 'advancedFieldLabel',
   cmp: 'advancedFieldComponent',
   folder: 'advancedFieldFolder',
+  release: 'advancedFieldRelease',
 };
 
 /**

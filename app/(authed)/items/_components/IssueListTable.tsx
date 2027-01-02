@@ -12,7 +12,6 @@ import { cn } from '@/lib/utils/cn';
 import {
   buildIssueListHref,
   nextSort,
-  ISSUE_TITLE_MIN_TRACK,
   type IssueSort,
   type IssueSortColumn,
 } from '@/lib/issues/issueListView';
@@ -20,8 +19,10 @@ import type { IssueFilter } from '@/lib/issues/issueListFilter';
 import type { WorkflowDto } from '@/lib/dto/workflows';
 import type { WorkspaceMemberDTO } from '@/lib/dto/workspaces';
 import { buildIssueColumns } from './issueColumns';
+import { issueGridTemplate, issueTableLayout } from './issueTableLayout';
 import { IssueInlineEditProvider } from './IssueInlineEdit';
 import { IssueListPager } from './IssueListPager';
+import { PlainHeading } from './issueCellPrimitives';
 import { usePeekRowClick } from './IssueQuickView';
 import { useItemsSelection } from './ItemsSelection';
 import type { IssueRowData } from './issueRows';
@@ -53,6 +54,8 @@ export interface IssueListTableProps {
    *  (Subtask 2.5.5); omit them to render read-only cells. */
   workflow?: WorkflowDto;
   members?: WorkspaceMemberDTO[];
+  /** With the Release column: a live project's member reads it (MOTIR-13923). */
+  releases?: boolean;
 }
 
 export function IssueListTable({
@@ -62,13 +65,15 @@ export function IssueListTable({
   pagination,
   workflow,
   members,
+  releases = false,
 }: IssueListTableProps) {
   const routes = useReaderRoutes();
   const router = useRouter();
   const pathname = usePathname();
   const t = useTranslations();
   const resolveTitle = useSurfaceTitleResolver();
-  const columns = buildIssueColumns(t);
+  const columns = buildIssueColumns(t, { releases });
+  const layout = issueTableLayout(releases);
   const selection = useItemsSelection();
   // A plain click on the whole-row link opens the quick-view peek (the eye
   // trigger was removed in MOTIR-1306); ⌘/ctrl/middle-click still opens the
@@ -82,11 +87,7 @@ export function IssueListTable({
   // 168, which holds the decision-waiting glyph and the To fix tag — MOTIR-5881,
   // MOTIR-6610). Status is the last
   // track: MOTIR-4258 removed the 76px Actions column.
-  const gridTemplate = [
-    ...(selection ? [SELECTION_TRACK] : []),
-    `minmax(${ISSUE_TITLE_MIN_TRACK},1fr)`,
-    ...columns.slice(1).map((c) => (c.width ? `${c.width}px` : 'max-content')),
-  ].join(' ');
+  const gridTemplate = issueGridTemplate(columns, selection ? SELECTION_TRACK : undefined);
 
   const onSort = useCallback(
     (column: IssueSortColumn) => {
@@ -112,21 +113,30 @@ export function IssueListTable({
     <div
       data-tilt=""
       data-surface="card"
-      className="overflow-hidden rounded-(--radius-card) border border-(--el-border)"
+      className={cn(
+        'overflow-hidden rounded-(--radius-card) border border-(--el-border)',
+        layout.panel,
+      )}
     >
       <div
         role="table"
         aria-label={t('issues.list.tableLabel')}
         // Takes the focus after a saved selection, and is no tab stop.
         tabIndex={selection ? -1 : undefined}
-        className="w-full text-sm focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:outline-none focus-visible:ring-inset"
+        className={cn(
+          'w-full text-sm focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:outline-none focus-visible:ring-inset',
+          layout.grid,
+        )}
         data-testid="issue-list-table"
       >
         {/* Header — sortable column buttons. */}
         <div role="rowgroup">
           <div
             role="row"
-            className="sticky top-0 z-20 grid items-center gap-x-4 border-b border-(--el-border) bg-(--el-surface-soft) pr-7 pl-4"
+            className={cn(
+              'sticky top-0 z-20 grid items-center border-b border-(--el-border) bg-(--el-surface-soft) pl-4',
+              layout.row,
+            )}
             style={{ gridTemplateColumns: gridTemplate, height: 40 }}
           >
             {selection ? (
@@ -135,10 +145,7 @@ export function IssueListTable({
               </div>
             ) : null}
             {columns.map((col) => {
-              // A column with no sortColumn renders a plain columnheader with a
-              // screen-reader-only label and no sort button. Every shipped
-              // column declares one since MOTIR-4258 took the trailing actions
-              // cell out, so this branch is kept for a future one.
+              // A column nothing sorts by (Release) has a plain heading.
               if (!col.sortColumn) {
                 return (
                   <div
@@ -149,7 +156,7 @@ export function IssueListTable({
                       col.align === 'end' && 'justify-end',
                     )}
                   >
-                    <span className="sr-only">{col.header}</span>
+                    <PlainHeading>{col.header}</PlainHeading>
                   </div>
                 );
               }
@@ -202,7 +209,8 @@ export function IssueListTable({
                 role="row"
                 data-testid={`issue-row-${row.identifier}`}
                 className={cn(
-                  'group relative grid items-center gap-x-4 border-b border-(--el-border) pr-7 pl-4 last:border-b-0 hover:bg-(--el-surface) focus-within:ring-2 focus-within:ring-(--focus-ring-color) focus-within:outline-none focus-within:-outline-offset-2',
+                  layout.row,
+                  'group relative grid items-center border-b border-(--el-border) pl-4 last:border-b-0 hover:bg-(--el-surface) focus-within:ring-2 focus-within:ring-(--focus-ring-color) focus-within:outline-none focus-within:-outline-offset-2',
                   ticked && 'bg-(--el-selection-bg)',
                 )}
                 style={{ gridTemplateColumns: gridTemplate, height: 44 }}

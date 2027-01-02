@@ -16,6 +16,7 @@ import type { SprintDto } from '@/lib/dto/sprints';
 import type { CustomFieldDefinitionDTO } from '@/lib/dto/customFields';
 import type { ComponentDto } from '@/lib/dto/components';
 import type { ProjectFoldersDto } from '@/lib/dto/folders';
+import type { FilterReleasesDto } from '@/lib/dto/releases';
 import type { LabelDto } from '@/lib/dto/labels';
 import { cn } from '@/lib/utils/cn';
 import { useAdvancedFilterPopover } from './AdvancedFilterContext';
@@ -62,6 +63,8 @@ export interface IssueAdvancedFilterProps {
    * board's toolbar included (MOTIR-11667); leaving it out offers no Folder
    * field. */
   folders?: ProjectFoldersDto;
+  /** The project’s releases, in the order of the Releases page (MOTIR-13923). */
+  releases?: FilterReleasesDto;
   /** The active AST's referenced labels, resolved to names server-side — seeds
    * the Label editor's chips + drives label stale-detection. */
   referencedLabels: LabelDto[];
@@ -90,6 +93,7 @@ export function IssueAdvancedFilter({
   customFields,
   components,
   folders,
+  releases,
   referencedLabels,
   projectKey,
   fields,
@@ -113,6 +117,7 @@ export function IssueAdvancedFilter({
     customFields,
     components,
     folders,
+    releases,
     referencedLabels,
     fields,
   });
@@ -268,6 +273,7 @@ export function IssueAdvancedFilter({
             customFields={customFields}
             components={components}
             folders={folders}
+            releases={releases}
             referencedLabels={referencedLabels}
             projectKey={projectKey}
           />

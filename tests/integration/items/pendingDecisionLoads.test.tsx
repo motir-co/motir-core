@@ -156,6 +156,7 @@ async function section(view: 'list' | 'tree', filtered = false) {
     page: 1,
     workflow,
     members,
+    releases: false,
   });
 }
 

@@ -81,7 +81,10 @@ export function presentRankedPage(
  * (`INVALID_FILTER`) versus one written against a version this API does not
  * speak (`UNSUPPORTED_FILTER_VERSION` — the signal to upgrade, not to re-encode).
  */
-export function parseRankedFilterParam(req: Request): { filterAst?: FilterAst } {
+export function parseRankedFilterParam(req: Request): {
+  filterAst?: FilterAst;
+  releasesByVersion?: true;
+} {
   const raw = new URL(req.url).searchParams.get(FILTER_PARAM);
   if (raw === null || raw === '') return {};
 
@@ -104,5 +107,6 @@ export function parseRankedFilterParam(req: Request): { filterAst?: FilterAst } 
       'The `filter` parameter is not a valid encoded filter.',
     );
   }
-  return { filterAst: decoded.ast };
+  // A release is named here by version or by id (MOTIR-13923).
+  return { filterAst: decoded.ast, releasesByVersion: true };
 }

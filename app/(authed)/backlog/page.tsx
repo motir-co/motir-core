@@ -30,6 +30,7 @@ import { customFieldsService } from '@/lib/services/customFieldsService';
 import { componentsService } from '@/lib/services/componentsService';
 import { labelsService } from '@/lib/services/labelsService';
 import { foldersService } from '@/lib/services/foldersService';
+import { releaseService } from '@/lib/services/releaseService';
 import { EstimationConfigProvider } from '@/components/issues/EstimationConfigProvider';
 import { AdvancedFilterProvider } from '../items/_components/AdvancedFilterContext';
 import { SavedFilterSessionProvider } from '../items/_components/SavedFilterContext';
@@ -118,6 +119,7 @@ export default async function BacklogPage({
     customFields,
     components,
     folders,
+    releases,
     referencedLabels,
     savedFilterCaps,
     aiSettings,
@@ -148,6 +150,7 @@ export default async function BacklogPage({
     // (MOTIR-11668) — the same browse-gated read /items makes, bounded at
     // FOLDER_PICKER_MAX.
     foldersService.listProjectFolders({ projectId: ctx.projectId }, accessCtx),
+    releaseService.listForFilter({ projectId: ctx.projectId, ctx: accessCtx }),
     labelsService.resolveByIds(ctx.project.identifier, referencedLabelIds, accessCtx),
     projectAccessService.getSavedFilterCapabilities(ctx.projectId, accessCtx),
     // The AI sprint-planning switch (Subtask MOTIR-1750) — browse-gated, so it
@@ -208,6 +211,7 @@ export default async function BacklogPage({
                   customFields={customFields}
                   components={components}
                   folders={folders}
+                  releases={releases}
                   referencedLabels={referencedLabels}
                   projectKey={ctx.project.identifier}
                   viewer={viewer}
@@ -232,6 +236,7 @@ export default async function BacklogPage({
               customFields={customFields}
               components={components}
               folders={folders}
+              releases={releases}
               referencedLabels={referencedLabels}
             />
 

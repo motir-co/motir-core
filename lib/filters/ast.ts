@@ -48,11 +48,11 @@ export type BuiltInFilterFieldId =
   | 'estimate';
 
 /** The referent-backed field ids (Subtask 6.1.2): the static label/component
- * fields, the FOLDER field (MOTIR-5376), and the per-project DYNAMIC
+ * fields, the FOLDER field (MOTIR-5376), the RELEASE field (MOTIR-13923), and the per-project DYNAMIC
  * custom-field entries, keyed `cf:<fieldId>` — their value ids are data, so
  * these resolve against a per-project referent set (`ProjectFilterReferents`
  * in lib/filters/registry.ts), never a static map. */
-export type Epic5FilterFieldId = 'lbl' | 'cmp' | 'folder' | `cf:${string}`;
+export type Epic5FilterFieldId = 'lbl' | 'cmp' | 'folder' | 'release' | `cf:${string}`;
 
 export type FilterFieldId = BuiltInFilterFieldId | Epic5FilterFieldId;
 

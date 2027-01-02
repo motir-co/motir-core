@@ -14,6 +14,7 @@ import type { SprintDto } from '@/lib/dto/sprints';
 import type { CustomFieldDefinitionDTO } from '@/lib/dto/customFields';
 import type { ComponentDto } from '@/lib/dto/components';
 import type { ProjectFoldersDto } from '@/lib/dto/folders';
+import type { FilterReleasesDto } from '@/lib/dto/releases';
 import type { LabelDto } from '@/lib/dto/labels';
 import type {
   SavedFilterSummaryDto,
@@ -74,6 +75,8 @@ export interface BoardAppliedFilterBarProps {
    * reset tooltip's sentence and the save confirmation name a Folder value by
    * its path, never its id. */
   folders: ProjectFoldersDto;
+  /** The project’s releases, in the order of the Releases page (MOTIR-13923). */
+  releases: FilterReleasesDto;
   referencedLabels: LabelDto[];
   /** `?boardFilter=off` — the reader removed every condition (MOTIR-11564). */
   boardFilterOff?: boolean;
@@ -87,6 +90,7 @@ const STALE_TOOLTIP_KEY = {
   label: 'staleTooltipLabel',
   component: 'staleTooltipComponent',
   folder: 'staleTooltipFolder',
+  release: 'staleTooltipRelease',
   field: 'staleTooltipField',
   option: 'staleTooltipOption',
   invalid: 'staleTooltipInvalid',
@@ -109,6 +113,7 @@ export function BoardAppliedFilterBar({
   customFields,
   components,
   folders,
+  releases,
   referencedLabels,
   boardFilterOff = false,
   canConfigure = false,
@@ -135,6 +140,7 @@ export function BoardAppliedFilterBar({
     customFields,
     components,
     folders,
+    releases,
     referencedLabels: header.labels,
   };
   const text = useAdvancedConditionText(lookups);

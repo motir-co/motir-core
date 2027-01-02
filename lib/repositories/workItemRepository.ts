@@ -7107,7 +7107,10 @@ function boardCardFilterSql(filter?: BoardCardFilter): Prisma.Sql {
  * `::text` so bound text arrays compare text-to-text (the
  * `buildIssueFilterSql` convention).
  */
-const FILTER_FIELD_COLUMN_SQL: Record<Exclude<BuiltInFilterFieldId, 'text'>, Prisma.Sql> = {
+const FILTER_FIELD_COLUMN_SQL: Record<
+  Exclude<BuiltInFilterFieldId, 'text'> | 'release',
+  Prisma.Sql
+> = {
   kind: Prisma.sql`w."kind"::text`,
   status: Prisma.sql`w."status"`,
   ciState: Prisma.sql`w."ciState"`,
@@ -7124,6 +7127,8 @@ const FILTER_FIELD_COLUMN_SQL: Record<Exclude<BuiltInFilterFieldId, 'text'>, Pri
   due: Prisma.sql`w."dueDate"`,
   storyPoints: Prisma.sql`w."storyPoints"`,
   estimate: Prisma.sql`w."estimateMinutes"`,
+  // The card's own release. Every id compared with it survived the referent check.
+  release: Prisma.sql`w."release_id"`,
 };
 
 /**
@@ -7436,7 +7441,8 @@ function compileConditionSql(condition: FilterCondition, def: FilterFieldDef): P
     // Validation pinned the text ops + a string value.
     return textMatchSql(value as string, operator === 'not_contains');
   }
-  const column = FILTER_FIELD_COLUMN_SQL[field as Exclude<BuiltInFilterFieldId, 'text'>];
+  const column =
+    FILTER_FIELD_COLUMN_SQL[field as Exclude<BuiltInFilterFieldId, 'text'> | 'release'];
   switch (operator) {
     case 'is_any_of':
     case 'is_none_of': {

@@ -259,9 +259,11 @@ describe('advancedBuilderFields (the registry-driven field menu)', () => {
       'estimate',
       'lbl',
       'cmp',
-      // Story MOTIR-5309 · MOTIR-5378: the Folder field, last in the registry, admitted by
-      // the `folder-select` editor kind.
+      // Story MOTIR-5309 · MOTIR-5378: the Folder field, admitted by the `folder-select`
+      // editor kind.
       'folder',
+      // Story MOTIR-7139 · MOTIR-13923: the Release field, last in the registry.
+      'release',
     ]);
   });
 

@@ -3880,7 +3880,10 @@ The `filter` envelope:
   - `field` — a built-in (`kind`, `status`, `priority`, `type`, `difficulty`,
     `obsolescence`, `assignee`, `reporter`, `sprint`, `text`, `created`,
     `updated`, `due`, `storyPoints`, `estimate`), a label/component (`lbl`,
-    `cmp`), or a custom field (`cf:<fieldId>`).
+    `cmp`), a `folder`, a `release`, or a custom field (`cf:<fieldId>`).
+  - `release` (MOTIR-13923) matches the item's own release. It takes `is_any_of` ·
+    `is_none_of` over releases, each given by its version or its id, plus
+    `is_empty` · `is_not_empty`.
   - `obsolescence` (MOTIR-6583) takes `is_any_of` · `is_none_of` over
     `outdated` · `deprecated`, plus `is_empty` · `is_not_empty`. An unmarked
     card is `null`: `is_empty` selects it, and `is_none_of ["outdated"]`

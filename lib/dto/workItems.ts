@@ -796,6 +796,8 @@ export interface ProjectTreeFilter {
    * facets remain the quick path; this is the superseding rich shape.
    */
   ast?: FilterAst;
+  /** The `ast` comes from MCP or REST, where a release is named by version too (MOTIR-13923). */
+  releasesByVersion?: boolean;
 }
 
 /**

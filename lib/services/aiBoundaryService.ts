@@ -517,7 +517,7 @@ export const aiBoundaryService = {
       projectId,
       {
         sort: DEFAULT_SORT,
-        ...(opts.ast ? { filter: { ast: opts.ast } } : {}),
+        ...(opts.ast ? { filter: { ast: opts.ast, releasesByVersion: true } } : {}),
         page: requestedPage,
         ...(opts.limit !== undefined ? { pageSize: opts.limit } : {}),
       },

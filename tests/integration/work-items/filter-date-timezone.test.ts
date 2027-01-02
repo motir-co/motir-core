@@ -142,6 +142,7 @@ async function seed(utcToday: string): Promise<Seeded> {
       labelIds: new Set(),
       componentIds: new Set(),
       folderIds: new Set(),
+      releaseIds: new Set<string>(),
     },
     utcToday,
   };

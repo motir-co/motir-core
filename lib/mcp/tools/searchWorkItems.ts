@@ -121,8 +121,9 @@ const conditionSchema = z.object({
         'obsolescence, assignee, reporter, sprint, text, created, updated, due, storyPoints, estimate), ' +
         'a label/' +
         'component (lbl, cmp), a folder (folder — matches the item’s own folder, else ' +
-        'its root ancestor’s, including folders inside the chosen ones), or a custom ' +
-        'field (cf:<fieldId>).',
+        'its root ancestor’s, including folders inside the chosen ones), a release (release — ' +
+        'the item’s own release, each given by its version or its id, mixed as you like; ' +
+        'is_any_of, is_none_of, is_empty or is_not_empty), or a custom field (cf:<fieldId>).',
     ),
   operator: z.enum(FILTER_OPERATOR_IDS).describe('The operator (must be in the field’s set).'),
   value: conditionValueSchema,
@@ -236,7 +237,7 @@ export async function runSearchWorkItems(
     project.id,
     {
       sort: DEFAULT_SORT,
-      filter: ast ? { ast } : undefined,
+      filter: ast ? { ast, releasesByVersion: true } : undefined,
       page: requestedPage,
       pageSize: args.limit,
     },

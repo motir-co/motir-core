@@ -184,4 +184,24 @@ describe('IssueTreeSkeleton — the fallback holds the table’s shape', () => {
     expect(rows.length).toBeGreaterThan(1);
     for (const row of rows) expect(row.children.length).toBe(tracks);
   });
+
+  it('holds the shape of a table with the Release column too (MOTIR-13923)', () => {
+    const table = render(<IssueTreeStaticTable rows={TREE_ROWS} releases />).container;
+    const skeleton = skeletonRoot(render(<IssueTreeSkeleton releases />).container);
+    const tableHead = table.querySelector<HTMLElement>('[role="row"]')!;
+    const skeletonHead = gridRows(skeleton)[0]!;
+
+    expect(gridOf(skeletonHead)).toBe(gridOf(tableHead));
+    expect(headerTexts(skeletonHead)).toEqual(headerTexts(tableHead));
+    expect(headerTexts(skeletonHead).slice(-2)).toEqual(['Release', 'Status']);
+    for (const spacing of ['gap-x-3', 'pr-4', 'pl-4']) {
+      expect(tableHead.className).toContain(spacing);
+      expect(skeletonHead.className).toContain(spacing);
+    }
+    // The widths are set on the grid, by the width of the panel around it.
+    const widths = (head: HTMLElement) =>
+      head.closest('.w-full')!.className.match(/\S*--issue-\S*/g);
+    expect(widths(skeletonHead)).toEqual(widths(tableHead));
+    expect(widths(tableHead)).toHaveLength(6);
+  });
 });
