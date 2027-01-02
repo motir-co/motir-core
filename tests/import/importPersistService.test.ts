@@ -776,21 +776,36 @@ describe('importPersistService.runImport', () => {
       const ctx = await resolveCtx(fx);
       const run = (connector: IssueSourceConnector) =>
         drain(claimAndRunImport({ importId, connector, mapping: MAPPING, ctx }));
+      const ctxOf = { userId: fx.ownerId, workspaceId: fx.workspaceId };
+      const item = (title: string) =>
+        adminDb.workItem.findFirstOrThrow({ where: { projectId: fx.projectId, title } });
       const expectWired = async () => {
-        const byTitle = async (title: string) =>
-          adminDb.workItem.findFirstOrThrow({ where: { projectId: fx.projectId, title } });
-        expect(await byTitle('Child')).toMatchObject({
+        expect(await item('Child')).toMatchObject({
           kind: 'subtask',
-          parentId: (await byTitle('Parent')).id,
+          parentId: (await item('Parent')).id,
         });
         // One relationship: a symmetric link is stored once in each direction.
         const links = await adminDb.workItemLink.findMany();
-        const ends = [(await byTitle('Child')).id, (await byTitle('Other')).id];
+        const ends = [(await item('Child')).id, (await item('Other')).id];
         expect(links.map((l) => [l.fromId, l.toId]).sort()).toEqual(
           [ends, [...ends].reverse()].sort(),
         );
       };
-      return { run, expectWired };
+      const edgesPending = async (externalId: string) =>
+        (await adminDb.importedIssue.findFirstOrThrow({ where: { externalId } })).edgesPending;
+      const moveChildTo = async (parentId: string) =>
+        workItemsService.updateWorkItem((await item('Child')).id, { parentId }, ctxOf);
+      /** A person moves the child under another story in Motir; answers that story. */
+      const moveChild = async () => {
+        const story = await createTestWorkItem(fx, { kind: 'story', title: 'Chosen by a person' });
+        await workItemsService.updateWorkItem(
+          (await item('Child')).id,
+          { parentId: story.id },
+          ctxOf,
+        );
+        return story.id;
+      };
+      return { run, expectWired, item, edgesPending, moveChild, moveChildTo };
     }
 
     it('gets them from the retry of a run that ended before they were written', async () => {
@@ -816,13 +831,143 @@ describe('importPersistService.runImport', () => {
     });
 
     it('gets them from the retry that brings in the parent the source could not give', async () => {
-      const { run, expectWired } = await setup();
+      const { run, expectWired, edgesPending } = await setup();
       const unread = [{ externalId: 'ACME-1', message: 'could not read ACME-1' }];
       const first = summaryOf(await run(fakeConnector('jira', [child, other], unread)));
       expect(first.counts).toMatchObject({ created: 2, failed: 1 });
+      expect(await edgesPending('ACME-2')).toBe(true);
 
       const retry = summaryOf(await run(fakeConnector('jira', [parent, child, other])));
       expect(retry.counts).toEqual({ created: 1, updated: 0, skipped: 2, failed: 0 });
+      await expectWired();
+      expect(await edgesPending('ACME-2')).toBe(false);
+    });
+
+    it('is settled when only the UPDATE of its parent failed, so a later import keeps a move', async () => {
+      const { run, expectWired, item, edgesPending, moveChild } = await setup();
+      await run(fakeConnector('jira', [parent, child, other]));
+
+      // Both change in the source, and the parent's own update fails.
+      const changed = [
+        { ...parent, descriptionMd: 'edited' },
+        { ...child, descriptionMd: 'edited' },
+        other,
+      ];
+      const update = workItemsService.updateWorkItem;
+      const parentId = (await item('Parent')).id;
+      const spy = vi
+        .spyOn(workItemsService, 'updateWorkItem')
+        .mockImplementation((id, ...rest) =>
+          id === parentId ? Promise.reject(new Error('write failed')) : update(id, ...rest),
+        );
+      const second = summaryOf(await run(fakeConnector('jira', changed)));
+      spy.mockRestore();
+      expect(second.counts).toEqual({ created: 0, updated: 1, skipped: 1, failed: 1 });
+      await expectWired();
+      expect(await edgesPending('ACME-2')).toBe(false);
+
+      const chosen = await moveChild();
+      const third = summaryOf(await run(fakeConnector('jira', changed)));
+      expect(third.counts).toEqual({ created: 0, updated: 1, skipped: 2, failed: 0 });
+      expect((await item('Child')).parentId).toBe(chosen);
+    });
+
+    it('still owes only the link when its parent is wired, so the retry keeps a move', async () => {
+      const { run, item, edgesPending, moveChild } = await setup();
+      const unread = [{ externalId: 'ACME-3', message: 'could not read ACME-3' }];
+      await run(fakeConnector('jira', [parent, child], unread));
+      expect((await item('Child')).parentId).toBe((await item('Parent')).id);
+      expect(await edgesPending('ACME-2')).toBe(true);
+
+      const chosen = await moveChild();
+      // Still unread: the issue goes on owing the link, and only the link.
+      await run(fakeConnector('jira', [parent, child], unread));
+      expect(await edgesPending('ACME-2')).toBe(true);
+      expect((await item('Child')).parentId).toBe(chosen);
+
+      await run(fakeConnector('jira', [parent, child, other]));
+      expect((await item('Child')).parentId).toBe(chosen);
+      const links = await adminDb.workItemLink.findMany({
+        where: { fromId: (await item('Child')).id },
+      });
+      expect(links.map((l) => l.toId)).toEqual([(await item('Other')).id]);
+      expect(await edgesPending('ACME-2')).toBe(false);
+    });
+
+    it('keeps a parent a person set while the source parent was still owed', async () => {
+      const { run, item, moveChild } = await setup();
+      const unread = [{ externalId: 'ACME-1', message: 'could not read ACME-1' }];
+      await run(fakeConnector('jira', [child, other], unread));
+      const chosen = await moveChild();
+      const again = summaryOf(await run(fakeConnector('jira', [parent, child, other])));
+      expect(again.counts).toEqual({ created: 1, updated: 0, skipped: 2, failed: 0 });
+      expect((await item('Child')).parentId).toBe(chosen);
+    });
+
+    it('wires a parent that was out of the first run while a link was owed', async () => {
+      const { run, expectWired, edgesPending } = await setup();
+      const unread = [{ externalId: 'ACME-3', message: 'could not read ACME-3' }];
+      await run(fakeConnector('jira', [child], unread));
+      expect(await edgesPending('ACME-2')).toBe(true);
+      await run(fakeConnector('jira', [parent, child, other]));
+      await expectWired();
+    });
+
+    it('follows a parent changed in the source, unless a person moved the child since', async () => {
+      const { run, item, moveChild } = await setup();
+      const connector = (...issues: SourceIssue[]) => fakeConnector('jira', issues);
+      await run(connector(parent, child, other));
+      const newParent = makeSourceIssue({ externalId: 'ACME-4', title: 'New', type: 'story' });
+      const moved = { ...child, parentExternalId: 'ACME-4' };
+      const unread = [{ externalId: 'ACME-4', message: 'could not read ACME-4' }];
+
+      // The child keeps its old source parent until the new one comes in.
+      await run(fakeConnector('jira', [parent, moved, other], unread));
+      expect((await item('Child')).parentId).toBe((await item('Parent')).id);
+      await run(connector(parent, newParent, moved, other));
+      expect((await item('Child')).parentId).toBe((await item('New')).id);
+
+      const back = { ...child, parentExternalId: 'ACME-5' };
+      const last = makeSourceIssue({ externalId: 'ACME-5', title: 'Last', type: 'story' });
+      const unreadLast = [{ externalId: 'ACME-5', message: 'could not read ACME-5' }];
+      await run(fakeConnector('jira', [parent, newParent, back, other], unreadLast));
+      const chosen = await moveChild();
+      const events = await run(connector(parent, newParent, back, other, last));
+      expect((await item('Child')).parentId).toBe(chosen);
+      expect(JSON.stringify(events)).toContain('its parent was changed in Motir');
+    });
+
+    it('keeps a parent a person set while the source edits the child and still owes its parent', async () => {
+      const { run, item, moveChild } = await setup();
+      const unread = [{ externalId: 'ACME-1', message: 'could not read ACME-1' }];
+      await run(fakeConnector('jira', [child, other], unread));
+      const chosen = await moveChild();
+      // Every edit writes the child again, and none of them forgets the move.
+      let edited = child;
+      for (const descriptionMd of ['edited', 'edited again']) {
+        edited = { ...child, descriptionMd };
+        const again = summaryOf(await run(fakeConnector('jira', [edited, other], unread)));
+        expect(again.counts).toEqual({ created: 0, updated: 1, skipped: 1, failed: 1 });
+        expect((await item('Child')).parentId).toBe(chosen);
+      }
+      const last = summaryOf(await run(fakeConnector('jira', [parent, edited, other])));
+      expect(last.counts).toEqual({ created: 1, updated: 0, skipped: 2, failed: 0 });
+      expect((await item('Child')).parentId).toBe(chosen);
+    });
+
+    it('restores the kind of a child a person already put under its source parent', async () => {
+      const { run, item, moveChildTo, expectWired } = await setup();
+      const issues = [parent, child, other];
+      const cutShort: IssueSourceConnector = {
+        ...fakeConnector('jira', []),
+        async listIssues(cursor: string | null): Promise<SourceIssuePage> {
+          if (cursor === null) return { issues, nextCursor: 'page-2', errors: [] };
+          throw new Error('502');
+        },
+      };
+      await expect(run(cutShort)).rejects.toThrow('502');
+      await moveChildTo((await item('Parent')).id);
+      await run(fakeConnector('jira', issues));
       await expectWired();
     });
   });

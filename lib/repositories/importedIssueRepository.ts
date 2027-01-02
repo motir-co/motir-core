@@ -29,8 +29,12 @@ export interface UpsertImportedIssueInput {
   /** The run writing it (`Import.runId`), and what the run did with the issue. */
   runId?: string | null;
   runPlan?: 'create' | 'update' | null;
-  /** It has a parent or links still to be wired. */
+  /** It has a parent or links still to be wired. Every upsert starts the parent over
+   *  (`parentWired` false), because the issue is written from the source again. */
   edgesPending?: boolean;
+  /** The parent (work item id) the issue has as the import writes it, before its own
+   *  parent is wired. Omitted → null, top level. */
+  parentBeforeId?: string | null;
   /** Source comments of this issue are not all in yet, so the next run that has them
    *  adds them. Omitted → false. */
   commentsMissing?: boolean;
@@ -96,6 +100,8 @@ export const importedIssueRepository = {
       runId: input.runId ?? null,
       runPlan: input.runPlan ?? null,
       edgesPending: input.edgesPending ?? false,
+      parentWired: false,
+      parentBeforeId: input.parentBeforeId ?? null,
       commentsMissing: input.commentsMissing ?? false,
     };
     return tx.importedIssue.upsert({
@@ -111,16 +117,13 @@ export const importedIssueRepository = {
     });
   },
 
-  /** The issue's parent and links are wired. A write, so `tx` is required. */
-  async markEdgesWired(
-    projectId: string,
-    source: ImportSource,
-    externalId: string,
+  /** Record what is wired of an issue's parent and links. A write, so `tx` is
+   *  required. */
+  async recordEdges(
+    issue: { projectId: string; source: ImportSource; externalId: string },
+    edges: { edgesPending: boolean; parentWired: boolean },
     tx: Prisma.TransactionClient,
   ): Promise<void> {
-    await tx.importedIssue.updateMany({
-      where: { projectId, source, externalId },
-      data: { edgesPending: false },
-    });
+    await tx.importedIssue.updateMany({ where: issue, data: edges });
   },
 };
