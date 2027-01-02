@@ -46,6 +46,8 @@
 
 import { Prisma } from '@/generated/prisma/client';
 import type { Import, ImportedIssue, ImportSource } from '@/generated/prisma/client';
+import { startPlacedCards } from '@/lib/services/releaseAtCreation';
+import { RELEASE_SAVE_BUDGET } from '@/lib/services/releaseCardWrites';
 import { workItemsService } from '@/lib/services/workItemsService';
 import { labelsService } from '@/lib/services/labelsService';
 import { commentsService } from '@/lib/services/commentsService';
@@ -289,7 +291,7 @@ async function* persistAllIssues(
   for (const edge of pending.values()) {
     const interrupted = await report.interruption();
     if (interrupted) return interrupted;
-    const warnings = await wireEdges(edge, { source, ctx, svcCtx }, resolved);
+    const warnings = await wireEdges(edge, { source, ctx, svcCtx, runId: run.runId }, resolved);
     // A parent or link target that failed in this run is still owed: the retry that
     // brings it in wires it.
     const targets = [edge.parentExternalId, ...edge.links.map((l) => l.targetExternalId)];
@@ -565,10 +567,10 @@ function outcomeInRun(
  *  warnings surfaced. Never throws — a bad edge is a warning, not a 500. */
 async function wireEdges(
   edge: PendingEdge,
-  env: { source: ImportSource; ctx: ImportResolveContext; svcCtx: ServiceContext },
+  env: { source: ImportSource; ctx: ImportResolveContext; svcCtx: ServiceContext; runId: string },
   resolved: Map<string, ResolvedRef>,
 ): Promise<string[]> {
-  const { source, ctx, svcCtx } = env;
+  const { source, ctx, svcCtx, runId } = env;
   const warnings: string[] = [];
 
   // ── Parent edge ─────────────────────────────────────────────────────────
@@ -589,6 +591,24 @@ async function wireEdges(
           edge.workItemId,
           { parentId: parent.workItemId, kind: edge.desiredKind },
           svcCtx,
+          {
+            // A card this run created starts in its parent's release now (MOTIR-13920).
+            saveFirst: {
+              budget: RELEASE_SAVE_BUDGET,
+              run: ({ projectId }, _assertStillAsRead, tx) =>
+                startPlacedCards(
+                  {
+                    cardId: edge.workItemId,
+                    parentId: parent.workItemId,
+                    runId,
+                    projectId,
+                    workspaceId: svcCtx.workspaceId,
+                    actorId: svcCtx.userId,
+                  },
+                  tx,
+                ),
+            },
+          },
         );
       } catch (err) {
         warnings.push(

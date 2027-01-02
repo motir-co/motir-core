@@ -96,6 +96,7 @@ import { planTargetLockService, readPlanHoldWithin } from '@/lib/services/planTa
 import { PLANNING_STATUS_KEY } from '@/lib/planChange/targetLock';
 import { approvalGatesService } from '@/lib/services/approvalGatesService';
 import { pullRequestApprovalMembersService } from '@/lib/services/pullRequestApprovalMembersService';
+import { startingRelease, type StartingRelease } from '@/lib/services/releaseAtCreation';
 import { workItemRevisionsService } from '@/lib/services/workItemRevisionsService';
 import { workflowsService } from '@/lib/services/workflowsService';
 import { assignableMembersService } from '@/lib/services/assignableMembersService';
@@ -973,6 +974,8 @@ function buildCreatedDiff(row: WorkItem, start: StartingRelease | null): Record<
   set('sprintId', row.sprintId);
   // The folder an item is born filed in (MOTIR-5407); skipped when unfiled.
   set('folderId', row.folderId);
+  // The release it starts in (MOTIR-13920), as a later change of it is recorded.
+  if (start) diff.release = start.historyCell;
   set('position', row.position);
   return diff;
 }
@@ -2597,7 +2600,17 @@ export const workItemsService = {
         backlogRank,
       };
 
-      const row = await workItemRepository.create(data, tx);
+      // Under the project's lock, which allocating the key above took (MOTIR-13920).
+      const start = await startingRelease(
+        {
+          projectId: input.projectId,
+          workspaceId,
+          parentId: input.parentId ?? null,
+          named: input.startsInRelease,
+        },
+        tx,
+      );
+      const row = await workItemRepository.create({ ...data, ...start?.fields }, tx);
 
       // The repository REFERENCES (MOTIR-3039), in the SAME transaction as the
       // row: an item and where it ships commit or roll back together. Empty for
@@ -2629,7 +2642,7 @@ export const workItemsService = {
           workItemId: row.id,
           changedById: ctx.userId,
           changeKind: 'created',
-          diff: buildCreatedDiff(row),
+          diff: buildCreatedDiff(row, start),
         },
         tx,
       );

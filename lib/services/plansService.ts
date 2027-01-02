@@ -340,6 +340,7 @@ import {
 } from '@/lib/approvalGates/stamp';
 import { planSubjectVersion } from '@/lib/approvalGates/planApprovalDigest';
 import { withdrawQuestionsOnArchive } from '@/lib/approvalGates/withdrawOnArchive';
+import { startingRelease, type StartingRelease } from '@/lib/services/releaseAtCreation';
 import { askAgainWithoutTheHold } from '@/lib/services/releaseHoldEnd';
 import { withdrawQuestionsOnRescope } from '@/lib/approvalGates/withdrawOnRescope';
 import {
@@ -1398,6 +1399,7 @@ type AddDiffCell = { from: null; to: unknown } | { added: readonly MaterializedT
 function buildAddDiff(
   row: WorkItem,
   todos: readonly MaterializedTodo[] = [],
+  start: StartingRelease | null = null,
 ): Record<string, AddDiffCell> {
   const diff: Record<string, AddDiffCell> = {
     title: { from: null, to: row.title },
@@ -1408,6 +1410,8 @@ function buildAddDiff(
   // `resolvedField` disposition in lib/activity/renderers.ts, the same cell the
   // service's created revision records. Omitted when unfiled.
   if (row.folderId != null) diff.folderId = { from: null, to: row.folderId };
+  // The release it starts in (MOTIR-13920), as a later change of it is recorded.
+  if (start) diff.release = start.historyCell;
   if (row.descriptionMd != null) diff.descriptionMd = { from: null, to: row.descriptionMd };
   // AI-drafted explanation (MOTIR-850) — record it when set (null = none is
   // omitted). `explanationMd` has an `editedField()` disposition in
@@ -3987,7 +3991,16 @@ async function materialize(
   // The created adds, collected for the post-creation body pass (Pass 3) — the
   // intra-plan item-link tokens in a body can reference a sibling created LATER
   // (a forward ref), so resolving them must wait until every add's id exists.
-  const createdAdds: Array<{ created: WorkItem; prefix: string; todos: MaterializedTodo[] }> = [];
+  const createdAdds: Array<{
+    created: WorkItem;
+    prefix: string;
+    todos: MaterializedTodo[];
+    start: StartingRelease | null;
+  }> = [];
+  // The release a card created under each parent starts in (MOTIR-13920). Read once per
+  // parent: this transaction holds the project's lock from the first card on, so a
+  // parent's release cannot change under it, and a parent created here passes on its own.
+  const startUnder = new Map<string, StartingRelease | null>();
 
   const resolveRef = (ref: string): string => {
     if (ref.startsWith(TEMP_REF_PREFIX)) {
@@ -4209,8 +4222,19 @@ async function materialize(
       backlogRank,
     };
 
+    if (parentId !== null && !startUnder.has(parentId)) {
+      startUnder.set(
+        parentId,
+        await startingRelease(
+          { projectId: plan.projectId, workspaceId: ctx.workspaceId, parentId },
+          tx,
+        ),
+      );
+    }
+    const start = (parentId !== null && startUnder.get(parentId)) || null;
+
     const created = await workItemRepository
-      .create(data, tx)
+      .create({ ...data, ...start?.fields }, tx)
       .catch((err: unknown) => translateFieldRejection(err, item.id));
 
     // THE REPOSITORY REFERENCE (Story MOTIR-2732 · MOTIR-3033). This path builds
@@ -4307,7 +4331,8 @@ async function materialize(
     // The `created` revision is recorded in Pass 3, after the body's intra-plan
     // item-link tokens are resolved — so the revision (and the live row) carry the
     // FINAL chip body, never the temp-ref form.
-    createdAdds.push({ created, prefix, todos: createdTodos });
+    createdAdds.push({ created, prefix, todos: createdTodos, start });
+    startUnder.set(created.id, start);
   }
 
   // Pass 2 — blocked-by edges for the adds (all add targets now exist).
@@ -4531,7 +4556,7 @@ async function materialize(
   // is where that hook belongs. ADD-only + idempotent, so it never duplicates or
   // downgrades the structural `is_blocked_by` edges from Pass 2.
   for (const entry of createdAdds) {
-    const { created, prefix, todos } = entry;
+    const { created, prefix, todos, start } = entry;
     let finalRow = created;
     const { body: rewrittenDescription, unresolved } = rewriteIntraPlanRefs(
       created.descriptionMd ?? '',
@@ -4583,7 +4608,7 @@ async function materialize(
         workItemId: finalRow.id,
         changedById: ctx.userId,
         changeKind: 'created',
-        diff: buildAddDiff(finalRow, todos),
+        diff: buildAddDiff(finalRow, todos, start),
       },
       tx,
     );

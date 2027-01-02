@@ -1452,6 +1452,13 @@ export interface CreateWorkItemInput {
   dueDate?: string | null; // ISO 8601
   estimateMinutes?: number | null;
   /**
+   * A release the creation names itself, which wins over the one the parent is in
+   * (MOTIR-13920). Omitted → the card starts in its parent's release while that is open.
+   * ⚠️ The caller has checked that it still takes cards: a creation never refuses over it.
+   * No form and no API names one.
+   */
+  startsInRelease?: { releaseId: string; addedByPerson: boolean };
+  /**
    * The story-point estimate (Story 4.3 · exposed on create in 7.8.21). The
    * single `storyPoints` Decimal(6, 2) column — distinct from the TIME estimate
    * (`estimateMinutes`). Validated by the shared `validateStoryPoints` (finite,

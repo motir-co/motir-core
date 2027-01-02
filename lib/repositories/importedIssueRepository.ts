@@ -111,6 +111,20 @@ export const importedIssueRepository = {
     });
   },
 
+  /** Which of the given work items this run created. */
+  async findCreatedInRun(
+    runId: string,
+    workItemIds: readonly string[],
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<Set<string>> {
+    const rows = await tx.importedIssue.findMany({
+      where: { workspaceId, runId, runPlan: 'create', workItemId: { in: [...workItemIds] } },
+      select: { workItemId: true },
+    });
+    return new Set(rows.map((row) => row.workItemId));
+  },
+
   /** The issue's parent and links are wired. A write, so `tx` is required. */
   async markEdgesWired(
     projectId: string,
