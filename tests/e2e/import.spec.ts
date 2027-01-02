@@ -292,4 +292,35 @@ test.describe('issue importer — CSV path (7.16.9)', () => {
     expect(await projectItemCount(seed.projectId)).toBe(before);
     expect(await itemByTitle(seed.projectId, 'Should never be written')).toBeNull();
   });
+
+  test('leaving the page does not end a running import (MOTIR-13898)', async ({ page }) => {
+    const rows = Array.from(
+      { length: 30 },
+      (_, i) => `LEAVE-${i + 1},Leave row ${i + 1},task,To Do,medium,,,`,
+    );
+    await openWizard(page, seed);
+    await uploadCsvToMap(page, [HEADER, ...rows].join('\n'));
+    await mapToPreview(page, { resolveQa: false });
+
+    const runStarted = page.waitForResponse(
+      (r) => /\/api\/import\/[^/]+\/run$/.test(r.url()) && r.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: /^Confirm & import/ }).click();
+    expect((await runStarted).status()).toBe(202);
+    await page.goto('about:blank');
+
+    // Nobody is on the import page any more; every row still arrives, and the
+    // import closes as succeeded.
+    await expect
+      .poll(
+        async () =>
+          db.import.findFirst({
+            where: { projectId: seed.projectId },
+            orderBy: { createdAt: 'desc' },
+            select: { status: true, createdCount: true },
+          }),
+        { timeout: 60_000, message: 'awaiting the import nobody is watching' },
+      )
+      .toEqual({ status: 'succeeded', createdCount: 30 });
+  });
 });

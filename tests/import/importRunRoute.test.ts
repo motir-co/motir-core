@@ -22,12 +22,20 @@ import { makeWorkItemFixture } from '../fixtures';
 
 const gate = vi.hoisted(() => ({ ctx: null as unknown }));
 vi.mock('@/lib/auth/requireCompliantSession', () => ({
-  requireCompliantWorkspaceContext: async () => ({ ok: true, ctx: gate.ctx }),
+  requireCompliantWorkspaceContext: async () =>
+    gate.ctx
+      ? { ok: true, ctx: gate.ctx }
+      : { ok: false, response: new Response(null, { status: 401 }) },
+}));
+vi.mock('@/lib/workspaces', async (original) => ({
+  ...(await original<typeof import('@/lib/workspaces')>()),
+  getWorkspaceContext: async () => gate.ctx,
 }));
 
 import { POST } from '@/app/api/import/[id]/run/route';
 import { POST as STOP } from '@/app/api/import/[id]/stop/route';
 import { GET } from '@/app/api/import/[id]/route';
+import { loadImportWizard } from '@/app/(onboarding)/onboarding/import/_data';
 
 beforeEach(async () => {
   await adminDb.$executeRawUnsafe('TRUNCATE TABLE "work_item" RESTART IDENTITY CASCADE');
@@ -312,6 +320,12 @@ describe('POST /api/import/:id/stop', () => {
     gate.ctx = (await makeWorkItemFixture({ identifier: 'OTHER' })).ctx;
     expect((await stop()).status).toBe(404);
   });
+
+  it('answers 401 to somebody signed out', async () => {
+    const { stop } = await makeImport();
+    gate.ctx = null;
+    expect((await stop()).status).toBe(401);
+  });
 });
 
 describe('importService.getRunningImport', () => {
@@ -322,5 +336,19 @@ describe('importService.getRunningImport', () => {
     expect(await importService.getRunningImport(projectId, ctx)).toMatchObject({ id: importId });
     await work();
     expect(await importService.getRunningImport(projectId, ctx)).toBeNull();
+  });
+
+  it('is what the import page opens on', async () => {
+    const { importId, projectId, run, work } = await makeImport();
+    const opened = async () => {
+      const page = await loadImportWizard({ projectId });
+      if (page.kind !== 'wizard') throw new Error(page.kind);
+      return page.data.runningImport?.id ?? null;
+    };
+    expect(await opened()).toBeNull();
+    await run();
+    expect(await opened()).toBe(importId);
+    await work();
+    expect(await opened()).toBeNull();
   });
 });

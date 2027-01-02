@@ -714,7 +714,9 @@ export const SPEC_COST_SECONDS: Readonly<Record<string, number>> = {
   // the bin-packer. Re-measure from the first green CI run that includes it.
   'i18n-locale-walk.spec.ts': 120.0,
   'workbench.spec.ts': 10.9,
-  'import.spec.ts': 9.1,
+  // MOTIR-13898 added the leave-the-page test: 9.1 measured, plus ~6 s ESTIMATED from a
+  // local `next dev` run (8.6 s). Re-measure from the first green run that includes it.
+  'import.spec.ts': 15.1,
   'implemented-lifecycle.spec.ts': 16.0,
   'issue-create-edit-flow.spec.ts': 16.7,
   'issue-detail-flow.spec.ts': 51.7,

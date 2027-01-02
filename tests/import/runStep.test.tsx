@@ -95,7 +95,14 @@ describe('RunStep: following the import', () => {
       reads: [
         state({
           counts: { created: 1, skipped: 1 },
-          progress: { log: [{ externalId: 'PAY-1', plan: 'create', failed: false }] },
+          progress: {
+            log: [
+              { externalId: 'PAY-1', plan: 'create', failed: false },
+              { externalId: 'PAY-2', plan: 'update', failed: false },
+              { externalId: 'PAY-3', plan: 'skip', failed: false },
+              { externalId: 'PAY-4', plan: 'create', failed: true },
+            ],
+          },
         }),
         state({ status: 'succeeded', counts: { created: 3, skipped: 1 } }),
       ],
@@ -108,7 +115,10 @@ describe('RunStep: following the import', () => {
     expect(screen.getByText('2 / 4')).toBeTruthy();
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('50');
     expect(screen.getByText('1 created · 0 updated · 0 failed')).toBeTruthy();
-    expect(screen.getByText('PAY-1')).toBeTruthy();
+    const log = ['PAY-1', 'PAY-2', 'PAY-3', 'PAY-4'].map(
+      (id) => screen.getByText(id).previousSibling?.textContent,
+    );
+    expect(log).toEqual(['create', 'update', 'skip', 'Failed']);
 
     await nextRead();
     expect(screen.getByText('Imported 3 issues into Pay')).toBeTruthy();
