@@ -1301,6 +1301,7 @@
       "triage": "Clasificación",
       "requestedFeatures": "Funcionalidades solicitadas",
       "roadmap": "Hoja de ruta",
+      "releases": "Versiones",
       "plans": "Planes",
       "resumeOnboarding": "Retomar la incorporación",
       "resumeOnboardingInProgress": "Retomar la incorporación, en curso",
@@ -1418,6 +1419,7 @@
       "switchTo": "Cambiar a {name}",
       "current": "Actual",
       "goToBacklog": "Ir al Backlog",
+      "goToReleases": "Ir a Versiones",
       "goToFilters": "Ir a Filtros",
       "goToCode": "Ir a Código fuente",
       "aiHeading": "IA",
@@ -4016,8 +4018,8 @@
         "live": "En producción"
       },
       "hint": {
-        "developing": "La entrega es continua: cada pull request fusionada es el siguiente estado del producto, y no hay versiones, trenes de versiones ni feature flags que planificar.",
-        "live": "El proyecto publica según un calendario: se aplican los trenes de versiones, las fechas de versión y las feature flags, y el planificador planifica para versiones. Marcar un proyecto como en producción no crea ningún tren ni cambia en nada cómo se fusiona una pull request."
+        "developing": "La entrega es continua: cada pull request fusionada es el siguiente estado del producto, y no hay versiones ni feature flags que planificar.",
+        "live": "El proyecto publica por versiones: se aplican las fechas de versión y las feature flags, y el planificador planifica para versiones. Marcar un proyecto como en producción no crea ninguna versión ni cambia en nada cómo se fusiona una pull request."
       },
       "saving": "Guardando…",
       "changeFailed": "No se pudo cambiar la fase. No se cambió nada.",
@@ -4031,8 +4033,8 @@
       },
       "refused": {
         "title": "Este proyecto sigue en producción",
-        "reason": "Este proyecto tiene un tren de versiones, y un proyecto solo puede volver a estar en desarrollo mientras no tenga ninguno.",
-        "link": "Abrir los trenes de versiones"
+        "reason": "Este proyecto tiene una versión, y un proyecto solo puede volver a estar en desarrollo mientras no tenga ninguna.",
+        "link": "Abrir las versiones"
       }
     },
     "hostedAgent": {
@@ -4814,7 +4816,7 @@
         "title": "Aún no hay valores en {environment}",
         "production": "Su aplicación en producción los recibe. Añada el primero abajo.",
         "preview": "La vista previa de cada pull request los recibe. Añada el primero abajo.",
-        "release": "La versión que construye su tren los recibe. Añada el primero abajo."
+        "release": "Cada versión los recibe. Añada el primero abajo."
       },
       "loading": "Cargando valores…",
       "loadError": {
@@ -10652,7 +10654,7 @@
       "retry": "Reintentar",
       "startImport": "Iniciar importación",
       "incompleteTitle": "{count, plural, one {# elemento llegó incompleto} other {# elementos llegaron incompletos}}",
-      "incompleteHint": "El origen no pudo entregarlo todo. Compara estos elementos con el origen y añade en Motir lo que falte.",
+      "incompleteHint": "El origen no pudo entregarlo todo. Al importar de nuevo se añaden los comentarios que no estaban disponibles. Añade en Motir lo demás que falte.",
       "logLabel": "Progreso de la importación"
     },
     "errors": {
@@ -20383,6 +20385,49 @@
       "home": "Ir a Motir",
       "switch": "Iniciar sesión con otra cuenta",
       "switchHint": "Volverás a esta app después de iniciar sesión."
+    }
+  },
+  "releases": {
+    "title": "Versiones",
+    "pageDescription": "Lo próximo que publica este proyecto: el número de cada versión, su fecha y las funciones que incluye.",
+    "create": "Crear una versión",
+    "version": "Número de versión",
+    "releaseDate": "Fecha de la versión",
+    "description": "Descripción",
+    "noDescription": "Aún no hay descripción.",
+    "released": "Publicada",
+    "edit": "Editar",
+    "empty": {
+      "title": "Aún no hay versiones",
+      "body": "Una versión indica qué se publica y cuándo."
+    },
+    "readError": {
+      "title": "No se pudieron cargar las versiones",
+      "body": "No se pudieron leer las versiones del proyecto. No se ha cambiado nada.",
+      "retry": "Reintentar"
+    },
+    "form": {
+      "titleEdit": "Editar {version}",
+      "descriptionNote": "Indique qué funciones incluye esta versión.",
+      "create": "Crear versión",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "saving": "Guardando…",
+      "saveFailed": "No se pudo guardar la versión. No se ha cambiado nada.",
+      "retry": "Reintentar",
+      "requiredVersion": "Asigne un número a esta versión.",
+      "requiredDate": "Elija la fecha de la versión."
+    },
+    "delete": {
+      "action": "Eliminar",
+      "title": "¿Eliminar {version}?",
+      "body": "La versión y su descripción se eliminan de este proyecto. Esta acción no se puede deshacer.",
+      "confirm": "Eliminar versión",
+      "failed": "No se pudo eliminar la versión. No se ha cambiado nada."
+    },
+    "refused": {
+      "versionTaken": "Este proyecto ya tiene una versión {version}. Use otro número.",
+      "released": "Esta versión ya se ha publicado, así que no se puede cambiar ni eliminar."
     }
   }
 }

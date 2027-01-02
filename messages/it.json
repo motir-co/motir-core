@@ -1301,6 +1301,7 @@
       "triage": "Smistamento",
       "requestedFeatures": "Funzionalità richieste",
       "roadmap": "Roadmap",
+      "releases": "Rilasci",
       "plans": "Piani",
       "resumeOnboarding": "Riprendi l’onboarding",
       "resumeOnboardingInProgress": "Riprendi l’onboarding, in corso",
@@ -1418,6 +1419,7 @@
       "switchTo": "Passa a {name}",
       "current": "Attuale",
       "goToBacklog": "Vai al Backlog",
+      "goToReleases": "Vai ai Rilasci",
       "goToFilters": "Vai ai Filtri",
       "goToCode": "Vai alla Codebase",
       "aiHeading": "AI",
@@ -4016,8 +4018,8 @@
         "live": "In produzione"
       },
       "hint": {
-        "developing": "Il rilascio è continuo: il merge di ogni pull request è lo stato successivo del prodotto, e non ci sono rilasci, treni di rilascio o feature flag da pianificare.",
-        "live": "Il progetto rilascia secondo un calendario: si applicano treni di rilascio, date di rilascio e feature flag, e il pianificatore pianifica per i rilasci. Segnare un progetto come in produzione non crea alcun treno e non cambia in alcun modo come avviene il merge di una pull request."
+        "developing": "Il rilascio è continuo: il merge di ogni pull request è lo stato successivo del prodotto, e non ci sono rilasci o feature flag da pianificare.",
+        "live": "Il progetto esce per rilasci: si applicano date di rilascio e feature flag, e il pianificatore pianifica per i rilasci. Segnare un progetto come in produzione non crea alcun rilascio e non cambia in alcun modo come avviene il merge di una pull request."
       },
       "saving": "Salvataggio…",
       "changeFailed": "Impossibile cambiare la fase. Non è stato modificato nulla.",
@@ -4031,8 +4033,8 @@
       },
       "refused": {
         "title": "Questo progetto resta in produzione",
-        "reason": "Questo progetto ha un treno di rilascio, e un progetto può tornare in sviluppo solo finché non ne ha nessuno.",
-        "link": "Apri i treni di rilascio"
+        "reason": "Questo progetto ha un rilascio, e un progetto può tornare in sviluppo solo finché non ne ha nessuno.",
+        "link": "Apri i rilasci"
       }
     },
     "hostedAgent": {
@@ -4814,7 +4816,7 @@
         "title": "Ancora nessun valore in {environment}",
         "production": "La tua app in produzione li riceve. Aggiungi il primo qui sotto.",
         "preview": "L’anteprima di ogni pull request li riceve. Aggiungi il primo qui sotto.",
-        "release": "La release costruita dal tuo train li riceve. Aggiungi il primo qui sotto."
+        "release": "Ogni rilascio li riceve. Aggiungi il primo qui sotto."
       },
       "loading": "Caricamento dei valori…",
       "loadError": {
@@ -10652,7 +10654,7 @@
       "retry": "Riprova",
       "startImport": "Avvia importazione",
       "incompleteTitle": "{count, plural, one {# elemento è arrivato incompleto} other {# elementi sono arrivati incompleti}}",
-      "incompleteHint": "L’origine non ha potuto fornire tutto. Confronta questi elementi con l’origine e aggiungi in Motir ciò che manca.",
+      "incompleteHint": "L’origine non ha potuto fornire tutto. Una nuova importazione aggiunge i commenti che non erano disponibili. Aggiungi in Motir ciò che manca ancora.",
       "logLabel": "Avanzamento dell’importazione"
     },
     "errors": {
@@ -20383,6 +20385,49 @@
       "home": "Vai a Motir",
       "switch": "Accedi con un altro account",
       "switchHint": "Dopo l’accesso tornerai a questa app."
+    }
+  },
+  "releases": {
+    "title": "Rilasci",
+    "pageDescription": "Cosa rilascia ora questo progetto: la versione di ogni rilascio, la sua data e le funzionalità che contiene.",
+    "create": "Crea un rilascio",
+    "version": "Versione",
+    "releaseDate": "Data di rilascio",
+    "description": "Descrizione",
+    "noDescription": "Ancora nessuna descrizione.",
+    "released": "Rilasciato",
+    "edit": "Modifica",
+    "empty": {
+      "title": "Ancora nessun rilascio",
+      "body": "Un rilascio dice cosa esce, e quando."
+    },
+    "readError": {
+      "title": "Impossibile caricare i rilasci",
+      "body": "Non è stato possibile leggere i rilasci del progetto. Non è stato modificato nulla.",
+      "retry": "Riprova"
+    },
+    "form": {
+      "titleEdit": "Modifica {version}",
+      "descriptionNote": "Indica quali funzionalità contiene questo rilascio.",
+      "create": "Crea rilascio",
+      "save": "Salva",
+      "cancel": "Annulla",
+      "saving": "Salvataggio…",
+      "saveFailed": "Impossibile salvare il rilascio. Non è stato modificato nulla.",
+      "retry": "Riprova",
+      "requiredVersion": "Dai una versione a questo rilascio.",
+      "requiredDate": "Scegli la data di rilascio."
+    },
+    "delete": {
+      "action": "Elimina",
+      "title": "Eliminare {version}?",
+      "body": "Il rilascio e la sua descrizione vengono rimossi da questo progetto. L’operazione non può essere annullata.",
+      "confirm": "Elimina rilascio",
+      "failed": "Impossibile eliminare il rilascio. Non è stato modificato nulla."
+    },
+    "refused": {
+      "versionTaken": "Questo progetto ha già un rilascio {version}. Usa un’altra versione.",
+      "released": "Questo rilascio è già uscito, quindi non può essere modificato né eliminato."
     }
   }
 }

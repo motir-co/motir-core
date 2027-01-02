@@ -28,17 +28,36 @@ function ndjson(lines: unknown[]): string {
   return lines.map((l) => `${JSON.stringify(l)}\n`).join('');
 }
 
-function summary(items: Item[], failed = 0) {
+/** The run route's answer: a line per issue, then the summary. */
+function finishedRun(items: Item[], failed = 0): Response {
   const counts = { created: items.length - failed, updated: 0, skipped: 0, failed };
-  return { type: 'summary', counts, status: failed > 0 ? 'partially_failed' : 'succeeded' };
+  const status = failed > 0 ? 'partially_failed' : 'succeeded';
+  return new Response(ndjson([...items, { type: 'summary', counts, status }]));
 }
 
-function renderRun(items: Item[], failed = 0) {
-  renderRunWith(async () => new Response(ndjson([...items, summary(items, failed)])), items.length);
+/** An answer whose connection is cut after these issues. */
+function cutRun(items: Item[]): Response {
+  const lines = ndjson(items);
+  return new Response(
+    new ReadableStream(
+      {
+        start: (controller) => controller.enqueue(new TextEncoder().encode(lines)),
+        pull: (controller) => controller.error(new Error('cut')),
+      },
+      { highWaterMark: 1 },
+    ),
+  );
 }
 
-function renderRunWith(answer: typeof fetch, confirmCount: number) {
-  vi.stubGlobal('fetch', vi.fn(answer));
+/** Render the step against one answer per attempt; the last one repeats. */
+function renderAttempts(...attempts: Array<(signal?: AbortSignal | null) => Response>) {
+  let attempt = 0;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>(async (_url, init) =>
+      attempts[Math.min(attempt++, attempts.length - 1)]!(init?.signal),
+    ),
+  );
   render(
     <NextIntlClientProvider locale="en" messages={en}>
       <RunStep
@@ -46,10 +65,14 @@ function renderRunWith(answer: typeof fetch, confirmCount: number) {
         connection={{} as ConnectionConfig}
         mapping={{} as Mapping}
         project={{ id: 'p1', name: 'Pay' }}
-        confirmCount={confirmCount}
+        confirmCount={1}
       />
     </NextIntlClientProvider>,
   );
+}
+
+function renderRun(items: Item[], failed = 0) {
+  renderAttempts(() => finishedRun(items, failed));
 }
 
 describe('RunStep: issues that arrived incomplete', () => {
@@ -87,6 +110,22 @@ describe('RunStep: issues that arrived incomplete', () => {
     expect(within(section).getAllByText('PAY-1')).toHaveLength(1);
   });
 
+  // MOTIR-13886: an attempt that was cut off never listed its incomplete issues,
+  // so the attempt after it has to.
+  it('names an issue still incomplete after a retry of a run that was cut off', async () => {
+    const notes = ['comments unavailable: 502'];
+    renderAttempts(
+      () => cutRun([item('PAY-1', { notes })]),
+      () => finishedRun([item('PAY-1', { plan: 'skip', notes })]),
+    );
+    await screen.findByText('Import failed');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+    const section = await screen.findByRole('region', { name: '1 issue arrived incomplete' });
+    expect(within(section).getAllByText('PAY-1')).toHaveLength(1);
+  });
+
   it('says nothing when every issue arrived whole', async () => {
     renderRun([item('PAY-1', { warnings: ['no status match'] })]);
 
@@ -101,11 +140,10 @@ describe('RunStep: a run that ends without its summary', () => {
   const RUNNING = 'Importing issues from Pay…';
 
   it('shows the failed state, and Retry runs the import again', async () => {
-    const answers = [
-      ndjson([item('PAY-1'), item('(run)', { error: 'source returned 502' })]),
-      ndjson([item('PAY-1'), item('PAY-2'), summary([item('PAY-1'), item('PAY-2')])]),
-    ];
-    renderRunWith(async () => new Response(answers.shift()), 2);
+    renderAttempts(
+      () => new Response(ndjson([item('PAY-1'), item('(run)', { error: 'source returned 502' })])),
+      () => finishedRun([item('PAY-1'), item('PAY-2')]),
+    );
 
     expect(await screen.findByText('Import failed')).toBeTruthy();
     expect(screen.queryByText(RUNNING)).toBeNull();
@@ -115,21 +153,21 @@ describe('RunStep: a run that ends without its summary', () => {
   });
 
   it('shows the failed state when the answer has no body', async () => {
-    renderRunWith(async () => new Response(null), 1);
+    renderAttempts(() => new Response(null));
 
     expect(await screen.findByText('Import failed')).toBeTruthy();
   });
 
   it('leaves the running state when the person stops the run', async () => {
-    renderRunWith(async (_url, init) => {
+    renderAttempts((signal) => {
       const body = new ReadableStream<Uint8Array>({
         start(controller) {
           controller.enqueue(new TextEncoder().encode(ndjson([item('PAY-1')])));
-          init?.signal?.addEventListener('abort', () => controller.error(init.signal?.reason));
+          signal?.addEventListener('abort', () => controller.error(signal.reason));
         },
       });
       return new Response(body);
-    }, 2);
+    });
     await screen.findByText('1 created · 0 updated · 0 failed');
 
     fireEvent.click(screen.getByRole('button', { name: 'Stop after current batch' }));
