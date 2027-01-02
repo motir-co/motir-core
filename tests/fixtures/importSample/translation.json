@@ -266,9 +266,9 @@
     },
     {
       "concept": "parent",
-      "jira": "The parent issue's key in fields.parent.key (a sub-task's parent, or an epic as parent of a standard issue). The importer's external id is the Jira key (e.g. 'HAR-12'), so the loader records a fixture-id to Jira-key map for the proofs to compare.",
-      "linear": "The parent issue's identifier in parent.identifier (a sub-issue). The importer's external id is the Linear identifier (e.g. 'HAR-12'), so the loader records a fixture-id to identifier map.",
-      "plane": "The parent work item's UUID in parent. The importer's external id is the work-item UUID, NOT the '{project}-{seq}' display ref, so the loader records a fixture-id to UUID map.",
+      "jira": "The parent issue's key in fields.parent.key (a sub-task's parent, or an epic as parent of a standard issue). In Jira's default hierarchy Story, Task and Bug share one level and a parent sits exactly one level above its child, so a standard issue whose fixture parent is another standard issue (a bug under a story) has no Jira parent: the loader creates it with fields.parent absent. The importer's external id is the Jira key (e.g. 'HAR-12'), so the loader records a fixture-id to Jira-key map for the proofs to compare.",
+      "linear": "The parent issue's identifier in parent.identifier (a sub-issue). Linear has no issue types, so no parent is refused for its kind: a bug under a story is set as the fixture has it. The importer's external id is the Linear identifier (e.g. 'HAR-12'), so the loader records a fixture-id to identifier map.",
+      "plane": "The parent work item's UUID in parent. The loader sets no native work-item type, so no parent is refused for its kind: a bug under a story is set as the fixture has it. The importer's external id is the work-item UUID, NOT the '{project}-{seq}' display ref, so the loader records a fixture-id to UUID map.",
       "vendorField": {
         "jira": "fields.parent.key",
         "linear": "parent.identifier",
