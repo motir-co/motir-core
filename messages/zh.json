@@ -781,7 +781,12 @@
     },
     "list": {
       "tableLabel": "工作项",
-      "sortBy": "按{header}排序"
+      "sortBy": "按{header}排序",
+      "select": {
+        "column": "选择",
+        "selected": "已选择",
+        "notSelected": "未选择"
+      }
     }
   },
   "errors": {
@@ -20516,6 +20521,11 @@
       "notOpen": "{version} 已不再开放，因此不接收工作项。没有其他开放的发布。",
       "gone": "此发布已被删除。未更改任何工作项。",
       "other": "此更改被拒绝。未更改任何工作项。"
+    },
+    "saved": {
+      "added": "{count, plural, other {已将 # 个工作项添加到 {version}}}",
+      "cleared": "{count, plural, other {已清除 # 个工作项的发布}}",
+      "skipped": "{more, plural, =0 {因已完成而跳过：{keys}。} other {因已完成而跳过：{keys}，以及另外 # 个。}}"
     }
   }
 }

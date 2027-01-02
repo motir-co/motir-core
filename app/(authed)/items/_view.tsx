@@ -24,6 +24,7 @@ import { IssueListToolbar } from './_components/IssueListToolbar';
 import { FolderCommandsProvider } from '@/components/folders/FolderCommands';
 import { IssueTreeSection } from './_components/IssueTreeSection';
 import { IssueTreeSkeleton } from './_components/IssueTreeSkeleton';
+import { ItemsSelectionProvider } from './_components/ItemsSelection';
 import { IssueQuickViewController } from './_components/IssueQuickViewController';
 import { OrganizationReadOnlyNote } from '../_components/OrganizationReadOnlyNote';
 import { resolveSurfaceTranslation } from '@/lib/pages/surfaceTranslation';
@@ -75,7 +76,8 @@ export default async function ItemsView({
   // project renders the no-access state, not the list. The same permission SET
   // (MOTIR-6643) also yields the saved-filter share/manage-any tiers the 6.2.3
   // [Saved] dropdown + save dialog gate over (canBrowse + canShare + canManageAny).
-  const caps = savedFilterCapabilitiesFromPermissions(await pageCtx.permissions());
+  const held = await pageCtx.permissions();
+  const caps = savedFilterCapabilitiesFromPermissions(held);
   if (!caps.canBrowse) {
     const ta = await getTranslations('projectAccess');
     return (
@@ -162,6 +164,29 @@ export default async function ItemsView({
   // [Saved] dropdown + the applied-filter bar's save dialog.
   const viewer = { userId: ctx.userId, ...caps };
 
+  // Who may tick cards (MOTIR-13917), decided here so a tick never appears and goes: the
+  // one thing a selection can change is a card's release, which a live project has.
+  const selectable = !ctx.visitor && ctx.project.phase === 'live' && held.has('work_item:edit');
+  const table = (
+    <Suspense
+      key={`${ctx.projectId}:${view}:${serializeSort(sort)}:${JSON.stringify(filter)}:${page}`}
+      fallback={<IssueTreeSkeleton flat={view === 'list'} selectable={selectable} />}
+    >
+      <IssueTreeSection
+        projectId={ctx.projectId}
+        reader={ctx.read}
+        service={ctx.service}
+        view={view}
+        sort={sort}
+        filter={filter}
+        ast={ast}
+        page={page}
+        workflow={workflow}
+        members={members}
+      />
+    </Suspense>
+  );
+
   return (
     <AdvancedFilterProvider>
       <FolderCommandsProvider>
@@ -237,23 +262,17 @@ export default async function ItemsView({
                 ) : null}
               </IssueAppliedFilterBar>
 
-              <Suspense
-                key={`${ctx.projectId}:${view}:${serializeSort(sort)}:${JSON.stringify(filter)}:${page}`}
-                fallback={<IssueTreeSkeleton flat={view === 'list'} />}
-              >
-                <IssueTreeSection
-                  projectId={ctx.projectId}
-                  reader={ctx.read}
-                  service={ctx.service}
-                  view={view}
-                  sort={sort}
-                  filter={filter}
-                  ast={ast}
-                  page={page}
-                  workflow={workflow}
-                  members={members}
-                />
-              </Suspense>
+              {selectable ? (
+                <ItemsSelectionProvider
+                  // Above the table's own key: a page turn and a sort keep the ticks.
+                  key={`${ctx.projectId}:${view}:${JSON.stringify(filter)}`}
+                  projectKey={ctx.project.identifier}
+                >
+                  {table}
+                </ItemsSelectionProvider>
+              ) : (
+                table
+              )}
 
               {/* Quick-view peek (Subtask 2.5.19; bug 8.8.2) — a client island that
           watches `?peek` and renders the modal frame + skeleton instantly, then

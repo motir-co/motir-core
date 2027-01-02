@@ -781,7 +781,12 @@
     },
     "list": {
       "tableLabel": "작업 항목",
-      "sortBy": "{header} 기준 정렬"
+      "sortBy": "{header} 기준 정렬",
+      "select": {
+        "column": "선택",
+        "selected": "선택됨",
+        "notSelected": "선택 안 됨"
+      }
     }
   },
   "errors": {
@@ -20519,6 +20524,11 @@
       "notOpen": "{version}은(는) 더 이상 열려 있지 않아 항목을 받지 않습니다. 다른 열린 릴리스가 없습니다.",
       "gone": "이 릴리스는 삭제되었습니다. 변경된 항목은 없습니다.",
       "other": "이 변경은 거부되었습니다. 변경된 항목은 없습니다."
+    },
+    "saved": {
+      "added": "{count, plural, other {항목 #개를 {version}에 추가했습니다}}",
+      "cleared": "{count, plural, other {항목 #개의 릴리스를 지웠습니다}}",
+      "skipped": "{more, plural, =0 {완료되어 건너뜀: {keys}.} other {완료되어 건너뜀: {keys} 외 #개.}}"
     }
   }
 }

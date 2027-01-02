@@ -781,7 +781,12 @@
     },
     "list": {
       "tableLabel": "作業項目",
-      "sortBy": "{header}で並べ替え"
+      "sortBy": "{header}で並べ替え",
+      "select": {
+        "column": "選択",
+        "selected": "選択済み",
+        "notSelected": "未選択"
+      }
     }
   },
   "errors": {
@@ -20522,6 +20527,11 @@
       "notOpen": "{version} はもう受付中ではないため、項目を追加できません。ほかに受付中のリリースはありません。",
       "gone": "このリリースは削除されました。変更された項目はありません。",
       "other": "この変更は拒否されました。変更された項目はありません。"
+    },
+    "saved": {
+      "added": "{count, plural, other {# 件の項目を {version} に追加しました}}",
+      "cleared": "{count, plural, other {# 件の項目のリリースを解除しました}}",
+      "skipped": "{more, plural, =0 {完了しているためスキップ: {keys}。} other {完了しているためスキップ: {keys}、ほか # 件。}}"
     }
   }
 }

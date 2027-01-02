@@ -781,7 +781,12 @@
     },
     "list": {
       "tableLabel": "Werkitems",
-      "sortBy": "Sorteren op {header}"
+      "sortBy": "Sorteren op {header}",
+      "select": {
+        "column": "Selecteren",
+        "selected": "Geselecteerd",
+        "notSelected": "Niet geselecteerd"
+      }
     }
   },
   "errors": {
@@ -20525,6 +20530,11 @@
       "notOpen": "{version} is niet meer open en neemt geen items op. Er is geen andere release open.",
       "gone": "Deze release is verwijderd. Er is geen item gewijzigd.",
       "other": "Deze wijziging is geweigerd. Er is geen item gewijzigd."
+    },
+    "saved": {
+      "added": "{count, plural, one {# item toegevoegd aan {version}} other {# items toegevoegd aan {version}}}",
+      "cleared": "{count, plural, one {Release gewist bij # item} other {Release gewist bij # items}}",
+      "skipped": "{more, plural, =0 {Overgeslagen omdat ze klaar zijn: {keys}.} other {Overgeslagen omdat ze klaar zijn: {keys} en nog #.}}"
     }
   }
 }

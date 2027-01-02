@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { ChevronRight } from 'lucide-react';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { cn } from '@/lib/utils/cn';
 
 // TreeTable — the reusable, presentational tree-grid primitive (Subtask 2.5.2).
@@ -97,6 +98,21 @@ export interface TreeTableRow<Row> {
   setsize?: number;
 }
 
+/**
+ * Ticking rows. The caller holds the ticks: a row away from the viewport is not mounted,
+ * so it can hold none. The tick is no tab stop, because the grid has one: Space ticks the
+ * focused row.
+ */
+export interface TreeTableSelection<Row> {
+  selectedIds: ReadonlySet<string>;
+  onToggle: (id: string) => void;
+  /** False for a row that can't be ticked. It leaves its tick cell empty. */
+  canSelect: (row: Row) => boolean;
+  /** The heading of the tick track, for a screen reader alone. */
+  columnLabel: string;
+  stateLabels: { checked: string; unchecked: string };
+}
+
 export interface TreeTableProps<Row> {
   /** The accessible name of the grid (e.g. "Issues"). */
   label: string;
@@ -146,13 +162,21 @@ export interface TreeTableProps<Row> {
    * (bug MOTIR-1307).
    */
   flexMin?: string;
+  /** Rows can be ticked. Omit it for a tree without a selection, which has no tick track. */
+  selection?: TreeTableSelection<Row> | undefined;
   /** Extra classes on the outer container. */
   className?: string;
 }
 
 export const INDENT_PX = 22; // per-level indent (design/work-items/tree.pen)
 const ROW_PX = 40; // fixed row height — the windowing unit (design/work-items/tree-scale.mock.html)
+/** The tick track of a table whose rows can be ticked. */
+export const SELECTION_TRACK = '1rem';
 const OVERSCAN = 8; // rows mounted beyond each viewport edge so fast scroll never flashes a gap
+
+/** A tick fills its cell, above the row's link, so a click that just misses the box ticks. */
+export const SELECTION_BOX =
+  'relative z-10 flex h-full w-full cursor-pointer items-center justify-center';
 
 /** A row flattened for rendering, carrying the tree metadata aria needs. */
 interface FlatRow<Row> {
@@ -230,6 +254,7 @@ export function TreeTable<Row>({
   onRowActivate,
   getScrollElement,
   flexMin = '0',
+  selection,
   className,
 }: TreeTableProps<Row>) {
   const isControlled = expandedIds !== undefined;
@@ -433,8 +458,7 @@ export function TreeTable<Row>({
           }
           break;
         case 'Enter': {
-          // Activate the row's stretched link (if any). Space is intentionally
-          // NOT bound — it scrolls, and inner controls own their own keys.
+          // Activate the row's stretched link (if any).
           const link = linkRefs.current.get(row.id);
           if (link) {
             e.preventDefault();
@@ -446,11 +470,19 @@ export function TreeTable<Row>({
           }
           break;
         }
+        case ' ':
+          // Only on the row itself: the controls inside it own their own Space. Without a
+          // selection it stays unbound, and scrolls.
+          if (selection?.canSelect(row.data) && e.target === e.currentTarget) {
+            e.preventDefault();
+            selection.onToggle(row.id);
+          }
+          break;
         default:
           break;
       }
     },
-    [focusRowAt, toggle, visible, onRowActivate],
+    [focusRowAt, toggle, visible, onRowActivate, selection],
   );
 
   const treeColumn = columns[0];
@@ -459,6 +491,7 @@ export function TreeTable<Row>({
   // collapse its content into the next column under width pressure — bug
   // MOTIR-1307), the rest take their fixed widths.
   const gridTemplate = [
+    ...(selection ? [SELECTION_TRACK] : []),
     `minmax(${flexMin},1fr)`,
     ...restColumns.map((c) => (c.width ? `${c.width}px` : 'max-content')),
   ].join(' ');
@@ -479,7 +512,12 @@ export function TreeTable<Row>({
         className,
       )}
     >
-      <div role="treegrid" aria-label={label} className="w-full text-sm">
+      <div
+        role="treegrid"
+        aria-label={label}
+        aria-multiselectable={selection ? true : undefined}
+        className="w-full text-sm"
+      >
         {/* Header */}
         <div role="rowgroup">
           <div
@@ -490,6 +528,11 @@ export function TreeTable<Row>({
             className="sticky top-0 z-20 grid items-center gap-x-4 border-b border-(--el-border) bg-(--el-surface-soft) py-1 pr-7 pl-4"
             style={{ gridTemplateColumns: gridTemplate, minHeight: ROW_PX }}
           >
+            {selection ? (
+              <div role="columnheader">
+                <span className="sr-only">{selection.columnLabel}</span>
+              </div>
+            ) : null}
             {columns.map((col) => (
               <div
                 key={col.key}
@@ -521,6 +564,8 @@ export function TreeTable<Row>({
               const href = getRowHref?.(row.data);
               const rowLabel = getRowLabel?.(row.data);
               const testId = getRowTestId?.(row.data);
+              const selectable = selection?.canSelect(row.data) ?? false;
+              const ticked = selectable && selection!.selectedIds.has(row.id);
               return (
                 <div
                   key={row.id}
@@ -534,6 +579,7 @@ export function TreeTable<Row>({
                   aria-setsize={row.setsize}
                   aria-expanded={row.hasChildren ? row.expanded : undefined}
                   aria-busy={row.busy || undefined}
+                  aria-selected={selectable ? ticked : undefined}
                   tabIndex={row.id === activeId ? 0 : -1}
                   data-testid={testId}
                   onKeyDown={(e) => onRowKeyDown(e, row, index)}
@@ -546,6 +592,7 @@ export function TreeTable<Row>({
                     // Strip the trailing border only when EVERY row renders — a
                     // windowed slice's last DOM row usually has rows below it.
                     !windowing && 'last:border-b-0',
+                    ticked && 'bg-(--el-selection-bg)',
                   )}
                   style={{
                     gridTemplateColumns: gridTemplate,
@@ -555,6 +602,21 @@ export function TreeTable<Row>({
                       : null),
                   }}
                 >
+                  {selection ? (
+                    <div role="gridcell" className="self-stretch">
+                      {selectable ? (
+                        <Checkbox
+                          checked={ticked}
+                          onChange={() => selection.onToggle(row.id)}
+                          label={rowLabel ?? ''}
+                          stateLabels={selection.stateLabels}
+                          tabIndex={-1}
+                          className={SELECTION_BOX}
+                        />
+                      ) : null}
+                    </div>
+                  ) : null}
+
                   {/* Tree column — indent + chevron slot + the consumer's cell. */}
                   <div
                     role="gridcell"

@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { Checkbox } from '@/components/ui/Checkbox';
+import { SELECTION_BOX, SELECTION_TRACK } from '@/components/ui/TreeTable';
 import { cn } from '@/lib/utils/cn';
 import {
   buildIssueListHref,
@@ -21,6 +23,7 @@ import { buildIssueColumns } from './issueColumns';
 import { IssueInlineEditProvider } from './IssueInlineEdit';
 import { IssueListPager } from './IssueListPager';
 import { usePeekRowClick } from './IssueQuickView';
+import { useItemsSelection } from './ItemsSelection';
 import type { IssueRowData } from './issueRows';
 import { useReaderRoutes } from '@/lib/visitor/useReaderRoutes';
 
@@ -66,6 +69,7 @@ export function IssueListTable({
   const t = useTranslations();
   const resolveTitle = useSurfaceTitleResolver();
   const columns = buildIssueColumns(t);
+  const selection = useItemsSelection();
   // A plain click on the whole-row link opens the quick-view peek (the eye
   // trigger was removed in MOTIR-1306); ⌘/ctrl/middle-click still opens the
   // detail page via the link's real href.
@@ -79,6 +83,7 @@ export function IssueListTable({
   // MOTIR-6610). Status is the last
   // track: MOTIR-4258 removed the 76px Actions column.
   const gridTemplate = [
+    ...(selection ? [SELECTION_TRACK] : []),
     `minmax(${ISSUE_TITLE_MIN_TRACK},1fr)`,
     ...columns.slice(1).map((c) => (c.width ? `${c.width}px` : 'max-content')),
   ].join(' ');
@@ -112,7 +117,9 @@ export function IssueListTable({
       <div
         role="table"
         aria-label={t('issues.list.tableLabel')}
-        className="w-full text-sm"
+        // Takes the focus after a saved selection, and is no tab stop.
+        tabIndex={selection ? -1 : undefined}
+        className="w-full text-sm focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:outline-none focus-visible:ring-inset"
         data-testid="issue-list-table"
       >
         {/* Header — sortable column buttons. */}
@@ -122,6 +129,11 @@ export function IssueListTable({
             className="sticky top-0 z-20 grid items-center gap-x-4 border-b border-(--el-border) bg-(--el-surface-soft) pr-7 pl-4"
             style={{ gridTemplateColumns: gridTemplate, height: 40 }}
           >
+            {selection ? (
+              <div role="columnheader">
+                <span className="sr-only">{t('issues.list.select.column')}</span>
+              </div>
+            ) : null}
             {columns.map((col) => {
               // A column with no sortColumn renders a plain columnheader with a
               // screen-reader-only label and no sort button. Every shipped
@@ -181,40 +193,64 @@ export function IssueListTable({
 
         {/* Body — flat rows, each a stretched link to the issue detail. */}
         <div role="rowgroup">
-          {rows.map((row) => (
-            <div
-              key={row.identifier}
-              role="row"
-              data-testid={`issue-row-${row.identifier}`}
-              className="group relative grid items-center gap-x-4 border-b border-(--el-border) pr-7 pl-4 last:border-b-0 hover:bg-(--el-surface) focus-within:ring-2 focus-within:ring-(--focus-ring-color) focus-within:outline-none focus-within:-outline-offset-2"
-              style={{ gridTemplateColumns: gridTemplate, height: 44 }}
-            >
-              {columns.map((col, i) => (
-                <div
-                  key={col.key}
-                  role="cell"
-                  className={cn('flex min-w-0 items-center', col.align === 'end' && 'justify-end')}
-                >
-                  {/* The stretched link lives INSIDE the first cell, not as a
+          {rows.map((row) => {
+            const label = `${row.identifier} ${resolveTitle(row.id, row.title).name}`;
+            const ticked = selection?.selected.has(row.id) ?? false;
+            return (
+              <div
+                key={row.identifier}
+                role="row"
+                data-testid={`issue-row-${row.identifier}`}
+                className={cn(
+                  'group relative grid items-center gap-x-4 border-b border-(--el-border) pr-7 pl-4 last:border-b-0 hover:bg-(--el-surface) focus-within:ring-2 focus-within:ring-(--focus-ring-color) focus-within:outline-none focus-within:-outline-offset-2',
+                  ticked && 'bg-(--el-selection-bg)',
+                )}
+                style={{ gridTemplateColumns: gridTemplate, height: 44 }}
+              >
+                {selection ? (
+                  <div role="cell" className="self-stretch">
+                    <Checkbox
+                      checked={ticked}
+                      onChange={() => selection.toggle(row.id)}
+                      label={label}
+                      stateLabels={{
+                        checked: t('issues.list.select.selected'),
+                        unchecked: t('issues.list.select.notSelected'),
+                      }}
+                      className={SELECTION_BOX}
+                    />
+                  </div>
+                ) : null}
+                {columns.map((col, i) => (
+                  <div
+                    key={col.key}
+                    role="cell"
+                    className={cn(
+                      'flex min-w-0 items-center',
+                      col.align === 'end' && 'justify-end',
+                    )}
+                  >
+                    {/* The stretched link lives INSIDE the first cell, not as a
                       direct child of role="row" — a row may only contain cell /
                       columnheader children (aria-required-children). The cell is
                       static, so `absolute inset-0` still resolves against the
                       relative ROW and covers the whole row, and the cell content
                       stays below it so clicking anywhere navigates — the same
                       shape TreeTable uses for its first gridcell. */}
-                  {i === 0 ? (
-                    <Link
-                      href={routes.item(row.identifier)}
-                      aria-label={`${row.identifier} ${resolveTitle(row.id, row.title).name}`}
-                      onClick={(e) => onPeekClick(e, row.identifier)}
-                      className="absolute inset-0 z-0 focus:outline-none"
-                    />
-                  ) : null}
-                  {col.cell(row)}
-                </div>
-              ))}
-            </div>
-          ))}
+                    {i === 0 ? (
+                      <Link
+                        href={routes.item(row.identifier)}
+                        aria-label={label}
+                        onClick={(e) => onPeekClick(e, row.identifier)}
+                        className="absolute inset-0 z-0 focus:outline-none"
+                      />
+                    ) : null}
+                    {col.cell(row)}
+                  </div>
+                ))}
+              </div>
+            );
+          })}
         </div>
       </div>
 

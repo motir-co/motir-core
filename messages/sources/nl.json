@@ -15692,5 +15692,11 @@
   "releases.form.work.pastNone": "A release with a past date takes no items, and no other release is open.",
   "releases.form.work.pastFix": "To save, choose a later date or take the items out.",
   "releases.form.work.refusedDone": "This item is done, so it can't be added. Take it out to create the release.",
-  "releases.form.work.refusedGone": "This item no longer exists. Take it out to create the release."
+  "releases.form.work.refusedGone": "This item no longer exists. Take it out to create the release.",
+  "cardRelease.saved.added": "{count, plural, one {# item added to {version}} other {# items added to {version}}}",
+  "cardRelease.saved.cleared": "{count, plural, one {Release cleared on # item} other {Release cleared on # items}}",
+  "cardRelease.saved.skipped": "{more, plural, =0 {Skipped because done: {keys}.} other {Skipped because done: {keys} and # more.}}",
+  "issues.list.select.column": "Select",
+  "issues.list.select.selected": "Selected",
+  "issues.list.select.notSelected": "Not selected"
 }

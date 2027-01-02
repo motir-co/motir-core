@@ -781,7 +781,12 @@
     },
     "list": {
       "tableLabel": "Elementos de trabajo",
-      "sortBy": "Ordenar por {header}"
+      "sortBy": "Ordenar por {header}",
+      "select": {
+        "column": "Seleccionar",
+        "selected": "Seleccionado",
+        "notSelected": "No seleccionado"
+      }
     }
   },
   "errors": {
@@ -20525,6 +20530,11 @@
       "notOpen": "{version} ya no está abierta y no admite elementos. No hay ninguna otra versión abierta.",
       "gone": "Esta versión se ha eliminado. No se ha cambiado ningún elemento.",
       "other": "Este cambio se ha rechazado. No se ha cambiado ningún elemento."
+    },
+    "saved": {
+      "added": "{count, plural, one {# elemento añadido a {version}} other {# elementos añadidos a {version}}}",
+      "cleared": "{count, plural, one {Versión quitada de # elemento} other {Versión quitada de # elementos}}",
+      "skipped": "{more, plural, =0 {Omitidos por estar hechos: {keys}.} other {Omitidos por estar hechos: {keys} y # más.}}"
     }
   }
 }

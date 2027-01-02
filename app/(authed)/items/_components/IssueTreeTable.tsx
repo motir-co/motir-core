@@ -51,6 +51,7 @@ import type { WorkspaceMemberDTO } from '@/lib/dto/workspaces';
 import { buildIssueColumns } from './issueColumns';
 import { IssueInlineEditProvider } from './IssueInlineEdit';
 import { usePeekRowClick } from './IssueQuickView';
+import { useTreeSelection } from './useTreeSelection';
 import { makeRowShaper, type IssueRowData, type PendingDecisionMap } from './issueRows';
 import {
   createFolderAction,
@@ -194,6 +195,9 @@ function markWorkItemHasChildren(
   }
 }
 
+/** A folder has nothing to tick, and neither have the tree's own rows. */
+const isIssue = (node: TreeNode) => node.kind === 'issue';
+
 /** One lazily-loaded level: the accumulated rows + the level's full total. */
 interface LevelState {
   rows: ProjectTreeRowDto[];
@@ -261,6 +265,7 @@ export function IssueTreeTable({
   // removed in MOTIR-1306); ⌘/ctrl/middle-click still opens the detail page via
   // the row link's real href. Synthetic rows (loading / load-more) carry no href.
   const onPeekClick = usePeekRowClick();
+  const selection = useTreeSelection(isIssue);
   const sortParam = serializeSort(sort);
   const shape = useMemo(
     () => makeRowShaper(workflow, members, locale),
@@ -315,9 +320,10 @@ export function IssueTreeTable({
   const levelSeq = useRef<Record<string, number>>({});
 
   // Fetch one level (a parent's children, a folder's contents, or more roots)
-  // and store / append it.
+  // and store / append it. `atLeast` reads on, page by page, until that many rows
+  // are in hand: a level read again keeps the rows the person had loaded.
   const fetchLevel = useCallback(
-    (parentId: string, offset: number, append: boolean) => {
+    (parentId: string, offset: number, append: boolean, atLeast = 0) => {
       const seq = (levelSeq.current[parentId] ?? 0) + 1;
       levelSeq.current[parentId] = seq;
       setLevels((prev) => ({
@@ -331,16 +337,37 @@ export function IssueTreeTable({
         },
       }));
       startTransition(async () => {
-        const result =
+        const read = (from: number) =>
           parentId === ROOTS
-            ? await listRootIssuesAction({ sortParam, offset })
+            ? listRootIssuesAction({ sortParam, offset: from })
             : parentId.startsWith(FOLDER_PREFIX)
-              ? await listFolderLevelAction({
+              ? listFolderLevelAction({
                   folderId: parentId.slice(FOLDER_PREFIX.length),
                   sortParam,
-                  offset,
+                  offset: from,
                 })
-              : await listChildIssuesAction({ parentId, sortParam, offset });
+              : listChildIssuesAction({ parentId, sortParam, offset: from });
+        let result = await read(offset);
+        while (
+          result.ok &&
+          result.level.hasMore &&
+          result.level.rows.length > 0 &&
+          result.level.rows.length < atLeast &&
+          levelSeq.current[parentId] === seq
+        ) {
+          const more = await read(offset + result.level.rows.length);
+          if (!more.ok) {
+            result = more;
+            break;
+          }
+          if (more.level.rows.length === 0) break;
+          result = {
+            ...more,
+            level: { ...more.level, rows: [...result.level.rows, ...more.level.rows] },
+            pending: { ...result.pending, ...more.pending },
+            reviews: { ...result.reviews, ...more.reviews },
+          };
+        }
         if (levelSeq.current[parentId] !== seq) return; // a newer read of this level won
         if (result.ok) {
           const levelIds = result.level.rows.filter((r) => r.kind !== 'folder').map((r) => r.id);
@@ -396,17 +423,34 @@ export function IssueTreeTable({
   // ONCE on mount (the lazy-tree model — `useState` initializer), so a refresh
   // can't reach it and the new row stayed invisible until a full reload
   // (bug-issue-list-not-refreshed-after-create). Mirror BoardContainer: watch the
-  // tick and refetch the first page of roots, preserving the user's expanded
-  // subtrees. Skip the initial render (no create has happened yet); a sort change
-  // remounts this component (keyed by sort in the parent), so the ref resets too.
+  // tick and re-read, preserving the user's expanded subtrees. Skip the initial
+  // render (no create has happened yet); a sort change remounts this component
+  // (keyed by sort in the parent), so the ref resets too.
+  //
+  // ⚠️ EVERY OPEN LEVEL IS RE-READ, NOT THE ROOTS ALONE (MOTIR-13917): one release
+  // save changes cards at any depth, children nobody ticked included. A level that is
+  // loaded but closed is dropped, and reads itself when it is opened again.
   const { issuesChangedAt } = useCreateIssue();
   const sawFirstTick = useRef(false);
+  const shown = useRef({ levels, expanded });
+  useEffect(() => {
+    shown.current = { levels, expanded };
+  });
   useEffect(() => {
     if (!sawFirstTick.current) {
       sawFirstTick.current = true;
       return;
     }
-    fetchLevel(ROOTS, 0, false);
+    const { levels: loaded, expanded: open } = shown.current;
+    const kept = Object.keys(loaded).filter((key) => key === ROOTS || open.has(key));
+    setLevels((prev) =>
+      Object.fromEntries(Object.entries(prev).filter(([key]) => kept.includes(key))),
+    );
+    for (const key of Object.keys(loaded)) {
+      if (kept.includes(key)) fetchLevel(key, 0, false, loaded[key]!.rows.length);
+      // A read of it still in flight is older than the change.
+      else levelSeq.current[key] = (levelSeq.current[key] ?? 0) + 1;
+    }
   }, [issuesChangedAt, fetchLevel]);
 
   // Expanding a not-yet-loaded parent kicks its first children fetch.
@@ -1337,6 +1381,7 @@ export function IssueTreeTable({
         columns={columns}
         flexMin={ISSUE_TITLE_MIN_TRACK}
         rows={rows}
+        selection={selection}
         expandedIds={expanded}
         onExpandedChange={onExpandedChange}
         onRowActivate={onRowActivate}

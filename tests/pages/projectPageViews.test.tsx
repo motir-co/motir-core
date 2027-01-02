@@ -57,11 +57,14 @@ const named = (tree: ReactNode, name: string) =>
   });
 
 /** A context built by hand, the permission set supplied rather than resolved. */
-async function contextFor(held?: Iterable<PermissionKey>): Promise<{
+async function contextFor(
+  held?: Iterable<PermissionKey>,
+  on?: Awaited<ReturnType<typeof makeWorkItemFixture>>,
+): Promise<{
   page: ProjectPageContext;
   fx: Awaited<ReturnType<typeof makeWorkItemFixture>>;
 }> {
-  const fx = await makeWorkItemFixture({ name: 'Views', identifier: 'VIEW' });
+  const fx = on ?? (await makeWorkItemFixture({ name: 'Views', identifier: 'VIEW' }));
   const reader = {
     userId: fx.ownerId,
     workspaceId: fx.workspaceId,
@@ -111,6 +114,41 @@ describe('BoardView', () => {
     const tree = await BoardView({ ctx: page, searchParams: Promise.resolve({}) });
     expect(named(tree, 'NoAccessState')).toHaveLength(1);
     expect(named(tree, 'BoardContainer')).toHaveLength(0);
+  });
+});
+
+describe('ItemsView — who may tick items (MOTIR-13917)', () => {
+  let fx: Awaited<ReturnType<typeof makeWorkItemFixture>> | undefined;
+  beforeEach(() => {
+    fx = undefined;
+  });
+  const draw = async (held: PermissionKey[], phase: 'live' | 'developing', search = {}) => {
+    const { default: ItemsView } = await import('@/app/(authed)/items/_view');
+    fx ??= (await contextFor()).fx;
+    const { page } = await contextFor(held, fx);
+    // A signed-in page reads its project from the reader.
+    const project = { ...page.project, phase };
+    const tree = await ItemsView({
+      ctx: { ...page, project, reader: { ...page.reader, project } as typeof page.reader },
+      searchParams: Promise.resolve(search),
+    });
+    expect(named(tree, 'IssueTreeSection')).toHaveLength(1);
+    return named(tree, 'ItemsSelectionProvider');
+  };
+  const editor: PermissionKey[] = ['project:browse', 'work_item:edit'];
+
+  it('a person who may edit them, on a live project, and nobody else', async () => {
+    expect(await draw(editor, 'live')).toHaveLength(1);
+    expect(await draw(editor, 'developing')).toHaveLength(0);
+    expect(await draw(['project:browse', 'sprint:manage'], 'live')).toHaveLength(0);
+  });
+
+  it('a page turn and a sort keep the selection; the filter and the view empty it', async () => {
+    const keyOf = async (search: object) => (await draw(editor, 'live', search))[0]!.key;
+    const at = await keyOf({ view: 'list' });
+    expect(await keyOf({ view: 'list', page: '2', sort: 'priority:desc', peek: 'X-1' })).toBe(at);
+    expect(await keyOf({ view: 'list', status: 'todo' })).not.toBe(at);
+    expect(await keyOf({ view: 'tree' })).not.toBe(at);
   });
 });
 

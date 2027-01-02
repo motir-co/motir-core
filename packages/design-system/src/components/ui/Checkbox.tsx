@@ -65,6 +65,8 @@ export interface CheckboxProps {
   labelVisible?: boolean;
   id?: string;
   className?: string;
+  /** `-1` takes the box out of the tab order, for a composite widget that ticks it itself. */
+  tabIndex?: number;
   /**
    * The state clause the accessible name carries, when *held / not held* is the
    * wrong vocabulary for what this box composes.
@@ -103,6 +105,7 @@ export function Checkbox({
   labelVisible,
   id,
   className,
+  tabIndex,
   stateLabels,
   indeterminate = false,
 }: CheckboxProps) {
@@ -116,6 +119,7 @@ export function Checkbox({
       aria-disabled={disabled || undefined}
       aria-label={`${label}, ${stateClause}`}
       disabled={disabled}
+      tabIndex={tabIndex}
       onClick={() => !disabled && onChange(!checked)}
       className={cn(
         'inline-flex items-center gap-2 focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',

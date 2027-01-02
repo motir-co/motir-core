@@ -10,6 +10,7 @@ import { ISSUE_TITLE_MIN_TRACK } from '@/lib/issues/issueListView';
 import { buildIssueColumns } from './issueColumns';
 import { IssueInlineEditProvider } from './IssueInlineEdit';
 import { usePeekRowClick } from './IssueQuickView';
+import { useTreeSelection } from './useTreeSelection';
 import type { IssueRowData } from './issueRows';
 import { useReaderRoutes } from '@/lib/visitor/useReaderRoutes';
 
@@ -20,6 +21,9 @@ import { useReaderRoutes } from '@/lib/visitor/useReaderRoutes';
 // result is narrowed, so it keeps the simpler whole-forest render with the
 // matched nodes' ancestors retained. Headers are plain here (the filtered forest
 // comes back key-asc — sorting a context-preserving tree is out of v1 scope).
+
+/** A parent kept only for the match below it can be ticked like any other card. */
+const everyRow = () => true;
 
 export interface IssueTreeStaticTableProps {
   rows: TreeTableRow<IssueRowData>[];
@@ -36,6 +40,7 @@ export function IssueTreeStaticTable({ rows, workflow, members }: IssueTreeStati
   // A plain row click opens the quick-view peek (the per-row eye was removed in
   // MOTIR-1306); ⌘/ctrl/middle-click still opens the detail page via the href.
   const onPeekClick = usePeekRowClick();
+  const selection = useTreeSelection(everyRow);
   const columns: TreeTableColumn<IssueRowData>[] = buildIssueColumns(t).map(
     ({ key, header, width, align, cell, sortColumn }) => ({
       key,
@@ -62,6 +67,7 @@ export function IssueTreeStaticTable({ rows, workflow, members }: IssueTreeStati
       columns={columns}
       flexMin={ISSUE_TITLE_MIN_TRACK}
       rows={rows}
+      selection={selection}
       expandedIds={expandedIds}
       onExpandedChange={setExpandedIds}
       getRowHref={(r) => routes.item(r.identifier)}

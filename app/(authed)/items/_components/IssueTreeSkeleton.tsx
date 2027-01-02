@@ -29,6 +29,7 @@
 
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
+import { SELECTION_TRACK } from '@/components/ui/TreeTable';
 import { cn } from '@/lib/utils/cn';
 import { ISSUE_TITLE_MIN_TRACK } from '@/lib/issues/issueListView';
 import { buildIssueColumns, type IssueColumn } from './issueColumns';
@@ -127,7 +128,14 @@ function ShimmerCell({
   }
 }
 
-export function IssueTreeSkeleton({ flat = false }: { flat?: boolean } = {}) {
+export function IssueTreeSkeleton({
+  flat = false,
+  selectable = false,
+}: {
+  flat?: boolean;
+  /** The table it stands in for has a tick track. */
+  selectable?: boolean;
+} = {}) {
   const t = useTranslations();
   const columns = buildIssueColumns(t);
   // Byte-for-byte the expression both IssueListTable and TreeTable build their
@@ -135,6 +143,7 @@ export function IssueTreeSkeleton({ flat = false }: { flat?: boolean } = {}) {
   // it can't collapse into its neighbour under width pressure (bug MOTIR-1307);
   // every other column takes its registered fixed width.
   const gridTemplate = [
+    ...(selectable ? [SELECTION_TRACK] : []),
     `minmax(${ISSUE_TITLE_MIN_TRACK},1fr)`,
     ...columns.slice(1).map((c) => (c.width ? `${c.width}px` : 'max-content')),
   ].join(' ');
@@ -154,6 +163,7 @@ export function IssueTreeSkeleton({ flat = false }: { flat?: boolean } = {}) {
           className="grid items-center gap-x-4 border-b border-(--el-border) bg-(--el-surface-soft) pr-7 pl-4"
           style={{ gridTemplateColumns: gridTemplate, height: 40 }}
         >
+          {selectable ? <span /> : null}
           {columns.map((col) => (
             <span
               key={col.key}
@@ -174,6 +184,9 @@ export function IssueTreeSkeleton({ flat = false }: { flat?: boolean } = {}) {
             className="grid items-center gap-x-4 border-b border-(--el-border) pr-7 pl-4 last:border-b-0"
             style={{ gridTemplateColumns: gridTemplate, height: 40 }}
           >
+            {selectable ? (
+              <span className="size-4 rounded-(--radius-control) bg-(--el-muted)" />
+            ) : null}
             {columns.map((col) => (
               <ShimmerCell key={col.key} column={col} index={i} flat={flat} />
             ))}
