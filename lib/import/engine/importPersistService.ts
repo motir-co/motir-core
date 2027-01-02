@@ -13,7 +13,8 @@
 // never diverge from the preview (ADR §4).
 //
 // ── Idempotency (ADR §3) ──────────────────────────────────────────────────
-// Absent `(project, source, externalId)` mapping → CREATE + record the mapping;
+// Absent `(project, source, externalId)` mapping → CREATE + record the mapping in
+// the SAME transaction, so a work item never exists without one (MOTIR-13897);
 // present → UPDATE the mapped work item (re-sync source-owned fields; the
 // sourceHash SKIPs an unchanged issue). A re-run creates zero duplicates: the
 // per-run status guard rejects a second concurrent run of the SAME import, the
@@ -50,6 +51,7 @@ import { commentsService } from '@/lib/services/commentsService';
 import { commentRepository } from '@/lib/repositories/commentRepository';
 import { importRepository, type ImportRunFence } from '@/lib/repositories/importRepository';
 import { importedIssueRepository } from '@/lib/repositories/importedIssueRepository';
+import { workItemRepository } from '@/lib/repositories/workItemRepository';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
 import { relationshipToLink } from '@/lib/workItems/linkRelationships';
 import type { RelationshipKind } from '@/lib/dto/workItemLinks';
@@ -168,11 +170,12 @@ export const importPersistService = {
     const { importId, ctx, run } = params;
     const report = startReport(importId, ctx.workspaceId, run);
     const { counts } = report;
+    const resolved = new Map<string, ResolvedRef>();
     let status: Import['status'] = 'failed';
     let errorCode = 'UNKNOWN';
     let closed = false;
     try {
-      const interruption = yield* persistAllIssues(params, engineDeps, report);
+      const interruption = yield* persistAllIssues(params, engineDeps, report, resolved);
       if (interruption === 'superseded') {
         closed = true;
         return;
@@ -181,7 +184,9 @@ export const importPersistService = {
       // ── Finalise the run status + counts ────────────────────────────────
       if (interruption === 'stopped') status = 'stopped';
       else if (counts.failed === 0) status = 'succeeded';
-      else if (counts.created + counts.updated + counts.skipped > 0) status = 'partially_failed';
+      // Every issue that has a work item, also one that failed after it was written: an
+      // import that left work items behind did not simply fail.
+      else if (resolved.size > 0) status = 'partially_failed';
       await report.close(status, null);
       closed = true;
     } catch (err) {
@@ -217,13 +222,13 @@ async function* persistAllIssues(
   params: RunImportParams,
   engineDeps: ImportEngineDeps,
   report: RunReport,
+  resolved: Map<string, ResolvedRef>,
 ): AsyncGenerator<ImportRunProgress, Interruption | null> {
   const { importId, connector, mapping, ctx, run } = params;
   const source = connector.source as ImportSource;
   const svcCtx: ServiceContext = { userId: ctx.importingUserId, workspaceId: ctx.workspaceId };
   const { counts } = report;
 
-  const resolved = new Map<string, ResolvedRef>();
   const pending: PendingEdge[] = [];
 
   // ── Pass 1 — create/update every issue (no parent edges yet) ──────────
@@ -339,8 +344,9 @@ async function persistOnePass1(
     const earlier = mapped && !resolved.has(issue.externalId) ? outcomeInRun(mapped, runId) : null;
     const outcome = earlier ?? plan;
     // Nothing to write: unchanged in the source, or an earlier pass of this run
-    // brought it in. The parent and links a cut-short run left are still owed.
-    if (mapped && (outcome !== plan || plan === 'skip')) {
+    // brought it in, all of it (a null hash says it did not finish the issue). The
+    // parent and links a cut-short run left are still owed.
+    if (mapped && (plan === 'skip' || (outcome !== plan && mapped.sourceHash !== null))) {
       index(mapped.workItemId, hasEdges && mapped.edgesPending);
       if (outcome === 'create') counts.created += 1;
       else if (outcome === 'update') counts.updated += 1;
@@ -381,10 +387,34 @@ async function persistOnePass1(
           // ADR §Consequences #2 degraded fallback).
         },
         svcCtx,
+        {
+          // The mapping commits WITH the work item, so a run that fails at any later
+          // write is retried onto this item instead of creating another
+          // (MOTIR-13897). No source hash yet: the issue is not fully imported, and
+          // a null hash never classifies as unchanged.
+          inTransaction: async (item, tx) => {
+            await importedIssueRepository.upsert(
+              {
+                workspaceId: ctx.workspaceId,
+                projectId: ctx.projectId,
+                source,
+                externalId: issue.externalId,
+                workItemId: item.id,
+                importId,
+                sourceHash: null,
+                runId,
+                runPlan: 'create',
+                edgesPending: hasEdges,
+                commentsMissing:
+                  payload.comments.length > 0 || (issue.commentsUnavailable ?? false),
+              },
+              tx,
+            );
+          },
+        },
       );
       workItemId = created.id;
       workItemKey = created.identifier;
-      counts.created += 1;
     } else {
       // UPDATE (re-run) — re-sync the source-owned scalar fields on the mapped
       // item. Kind + parent are re-synced in pass 2 (uniform with create);
@@ -404,8 +434,10 @@ async function persistOnePass1(
         svcCtx,
       );
       workItemKey = updated.identifier;
-      counts.updated += 1;
     }
+    // Indexed now, not at the end: the work item is there for its children to go
+    // under even when one of the writes below fails.
+    resolved.set(issue.externalId, { workItemId, desiredKind });
 
     // Status (ADR §Consequences #1): apply the mapped status through the
     // import/system status path — reaches a done-category status so a closed
@@ -449,7 +481,8 @@ async function persistOnePass1(
         ? [`reporter ${payload.reporterEmail} preserved as the importing user (unmatched)`]
         : [];
 
-    // Record the idempotency mapping (locked + P2002-converged).
+    // Complete the idempotency mapping (locked + P2002-converged): the source hash
+    // says this issue is now fully imported.
     await upsertMappingSafely({
       workspaceId: ctx.workspaceId,
       projectId: ctx.projectId,
@@ -459,7 +492,7 @@ async function persistOnePass1(
       importId,
       sourceHash: row.sourceHash,
       runId,
-      runPlan: plan === 'create' ? 'create' : 'update',
+      runPlan: outcome === 'create' ? 'create' : 'update',
       edgesPending: hasEdges,
       // Stays set until a run brings comments: an empty list on a later run does
       // not prove the source has none.
@@ -470,10 +503,13 @@ async function persistOnePass1(
     });
     index(workItemId, hasEdges);
 
+    // Counted only once every write is in, so a failed issue is counted once.
+    if (outcome === 'create') counts.created += 1;
+    else counts.updated += 1;
     return {
       type: 'item',
       externalId: issue.externalId,
-      plan,
+      plan: outcome,
       workItemKey,
       warnings: [
         ...row.warnings,
@@ -576,12 +612,16 @@ async function resolveRef(
 ): Promise<ResolvedRef | null> {
   const inRun = resolved.get(externalId);
   if (inRun) return inRun;
-  const mapped = await withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
-    importedIssueRepository.findBySourceId(ctx.projectId, source, externalId, tx),
-  );
-  if (!mapped) return null;
-  // A prior-run item's kind is unknown here; the DB trigger backstops legality.
-  return { workItemId: mapped.workItemId, desiredKind: 'task' };
+  return withWorkspaceServiceContext(ctx.workspaceId, async (tx) => {
+    const mapped = await importedIssueRepository.findBySourceId(
+      ctx.projectId,
+      source,
+      externalId,
+      tx,
+    );
+    const item = mapped && (await workItemRepository.findById(mapped.workItemId, tx));
+    return item ? { workItemId: item.id, desiredKind: item.kind } : null;
+  });
 }
 
 /** Upsert the `(project, source, externalId) → work_item` mapping under a row
@@ -636,12 +676,14 @@ function sourceLinkToRelationship(type: string): RelationshipKind {
   return 'relates_to';
 }
 
-/** Import an issue's source comments ONCE — on CREATE, or on the first re-run that
- *  has them when the source could not give them then (MOTIR-13886). Any other
- *  re-run leaves them alone: re-importing would duplicate, and appending new ones
- *  needs comment provenance not modelled yet. Author + timestamp are preserved via
- *  an in-body attribution line (ADR §Consequences #3 degraded fallback —
- *  `addComment` forces the importing user + now()). Returns the warnings. */
+/** Import an issue's source comments ONCE — on CREATE, or on a re-run while the
+ *  issue is still marked `commentsMissing`: the source could not give them
+ *  (MOTIR-13886), or the run that created it failed before they were all in
+ *  (MOTIR-13897). Any other re-run leaves them alone: re-importing would duplicate,
+ *  and appending new ones needs comment provenance not modelled yet. Author +
+ *  timestamp are preserved via an in-body attribution line (ADR §Consequences #3
+ *  degraded fallback — `addComment` forces the importing user + now()). Returns
+ *  the warnings. */
 async function importComments(
   workItemId: string,
   row: ImportPlanRow,
@@ -652,17 +694,19 @@ async function importComments(
   if (row.plan !== 'create' && !row.commentsMissing) {
     return ['source comments are imported once, on first import — not re-synced'];
   }
-  // A re-run that stopped half way through these comments left some behind and the
-  // issue still marked, so add only the ones that are not there.
-  const present = new Set(
+  // A run that stopped half way through these comments left some behind and the
+  // issue still marked, so add only the ones that are not there. Matched one for
+  // one, because a source can hold the same comment twice.
+  const present =
     row.plan === 'create'
       ? []
       : await withWorkspaceServiceContext(svcCtx.workspaceId, (tx) =>
           commentRepository.listBodiesByWorkItem(workItemId, tx),
-        ),
-  );
+        );
   for (const bodyMd of bodies) {
-    if (!present.has(bodyMd)) await commentsService.addComment(workItemId, { bodyMd }, svcCtx);
+    const at = present.indexOf(bodyMd);
+    if (at >= 0) present.splice(at, 1);
+    else await commentsService.addComment(workItemId, { bodyMd }, svcCtx);
   }
   return [];
 }

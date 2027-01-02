@@ -30,7 +30,6 @@ import { markDerivedParentStatuses } from '@/lib/import/engine/importDerivedStat
 import { projectRepository } from '@/lib/repositories/projectRepository';
 import { workItemRepository } from '@/lib/repositories/workItemRepository';
 import { importPersistService, type ImportRunPass } from '@/lib/import/engine/importPersistService';
-import { importRunLeaseCutoff } from '@/lib/import/engine/importRunLease';
 import { dispatchEventInTransaction, prepareEventInTransaction } from '@/lib/jobs/sendEvent';
 import {
   ConnectorError,
@@ -41,6 +40,7 @@ import {
   PlaneConnector,
   type IssueSourceConnector,
 } from '@/lib/import/connectors';
+import { effectiveImportStatus, importRunLeaseCutoff } from '@/lib/import/engine/importRunLease';
 import {
   ImportAlreadyRunningError,
   ImportConnectionConfigError,
@@ -175,6 +175,11 @@ export const importService = {
    * (CREATE/UPDATE/SKIP + resolved payload + warnings) with NO writes, via the
    * SLICE-A engine. Stores the confirmed mapping + a `previewed` status on the
    * `Import` so a subsequent run reuses them.
+   *
+   * Refused with `ImportAlreadyRunningError` while a live run holds the import:
+   * writing `previewed` over its `running` would let a second run start beside it
+   * (MOTIR-13899). Asked twice: up front, so the source is not read for nothing,
+   * and by the write itself, for a run that starts while the source is read.
    */
   async preview(
     importId: string,
@@ -183,6 +188,7 @@ export const importService = {
   ): Promise<PreviewResult> {
     const imp = await this.requireImport(importId, ctx);
     await assertCanRunImports(imp.projectId, ctx);
+    if (effectiveImportStatus(imp) === 'running') throw new ImportAlreadyRunningError(importId);
 
     const connector = await this.buildConnector(imp.source, args.connection, ctx);
     const resolveCtx = await importEngineService.buildResolveContext(
@@ -248,18 +254,15 @@ export const importService = {
     // is checked against `USING` *and* `WITH CHECK`, so unbound it could neither
     // find the row nor write it: the confirmed mapping and the `previewed` status
     // were silently lost between the preview and the run.
-    await withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
-      importRepository.update(
+    const saved = await withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
+      importRepository.savePreview(
         importId,
-        {
-          mapping: args.mapping as object,
-          sourceRef,
-          status: 'previewed',
-          plannedCount: rows.length,
-        },
+        importRunLeaseCutoff(),
+        { mapping: args.mapping as object, sourceRef, plannedCount: rows.length },
         tx,
       ),
     );
+    if (!saved) throw new ImportAlreadyRunningError(importId);
     return { rows, counts, unread };
   },
 

@@ -97,7 +97,7 @@ export interface ImportPlanRow {
   sourceHash: string;
   /** The mapped work item on UPDATE/SKIP, else null. */
   existingWorkItemId: string | null;
-  /** The mapped work item never got its source comments (`ImportedIssue`). */
+  /** The mapped work item never got all its source comments (`ImportedIssue`). */
   commentsMissing: boolean;
 }
 

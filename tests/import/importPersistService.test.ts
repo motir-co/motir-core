@@ -521,6 +521,143 @@ describe('importPersistService.runImport', () => {
     });
   });
 
+  // MOTIR-13897: the mapping is written with the work item, so a write that fails
+  // after it leaves something a later run can find.
+  describe('an issue that fails after its work item was created', () => {
+    const BAD_LABEL = 'x'.repeat(300);
+    const comment = (body: string) => ({
+      authorEmail: null,
+      authorName: 'octo',
+      body,
+      createdAt: null,
+    });
+    const attributed = (body: string) => `_Imported comment — originally by octo_\n\n${body}`;
+
+    async function setup() {
+      const fx = await makeWorkItemFixture();
+      const importId = await makeDraftImport(fx);
+      const ctx = await resolveCtx(fx);
+      const run = (...issues: SourceIssue[]) =>
+        drain(
+          claimAndRunImport({
+            importId,
+            connector: fakeConnector('github', issues),
+            mapping: MAPPING,
+            ctx,
+          }),
+        );
+      const items = () =>
+        adminDb.workItem.findMany({
+          where: { projectId: fx.projectId },
+          include: { labels: true },
+          orderBy: { key: 'asc' },
+        });
+      const mapped = () =>
+        adminDb.importedIssue.findFirstOrThrow({ where: { projectId: fx.projectId } });
+      const bodies = async () => {
+        const rows = await adminDb.comment.findMany({ orderBy: { createdAt: 'asc' } });
+        return rows.map((r) => r.bodyMd);
+      };
+      return { run, items, mapped, bodies };
+    }
+
+    it('is updated, not created again, by every retry — and counts once as failed', async () => {
+      const { run, items, mapped } = await setup();
+      const issue = makeSourceIssue({
+        externalId: 'GH-1',
+        title: 'Long label',
+        labels: [BAD_LABEL],
+      });
+
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const summary = summaryOf(await run(issue));
+        expect(summary.counts).toEqual({ created: 0, updated: 0, skipped: 0, failed: 1 });
+        // The work item is there, so this is not an import that brought nothing.
+        expect(summary.status).toBe('partially_failed');
+      }
+      const [item, ...others] = await items();
+      expect(others).toEqual([]);
+      expect(await mapped()).toMatchObject({ workItemId: item?.id, sourceHash: null });
+
+      const fixed = { ...issue, labels: ['short'] };
+      const retry = summaryOf(await run(fixed));
+      expect(retry).toMatchObject({
+        counts: { created: 0, updated: 1, skipped: 0, failed: 0 },
+        status: 'succeeded',
+      });
+      expect((await items()).map((i) => [i.id, i.labels.length])).toEqual([[item?.id, 1]]);
+      expect(summaryOf(await run(fixed)).counts.skipped).toBe(1);
+    });
+
+    it('gets the comments it is still missing from the retry, each one once', async () => {
+      const { run, items, mapped, bodies } = await setup();
+      const issue = makeSourceIssue({ externalId: 'GH-1' });
+      // The two identical ones are two comments.
+      const comments = [comment('+1'), comment('why'), comment('+1')];
+      const write = commentsService.addComment;
+      const addComment = vi.spyOn(commentsService, 'addComment');
+      addComment.mockImplementationOnce(write).mockRejectedValueOnce(new Error('write failed'));
+
+      const first = summaryOf(await run({ ...issue, comments }));
+      addComment.mockRestore();
+      expect(first.counts).toMatchObject({ created: 0, failed: 1 });
+      expect(await bodies()).toEqual([attributed('+1')]);
+      expect(await mapped()).toMatchObject({ sourceHash: null, commentsMissing: true });
+
+      const retry = summaryOf(await run({ ...issue, comments }));
+      expect(retry.counts).toMatchObject({ updated: 1, failed: 0 });
+      expect(await bodies()).toEqual([attributed('+1'), attributed('why'), attributed('+1')]);
+      expect((await mapped()).commentsMissing).toBe(false);
+      expect(await items()).toHaveLength(1);
+    });
+
+    it('still parents the children that came in with it', async () => {
+      const { run, items } = await setup();
+      await run(
+        makeSourceIssue({
+          externalId: 'GH-2',
+          title: 'Child',
+          type: 'bug',
+          parentExternalId: 'GH-1',
+        }),
+        makeSourceIssue({
+          externalId: 'GH-1',
+          title: 'Parent',
+          type: 'story',
+          labels: [BAD_LABEL],
+        }),
+      );
+
+      const [child, parent] = await items();
+      expect(child).toMatchObject({ title: 'Child', parentId: parent?.id });
+    });
+
+    it('gets its own parent from the retry, when that parent has not changed since', async () => {
+      const { run, items } = await setup();
+      const parent = makeSourceIssue({ externalId: 'GH-1', title: 'Parent', type: 'story' });
+      const child = makeSourceIssue({
+        externalId: 'GH-2',
+        title: 'Child',
+        parentExternalId: 'GH-1',
+      });
+      await run(parent, { ...child, labels: [BAD_LABEL] });
+
+      expect(summaryOf(await run(parent, child)).counts).toMatchObject({ updated: 1, skipped: 1 });
+      const [parentItem, childItem] = await items();
+      expect(childItem).toMatchObject({ kind: 'task', parentId: parentItem?.id });
+    });
+
+    it('counts a failed UPDATE once too', async () => {
+      const { run, items } = await setup();
+      const issue = makeSourceIssue({ externalId: 'GH-1' });
+      await run(issue);
+
+      const summary = summaryOf(await run({ ...issue, labels: [BAD_LABEL] }));
+      expect(summary.counts).toEqual({ created: 0, updated: 0, skipped: 0, failed: 1 });
+      expect(await items()).toHaveLength(1);
+    });
+  });
+
   it('is the SAME engine as the preview — preview classifies CREATE, the run persists, a re-preview classifies SKIP', async () => {
     const fx = await makeWorkItemFixture();
     const importId = await makeDraftImport(fx);
@@ -802,6 +939,22 @@ describe('importPersistService.runImport', () => {
     const top = items.find((w) => w.kind === 'story')!;
     expect(items.find((w) => w.kind === 'subtask')!.parentId).toBe(top.id);
     expect(await adminDb.importedIssue.count({ where: { edgesPending: true } })).toBe(0);
+  });
+
+  it('finishes an issue the cut-off pass had only created, and counts it as created', async () => {
+    const { fx, params, runId } = await makeInterruptedRun();
+    const comment = { authorEmail: null, authorName: 'octo', body: 'why', createdAt: null };
+    const connector = fakeConnector('github', [makeSourceIssue({ comments: [comment] })]);
+    const addComment = vi
+      .spyOn(commentsService, 'addComment')
+      .mockImplementationOnce(() => new Promise(() => {}));
+    void runImportPass({ ...params, connector }, runId).next(); // Never comes back.
+    await vi.waitFor(() => expect(addComment).toHaveBeenCalledTimes(1), 10_000);
+
+    const summary = summaryOf(await drain(runImportPass({ ...params, connector }, runId)));
+    expect(summary.counts).toEqual({ created: 1, updated: 0, skipped: 0, failed: 0 });
+    expect(await adminDb.workItem.count({ where: { projectId: fx.projectId } })).toBe(1);
+    expect(await adminDb.comment.count()).toBe(1);
   });
 
   it('does not show fewer issues than before while it goes over them again', async () => {

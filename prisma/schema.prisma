@@ -10169,7 +10169,9 @@ model ImportedIssue {
   externalId      String       @map("external_id")
   workItemId      String       @map("work_item_id")
   /// Hash of the source issue's mapped fields at last import — lets a re-run
-  /// detect a source-side change (re-sync) vs an unchanged issue (skip). Nullable.
+  /// detect a source-side change (re-sync) vs an unchanged issue (skip). Null from
+  /// the moment the work item is created until every other write of that issue is
+  /// in, so a run that fails in between is retried (MOTIR-13897).
   sourceHash      String?      @map("source_hash")
   /// The run (`Import.runId`) that last wrote this issue, and what it did with it.
   /// A run that starts over after a deploy reports that outcome again instead of
@@ -10179,8 +10181,9 @@ model ImportedIssue {
   /// The issue has a parent or links that are not wired yet: they are wired after
   /// every issue exists, so a run cut short leaves them for the next one.
   edgesPending    Boolean      @default(false) @map("edges_pending")
-  /// The source could not give this issue's comments when it was created, and no
-  /// later import has added them (MOTIR-13886). Comments are imported once, so
+  /// The source could not give this issue's comments when it was created
+  /// (MOTIR-13886), or the import failed before they were all in (MOTIR-13897), and
+  /// no later import has added them. Comments are imported once, so
   /// without this a re-run cannot tell "already imported" from "never arrived".
   commentsMissing Boolean      @default(false) @map("comments_missing")
   createdAt       DateTime     @default(now()) @map("created_at")
