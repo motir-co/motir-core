@@ -32,6 +32,9 @@ export interface UpsertImportedIssueInput {
   /** It has a parent or links still to be wired. Every upsert starts the parent over
    *  (`parentWired` false), because the issue is written from the source again. */
   edgesPending?: boolean;
+  /** The parent (work item id) the issue has as the import writes it, before its own
+   *  parent is wired. Omitted → null, top level. */
+  parentBeforeId?: string | null;
   /** Source comments of this issue are not all in yet, so the next run that has them
    *  adds them. Omitted → false. */
   commentsMissing?: boolean;
@@ -98,6 +101,7 @@ export const importedIssueRepository = {
       runPlan: input.runPlan ?? null,
       edgesPending: input.edgesPending ?? false,
       parentWired: false,
+      parentBeforeId: input.parentBeforeId ?? null,
       commentsMissing: input.commentsMissing ?? false,
     };
     return tx.importedIssue.upsert({

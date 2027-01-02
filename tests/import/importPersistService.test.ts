@@ -793,6 +793,8 @@ describe('importPersistService.runImport', () => {
       };
       const edgesPending = async (externalId: string) =>
         (await adminDb.importedIssue.findFirstOrThrow({ where: { externalId } })).edgesPending;
+      const moveChildTo = async (parentId: string) =>
+        workItemsService.updateWorkItem((await item('Child')).id, { parentId }, ctxOf);
       /** A person moves the child under another story in Motir; answers that story. */
       const moveChild = async () => {
         const story = await createTestWorkItem(fx, { kind: 'story', title: 'Chosen by a person' });
@@ -803,7 +805,7 @@ describe('importPersistService.runImport', () => {
         );
         return story.id;
       };
-      return { run, expectWired, item, edgesPending, moveChild };
+      return { run, expectWired, item, edgesPending, moveChild, moveChildTo };
     }
 
     it('gets them from the retry of a run that ended before they were written', async () => {
@@ -890,6 +892,65 @@ describe('importPersistService.runImport', () => {
       });
       expect(links.map((l) => l.toId)).toEqual([(await item('Other')).id]);
       expect(await edgesPending('ACME-2')).toBe(false);
+    });
+
+    it('keeps a parent a person set while the source parent was still owed', async () => {
+      const { run, item, moveChild } = await setup();
+      const unread = [{ externalId: 'ACME-1', message: 'could not read ACME-1' }];
+      await run(fakeConnector('jira', [child, other], unread));
+      const chosen = await moveChild();
+      const again = summaryOf(await run(fakeConnector('jira', [parent, child, other])));
+      expect(again.counts).toEqual({ created: 1, updated: 0, skipped: 2, failed: 0 });
+      expect((await item('Child')).parentId).toBe(chosen);
+    });
+
+    it('wires a parent that was out of the first run while a link was owed', async () => {
+      const { run, expectWired, edgesPending } = await setup();
+      const unread = [{ externalId: 'ACME-3', message: 'could not read ACME-3' }];
+      await run(fakeConnector('jira', [child], unread));
+      expect(await edgesPending('ACME-2')).toBe(true);
+      await run(fakeConnector('jira', [parent, child, other]));
+      await expectWired();
+    });
+
+    it('follows a parent changed in the source, unless a person moved the child since', async () => {
+      const { run, item, moveChild } = await setup();
+      const connector = (...issues: SourceIssue[]) => fakeConnector('jira', issues);
+      await run(connector(parent, child, other));
+      const newParent = makeSourceIssue({ externalId: 'ACME-4', title: 'New', type: 'story' });
+      const moved = { ...child, parentExternalId: 'ACME-4' };
+      const unread = [{ externalId: 'ACME-4', message: 'could not read ACME-4' }];
+
+      // The child keeps its old source parent until the new one comes in.
+      await run(fakeConnector('jira', [parent, moved, other], unread));
+      expect((await item('Child')).parentId).toBe((await item('Parent')).id);
+      await run(connector(parent, newParent, moved, other));
+      expect((await item('Child')).parentId).toBe((await item('New')).id);
+
+      const back = { ...child, parentExternalId: 'ACME-5' };
+      const last = makeSourceIssue({ externalId: 'ACME-5', title: 'Last', type: 'story' });
+      const unreadLast = [{ externalId: 'ACME-5', message: 'could not read ACME-5' }];
+      await run(fakeConnector('jira', [parent, newParent, back, other], unreadLast));
+      const chosen = await moveChild();
+      const events = await run(connector(parent, newParent, back, other, last));
+      expect((await item('Child')).parentId).toBe(chosen);
+      expect(JSON.stringify(events)).toContain('its parent was changed in Motir');
+    });
+
+    it('restores the kind of a child a person already put under its source parent', async () => {
+      const { run, item, moveChildTo, expectWired } = await setup();
+      const issues = [parent, child, other];
+      const cutShort: IssueSourceConnector = {
+        ...fakeConnector('jira', []),
+        async listIssues(cursor: string | null): Promise<SourceIssuePage> {
+          if (cursor === null) return { issues, nextCursor: 'page-2', errors: [] };
+          throw new Error('502');
+        },
+      };
+      await expect(run(cutShort)).rejects.toThrow('502');
+      await moveChildTo((await item('Parent')).id);
+      await run(fakeConnector('jira', issues));
+      await expectWired();
     });
   });
 

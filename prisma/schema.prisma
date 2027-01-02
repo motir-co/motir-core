@@ -10181,9 +10181,14 @@ model ImportedIssue {
   /// The issue has a parent or links that are not wired yet: they are wired after
   /// every issue exists, so a run cut short leaves them for the next one.
   edgesPending    Boolean      @default(false) @map("edges_pending")
-  /// With `edgesPending` set, only links are still owed: the parent was wired, so a
+  /// With `edgesPending` set, only links are still owed: the parent is settled, so a
   /// later run leaves it as a person may have changed it (MOTIR-13906).
   parentWired     Boolean      @default(false) @map("parent_wired")
+  /// The work item's parent when the import last wrote the issue, null at the top
+  /// level. While the parent is owed, another one now was set by a person, and the
+  /// import leaves it (MOTIR-13906). A remembered id, compared only: no relation,
+  /// because deleting that parent must not change what was seen.
+  parentBeforeId  String?      @map("parent_before_id")
   /// The source could not give this issue's comments when it was created
   /// (MOTIR-13886), or the import failed before they were all in (MOTIR-13897), and
   /// no later import has added them. Comments are imported once, so
