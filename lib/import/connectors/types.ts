@@ -121,6 +121,9 @@ export interface SourceFieldVocabulary {
 export interface SourceIssueError {
   externalId: string | null;
   message: string;
+  /** What the source could not give, when it is the issue's comments. Such a note
+   *  only counts while Motir lacks them (`engine/importPageErrors.ts`). */
+  about?: 'comments';
 }
 
 /** ONE page of normalised issues + the cursor to fetch the next page + any

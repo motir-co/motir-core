@@ -179,7 +179,11 @@ export class GithubConnector implements IssueSourceConnector {
           comments = await this.fetchComments(raw);
         } catch (err) {
           commentsUnavailable = true;
-          errors.push({ externalId, message: `comments unavailable: ${String(err)}` });
+          errors.push({
+            externalId,
+            message: `comments unavailable: ${String(err)}`,
+            about: 'comments',
+          });
         }
       }
       issues.push({ ...this.mapIssue(raw, externalId, comments), commentsUnavailable });

@@ -46,9 +46,14 @@ import type { ServiceContext } from '@/lib/workItems/serviceContext';
 import { relationshipToLink } from '@/lib/workItems/linkRelationships';
 import type { RelationshipKind } from '@/lib/dto/workItemLinks';
 import { canParent, type IssueType } from '@/lib/issues/parentRules';
-import type { IssueSourceConnector, SourceIssue, SourceIssuePage } from '../connectors/types';
+import type {
+  IssueSourceConnector,
+  SourceIssue,
+  SourceIssueError,
+  SourceIssuePage,
+} from '../connectors/types';
 import { importEngineService, type ImportEngineDeps } from './importEngineService';
-import { splitPageErrors } from './importPageErrors';
+import { incompleteNotes, splitPageErrors } from './importPageErrors';
 import { IMPORT_RUN_HEARTBEAT_MS, importRunLeaseCutoff } from './importRunLease';
 import type {
   ImportMapping,
@@ -206,16 +211,15 @@ async function* persistAllIssues(
     const { unread, notes } = splitPageErrors(page);
     for (const issue of page.issues) {
       signal?.throwIfAborted();
-      const progress = await persistOnePass1(
+      yield await persistOnePass1(
         issue,
+        notes.get(issue.externalId),
         { source, mapping, ctx, svcCtx, importId },
         engineDeps,
         resolved,
         pending,
         counts,
       );
-      const issueNotes = notes.get(issue.externalId);
-      yield issueNotes ? { ...progress, notes: issueNotes } : progress;
       if (++processed % COUNTS_FLUSH_EVERY === 0) await heartbeat.beat();
       else await heartbeat.beatIfDue();
     }
@@ -261,6 +265,7 @@ async function* persistAllIssues(
  *  captured per-issue (counted, surfaced) and the run continues. */
 async function persistOnePass1(
   issue: SourceIssue,
+  sourceNotes: SourceIssueError[] | undefined,
   env: {
     source: ImportSource;
     mapping: ImportMapping;
@@ -278,6 +283,8 @@ async function persistOnePass1(
     // The SHARED classifier — the exact call the dry-run preview makes.
     const row = await importEngineService.classifyIssue(source, issue, mapping, ctx, engineDeps);
     const { plan, payload } = row;
+    const incomplete = incompleteNotes(sourceNotes, row);
+    const notes = incomplete.length > 0 ? { notes: incomplete } : {};
 
     if (plan === 'skip') {
       counts.skipped += 1;
@@ -287,6 +294,7 @@ async function persistOnePass1(
         plan,
         workItemKey: row.existingWorkItemId,
         warnings: row.warnings,
+        ...notes,
       };
     }
 
@@ -452,6 +460,7 @@ async function persistOnePass1(
         ...attachmentWarnings,
         ...reporterWarnings,
       ],
+      ...notes,
     };
   } catch (err) {
     // Per-issue partial failure — record it, keep the rest of the run going.

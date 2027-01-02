@@ -216,7 +216,11 @@ export class PlaneConnector implements IssueSourceConnector {
         comments = await this.fetchComments(raw.id);
       } catch (err) {
         commentsUnavailable = true;
-        errors.push({ externalId: raw.id, message: `comments unavailable: ${String(err)}` });
+        errors.push({
+          externalId: raw.id,
+          message: `comments unavailable: ${String(err)}`,
+          about: 'comments',
+        });
       }
     }
 

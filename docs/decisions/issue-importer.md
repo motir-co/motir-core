@@ -164,7 +164,7 @@ owned by the **`Import` model + external-id map (MOTIR-939)**. A re-run resolves
 | **Source-owned** — re-synced from the source | overwrite with the current value | title, description, status, priority, assignee/reporter (re-resolved), source labels, source comments (append new; do not delete)  |
 | **Motir-local** — never clobbered            | preserved as-is                  | comments authored in Motir, links / re-parenting done in Motir, custom-field values set in Motir, local sprint/estimate assignment |
 
-As built, source comments are imported once, when the issue is created; a re-run does not append new ones. The one exception is an issue whose comments the source could not give at that time: `ImportedIssue.commentsMissing` records it, and the next re-run that has the comments adds them (MOTIR-13886).
+As built, source comments are imported once, when the issue is created; a re-run does not append new ones. The one exception is an issue whose comments the source could not give at that time: `ImportedIssue.commentsMissing` records it, and the next re-run that has the comments adds them (MOTIR-13886). The preview and the run report refused comments only for an issue that still lacks them (MOTIR-13902).
 
 The mapping is written in the same transaction as the work item, with no source hash. When a later write for that issue fails (status, label, comment), the issue counts once, as failed; the next run finds the mapping, updates the same work item and adds the comments still missing. The hash is recorded only when the whole issue is in (MOTIR-13897).
 
