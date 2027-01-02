@@ -43,9 +43,12 @@
 //   • `ImportedIssue.edgesPending`: pass 2 still owes this issue its parent and
 //     links, so the next pass, or the next run, wires them. It stays set when the
 //     parent or a link target failed in the run and has no work item yet;
-//   • `ImportedIssue.parentWired` + `parentBeforeId`: a run that comes back for what
-//     is owed leaves the parent alone once it was wired, or once it is no longer the
-//     one the issue had when the import wrote it: a person has set it since.
+//   • `ImportedIssue.parentWired`: a run that comes back for an owed link leaves the
+//     parent alone once it was wired.
+//
+// ── A parent a person set stays (MOTIR-13943) ─────────────────────────────
+// `ImportedIssue.parentBeforeId` is the parent the import itself last gave the issue.
+// When the issue has another one, a person set it, so an update keeps it and warns.
 
 import { Prisma } from '@/generated/prisma/client';
 import type { Import, ImportedIssue, ImportSource } from '@/generated/prisma/client';
@@ -126,7 +129,7 @@ interface PendingEdge {
   workItemId: string;
   desiredKind: IssueType;
   parentExternalId: string | null;
-  /** The parent (work item id) the issue had when the import last wrote it. */
+  /** The parent (work item id) the import itself last gave the issue. */
   parentBeforeId: string | null;
   links: ResolvedWorkItemPayload['links'];
 }
@@ -294,7 +297,7 @@ async function* persistAllIssues(
   for (const edge of pending.values()) {
     const interrupted = await report.interruption();
     if (interrupted) return interrupted;
-    const { warnings, missing, parentWired } = await wireEdges(
+    const { warnings, missing, parentWired, parentBeforeId } = await wireEdges(
       edge,
       { source, ctx, svcCtx },
       resolved,
@@ -305,7 +308,7 @@ async function* persistAllIssues(
     await withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
       importedIssueRepository.recordEdges(
         { projectId: ctx.projectId, source, externalId: edge.externalId },
-        { edgesPending: owed.length > 0, parentWired },
+        { edgesPending: owed.length > 0, parentWired, parentBeforeId },
         tx,
       ),
     );
@@ -402,7 +405,6 @@ async function persistOnePass1(
 
     let workItemId: string;
     let workItemKey: string;
-    let parentBeforeId: string | null = null;
     if (plan === 'create') {
       const created = await workItemsService.createWorkItem(
         {
@@ -467,11 +469,9 @@ async function persistOnePass1(
         svcCtx,
       );
       workItemKey = updated.identifier;
-      // While an earlier import still owes the parent, what it saw stays: the parent
-      // the issue has now can be one a person set since.
-      parentBeforeId =
-        mapped?.edgesPending && !mapped.parentWired ? mapped.parentBeforeId : updated.parentId;
     }
+    // Not the parent the issue has now: a person can have set that one.
+    const parentBeforeId = mapped?.parentBeforeId ?? null;
     // Indexed now, not at the end: the work item is there for its children to go
     // under even when one of the writes below fails.
     resolved.set(issue.externalId, { workItemId, desiredKind });
@@ -581,59 +581,41 @@ function outcomeInRun(
   return mapped.runPlan === 'create' || mapped.runPlan === 'update' ? mapped.runPlan : null;
 }
 
-/** Pass 2 for ONE item: resolve its parent edge (kind-parent matrix honoured;
- *  illegal / unresolved → warning) and its relationship links. Returns the
- *  warnings surfaced, and the parent and link targets that have no work item
- *  (`missing`, by externalId). `parentWired` is false only while the parent is one
- *  of those. Never throws — a bad edge is a warning, not a 500. */
+/** What pass 2 works with for every edge of a run. */
+interface EdgeEnv {
+  source: ImportSource;
+  ctx: ImportResolveContext;
+  svcCtx: ServiceContext;
+}
+
+/** Pass 2 for ONE item: resolve its parent edge and its relationship links. Returns
+ *  the warnings surfaced, the parent and link targets that have no work item
+ *  (`missing`, by externalId), and the parent the import last gave the issue.
+ *  `parentWired` is false only while the parent is one of `missing`. Never throws —
+ *  a bad edge is a warning, not a 500. */
 async function wireEdges(
   edge: PendingEdge,
-  env: { source: ImportSource; ctx: ImportResolveContext; svcCtx: ServiceContext },
+  env: EdgeEnv,
   resolved: Map<string, ResolvedRef>,
-): Promise<{ warnings: string[]; missing: string[]; parentWired: boolean }> {
+): Promise<{
+  warnings: string[];
+  missing: string[];
+  parentWired: boolean;
+  parentBeforeId: string | null;
+}> {
   const { source, ctx, svcCtx } = env;
   const warnings: string[] = [];
   const missing: string[] = [];
-  let parentWired = true;
+  let { parentBeforeId } = edge;
 
-  // ── Parent edge ─────────────────────────────────────────────────────────
   if (edge.parentExternalId !== null) {
     const parent = await resolveRef(edge.parentExternalId, source, ctx, resolved);
-    const keep = await parentSetSince(edge, parent, ctx);
-    if (keep) {
-      warnings.push(
-        `parent "${edge.parentExternalId}" of "${edge.externalId}" not applied — its parent was changed in Motir`,
-      );
-    }
-    if (!parent) {
-      parentWired = false;
-      missing.push(edge.parentExternalId);
-      if (!keep) {
-        warnings.push(
-          `parent "${edge.parentExternalId}" of "${edge.externalId}" was not imported — left top-level`,
-        );
-      }
-      // A subtask with no resolvable parent stays the `task` it was created as.
-    } else if (keep) {
-      // Settled: a person's parent stays, and no later import owes the source's.
-    } else if (!canParent(parent.desiredKind, edge.desiredKind)) {
-      warnings.push(
-        `"${parent.desiredKind}" cannot parent "${edge.desiredKind}" — parent edge of "${edge.externalId}" dropped`,
-      );
-    } else {
-      try {
-        await workItemsService.updateWorkItem(
-          edge.workItemId,
-          { parentId: parent.workItemId, kind: edge.desiredKind },
-          svcCtx,
-        );
-      } catch (err) {
-        warnings.push(
-          `could not set parent of "${edge.externalId}": ${err instanceof Error ? err.message : String(err)}`,
-        );
-      }
-    }
+    if (!parent) missing.push(edge.parentExternalId);
+    const wired = await wireParent(edge, edge.parentExternalId, parent, env);
+    warnings.push(...wired.warnings);
+    parentBeforeId = wired.parentBeforeId;
   }
+  const parentWired = missing.length === 0;
 
   // ── Relationship links ────────────────────────────────────────────────────
   for (const link of edge.links) {
@@ -655,21 +637,73 @@ async function wireEdges(
     }
   }
 
-  return { warnings, missing, parentWired };
+  return { warnings, missing, parentWired, parentBeforeId };
 }
 
-/** Whether a person changed the item's parent after the import last wrote the issue:
- *  it is neither the one it had then nor the one the source names. */
-async function parentSetSince(
+/** Put an item under the parent its source names (kind-parent matrix honoured),
+ *  unless a person moved it in Motir since the import last gave it one. Answers the
+ *  parent the import has now given it: unchanged when the item was not put there. */
+async function wireParent(
   edge: PendingEdge,
-  sourceParent: ResolvedRef | null,
-  ctx: ImportResolveContext,
-): Promise<boolean> {
+  parentExternalId: string,
+  parent: ResolvedRef | null,
+  { ctx, svcCtx }: EdgeEnv,
+): Promise<{ warnings: string[]; parentBeforeId: string | null }> {
+  const { parentBeforeId } = edge;
+  const unchanged = (...warnings: string[]) => ({ warnings, parentBeforeId });
   const item = await withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
     workItemRepository.findById(edge.workItemId, tx),
   );
-  if (!item || item.parentId === edge.parentBeforeId) return false;
-  return item.parentId !== sourceParent?.workItemId;
+  // Under the parent the source names is where the import would put it, whoever did.
+  const movedInMotir =
+    item !== null && item.parentId !== parentBeforeId && item.parentId !== parent?.workItemId;
+
+  if (movedInMotir) {
+    const kept = `parent "${parentExternalId}" of "${edge.externalId}" not applied — its parent was changed in Motir`;
+    // The source still owns the type, which is otherwise set along with the parent.
+    const typeWarnings =
+      parent && item.kind !== edge.desiredKind
+        ? await applyEdgeUpdate(edge, { kind: edge.desiredKind }, 'type', svcCtx)
+        : [];
+    return unchanged(kept, ...typeWarnings);
+  }
+  if (!parent) {
+    // A subtask with no resolvable parent stays the `task` it was created as.
+    return unchanged(
+      `parent "${parentExternalId}" of "${edge.externalId}" was not imported — left top-level`,
+    );
+  }
+  if (!canParent(parent.desiredKind, edge.desiredKind)) {
+    return unchanged(
+      `"${parent.desiredKind}" cannot parent "${edge.desiredKind}" — parent edge of "${edge.externalId}" dropped`,
+    );
+  }
+  const failed = await applyEdgeUpdate(
+    edge,
+    { parentId: parent.workItemId, kind: edge.desiredKind },
+    'parent',
+    svcCtx,
+  );
+  return failed.length > 0
+    ? unchanged(...failed)
+    : { warnings: [], parentBeforeId: parent.workItemId };
+}
+
+/** Write an item's parent or type in pass 2. A refusal is a warning, never fatal. */
+async function applyEdgeUpdate(
+  edge: PendingEdge,
+  patch: { parentId?: string; kind: IssueType },
+  what: 'parent' | 'type',
+  svcCtx: ServiceContext,
+): Promise<string[]> {
+  try {
+    await workItemsService.updateWorkItem(edge.workItemId, patch, svcCtx);
+    return [];
+  } catch (err) {
+    return [
+      `could not set ${what} of "${edge.externalId}": ${err instanceof Error ? err.message : String(err)}`,
+    ];
+  }
 }
 
 /** Resolve a source externalId to a Motir work item — this run's index first,
