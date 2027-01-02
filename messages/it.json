@@ -20434,7 +20434,27 @@
       "saveFailed": "Impossibile salvare il rilascio. Non è stato modificato nulla.",
       "retry": "Riprova",
       "requiredVersion": "Dai una versione a questo rilascio.",
-      "requiredDate": "Scegli la data di rilascio."
+      "requiredDate": "Scegli la data di rilascio.",
+      "work": {
+        "label": "Elementi in questo rilascio",
+        "optional": "Facoltativo",
+        "note": "Gli elementi figlio di un elemento lo seguono. Vedi cosa accade a ogni elemento prima che venga salvato qualcosa.",
+        "search": "Trova un elemento per chiave o titolo",
+        "start": "Digita una chiave o parole di un titolo.",
+        "searching": "Ricerca in corso…",
+        "noMatch": "Nessun elemento corrisponde a «{query}».",
+        "searchFailed": "Impossibile cercare gli elementi.",
+        "done": "Completato, quindi non può essere aggiunto",
+        "chosen": "Scelto",
+        "chosenCount": "{count, plural, one {# elemento scelto} other {# elementi scelti}}",
+        "remove": "Togli {key}",
+        "past": "Un rilascio con una data passata non accetta elementi.",
+        "pastNext": "Un rilascio con una data passata non accetta elementi. Il prossimo rilascio aperto è {next}, il {date}.",
+        "pastNone": "Un rilascio con una data passata non accetta elementi e nessun altro rilascio è aperto.",
+        "pastFix": "Per salvare, scegli una data successiva o togli gli elementi.",
+        "refusedDone": "Questo elemento è completato, quindi non può essere aggiunto. Toglilo per creare il rilascio.",
+        "refusedGone": "Questo elemento non esiste più. Toglilo per creare il rilascio."
+      }
     },
     "delete": {
       "action": "Elimina",

@@ -33,11 +33,16 @@ type Dialog =
 
 export function ReleasesPageView({
   projectKey,
+  projectId,
   canChange,
+  canEditCards,
 }: {
   projectKey: string;
+  projectId: string;
   /** The actor holds `project:administer`, which changing a release takes. */
   canChange: boolean;
+  /** And `work_item:edit`, which bringing cards into a new one takes (MOTIR-13916). */
+  canEditCards: boolean;
 }) {
   const t = useTranslations('releases');
   const [load, setLoad] = useState<Load>({ state: 'loading' });
@@ -131,6 +136,11 @@ export function ReleasesPageView({
         <ReleaseFormDialog
           projectKey={projectKey}
           release={dialog.release}
+          addWork={
+            canEditCards
+              ? { projectId, releases: load.state === 'ready' ? load.releases : null }
+              : null
+          }
           onSaved={read}
           onClose={() => setDialog(null)}
           onCloseAutoFocus={returnFocus}

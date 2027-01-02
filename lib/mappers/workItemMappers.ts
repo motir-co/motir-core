@@ -231,6 +231,7 @@ export function toVisitorRefAssigneeDto(user: Pick<User, 'id' | 'name'>): WorkIt
 /** One search row plus its resolved assignee, as the picker's candidate (see {@link WorkItemMentionCandidateDto}). */
 export function toWorkItemMentionCandidateDto(
   row: WorkItem,
+  statusCategory: WorkItemMentionCandidateDto['statusCategory'],
   assignee: WorkItemRefAssigneeDto | null,
 ): WorkItemMentionCandidateDto {
   return {
@@ -239,6 +240,7 @@ export function toWorkItemMentionCandidateDto(
     title: row.title,
     kind: row.kind,
     status: row.status,
+    statusCategory,
     type: row.type,
     assignee,
   };

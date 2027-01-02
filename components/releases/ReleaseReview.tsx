@@ -257,6 +257,8 @@ export interface ReleaseReviewProps {
   /** The cards the warning named as going back to To Do: every one, or none. */
   onConfirm: (confirmedCardIds: string[]) => void;
   onCancel: () => void;
+  /** Takes a refusal the review was answered with, for a screen that says it in its own place. */
+  onRefused?: (refusal: Exclude<CardReleaseRefusal, { kind: 'failed' }>) => void;
   /** Puts the focus back on what opened the review. */
   returnFocus?: () => void;
   /** `z-50` over another dialog, so its backdrop covers that one. */
@@ -273,6 +275,7 @@ export function ReleaseReview({
   save = null,
   onConfirm,
   onCancel,
+  onRefused,
   returnFocus,
   overlayClassName,
 }: ReleaseReviewProps) {
@@ -302,6 +305,12 @@ export function ReleaseReview({
     if (done.length === 0 || (skipDone && done.length < picked.size)) return null;
     return { kind: 'cardDone', code: 'RELEASE_CARD_DONE', cards: done };
   })();
+  const handedOver = useRef(false);
+  useEffect(() => {
+    if (!onRefused || !refusal || handedOver.current) return;
+    handedOver.current = true;
+    onRefused(refusal);
+  });
   const unread = result !== null && !result.ok && result.refusal.kind === 'failed';
   const review = refusal ? null : read;
 
@@ -364,7 +373,7 @@ export function ReleaseReview({
           </p>
         ) : null}
         {unread && !refusal ? <Failure onRetry={retry}>{t('readFailed')}</Failure> : null}
-        {refusal ? (
+        {refusal && !onRefused ? (
           <Refusal>{refusalText(refusal, { version, picked: cardIds.length })}</Refusal>
         ) : null}
         {review && moves.length > 0 ? (

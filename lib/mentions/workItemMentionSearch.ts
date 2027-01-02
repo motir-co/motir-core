@@ -37,18 +37,27 @@ function humanizeStatusKey(key: string): string {
  * default-workflow keys to their label + tone — mirroring `statusColor.ts`'s
  * key-then-category resolution (un-collapsing `blocked` to warning and the
  * terminal `cancelled` to a neutral chip) — and humanize any custom key under a
- * neutral chip.
+ * neutral chip. The category is the one the item's project gives the status.
  */
-function deriveStatus(statusKey: string): WorkItemMentionCandidate['status'] {
+function deriveStatus({
+  status: statusKey,
+  statusCategory,
+}: WorkItemMentionCandidateDto): WorkItemMentionCandidate['status'] {
   if (!statusKey) return null;
   const def = STATUS_BY_KEY.get(statusKey);
-  if (!def) return { label: humanizeStatusKey(statusKey), tone: 'neutral' };
+  if (!def) {
+    return {
+      label: humanizeStatusKey(statusKey),
+      tone: 'neutral',
+      ...(statusCategory ? { category: statusCategory } : {}),
+    };
+  }
   // The category rides along for the page editor's chip (MOTIR-7574), whose dot
-  // reads it until the page is read again; a custom key has none to give.
-  const { category } = def;
+  // reads it until the page is read again.
+  const category = statusCategory ?? def.category;
   if (statusKey === 'blocked') return { label: def.label, tone: 'warning', category };
   if (statusKey === 'cancelled') return { label: def.label, tone: 'neutral', category };
-  return { label: def.label, tone: TONE_BY_CATEGORY[category] ?? 'neutral', category };
+  return { label: def.label, tone: TONE_BY_CATEGORY[def.category] ?? 'neutral', category };
 }
 
 /** Map one summary row into the picker candidate (type icon · key · title · Pill). */
@@ -60,7 +69,7 @@ export function toWorkItemMentionCandidate(
     identifier: row.identifier,
     title: row.title,
     kind: row.kind,
-    status: deriveStatus(row.status),
+    status: deriveStatus(row),
     type: row.type,
     assignee: row.assignee,
   };

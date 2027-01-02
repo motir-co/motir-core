@@ -20434,7 +20434,27 @@
       "saveFailed": "No se pudo guardar la versión. No se ha cambiado nada.",
       "retry": "Reintentar",
       "requiredVersion": "Asigne un número a esta versión.",
-      "requiredDate": "Elija la fecha de la versión."
+      "requiredDate": "Elija la fecha de la versión.",
+      "work": {
+        "label": "Elementos de esta versión",
+        "optional": "Opcional",
+        "note": "Los elementos secundarios de un elemento van con él. Verás qué pasa con cada elemento antes de guardar nada.",
+        "search": "Buscar un elemento por clave o título",
+        "start": "Escribe una clave o palabras de un título.",
+        "searching": "Buscando…",
+        "noMatch": "Ningún elemento coincide con «{query}».",
+        "searchFailed": "No se pudieron buscar los elementos.",
+        "done": "Está hecho, así que no se puede añadir",
+        "chosen": "Elegido",
+        "chosenCount": "{count, plural, one {# elemento elegido} other {# elementos elegidos}}",
+        "remove": "Quitar {key}",
+        "past": "Una versión con una fecha pasada no admite elementos.",
+        "pastNext": "Una versión con una fecha pasada no admite elementos. La próxima versión abierta es {next}, el {date}.",
+        "pastNone": "Una versión con una fecha pasada no admite elementos, y no hay ninguna otra versión abierta.",
+        "pastFix": "Para guardar, elige una fecha posterior o quita los elementos.",
+        "refusedDone": "Este elemento está hecho, así que no se puede añadir. Quítalo para crear la versión.",
+        "refusedGone": "Este elemento ya no existe. Quítalo para crear la versión."
+      }
     },
     "delete": {
       "action": "Eliminar",

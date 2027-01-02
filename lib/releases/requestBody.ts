@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import type { CreateReleaseInput, UpdateReleaseInput } from '@/lib/dto/releases';
+import type { CreateReleaseWithCardsInput, UpdateReleaseInput } from '@/lib/dto/releases';
 
 // What a create or an edit sends (Story MOTIR-7138 · MOTIR-13853). Only the SHAPE is
 // checked here, because what arrives over HTTP can be anything; whether a version or a
@@ -19,12 +19,19 @@ function refuse(error: string): { ok: false; response: NextResponse } {
 const isText = (value: unknown): value is string =>
   typeof value === 'string' && !value.includes('\u0000');
 
-async function readFields(req: Request): Promise<Read<UpdateReleaseInput>> {
+const isIds = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((id) => isText(id) && id !== '');
+
+async function readObject(req: Request): Promise<Read<Record<string, unknown>>> {
   const body: unknown = await req.json().catch(() => null);
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
     return refuse('Expected a JSON object.');
   }
-  const { version, releaseDate, description } = body as Record<string, unknown>;
+  return { ok: true, input: body as Record<string, unknown> };
+}
+
+function fieldsOf(body: Record<string, unknown>): Read<UpdateReleaseInput> {
+  const { version, releaseDate, description } = body;
   if (version !== undefined && !isText(version)) return refuse('`version` must be text.');
   if (releaseDate !== undefined && !isText(releaseDate)) {
     return refuse('`releaseDate` must be text.');
@@ -35,14 +42,26 @@ async function readFields(req: Request): Promise<Read<UpdateReleaseInput>> {
   return { ok: true, input: { version, releaseDate, description } };
 }
 
-export const readReleaseEdit = readFields;
+export async function readReleaseEdit(req: Request): Promise<Read<UpdateReleaseInput>> {
+  const body = await readObject(req);
+  return body.ok ? fieldsOf(body.input) : body;
+}
 
-export async function readNewRelease(req: Request): Promise<Read<CreateReleaseInput>> {
-  const read = await readFields(req);
+/** A create may bring existing cards along (MOTIR-13916). Without any, `cardIds` is empty. */
+export async function readNewRelease(req: Request): Promise<Read<CreateReleaseWithCardsInput>> {
+  const body = await readObject(req);
+  if (!body.ok) return body;
+  const read = fieldsOf(body.input);
   if (!read.ok) return read;
   const { version, releaseDate, description = null } = read.input;
   if (version === undefined || releaseDate === undefined) {
     return refuse('A release needs a `version` and a `releaseDate`.');
   }
-  return { ok: true, input: { version, releaseDate, description } };
+  const { cardIds = [], confirmedCardIds = [] } = body.input;
+  if (!isIds(cardIds)) return refuse('`cardIds` must be a list of card ids.');
+  if (!isIds(confirmedCardIds)) return refuse('`confirmedCardIds` must be a list of card ids.');
+  return {
+    ok: true,
+    input: { version, releaseDate, description, cardIds, confirmedCardIds },
+  };
 }

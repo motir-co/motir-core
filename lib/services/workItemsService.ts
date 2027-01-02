@@ -57,6 +57,7 @@ import { dispatchRunService } from '@/lib/services/dispatchRunService';
 import { estimationService } from '@/lib/services/estimationService';
 import { workItemComponentRepository } from '@/lib/repositories/workItemComponentRepository';
 import { customFieldDefinitionRepository } from '@/lib/repositories/customFieldDefinitionRepository';
+import { workflowsRepository } from '@/lib/repositories/workflowsRepository';
 import { workItemRevisionRepository } from '@/lib/repositories/workItemRevisionRepository';
 import { userRepository } from '@/lib/repositories/userRepository';
 import { githubPullRequestReviewRepository } from '@/lib/repositories/githubPullRequestReviewRepository';
@@ -8362,7 +8363,7 @@ export const workItemsService = {
    * The picker's candidate read (`GET /api/work-items/mention-search`): the same
    * gated, scoped {@link quickSearch} rows, each with its type and its assignee's
    * display — resolved in ONE batched member read (none when nothing is
-   * assigned), so a card inserted this session draws all five facts before the
+   * assigned) — and its status's category, as its own project defines it, so a card inserted this session draws all five facts before the
    * page is read again. Its own DTO, not a widened summary (see
    * {@link WorkItemMentionCandidateDto}).
    */
@@ -8373,9 +8374,21 @@ export const workItemsService = {
   ): Promise<WorkItemMentionCandidateDto[]> {
     const rows = await this.quickSearchRows(query, ctx, opts);
     const assignees = await userRepository.findByIds(distinctAssigneeIds(rows));
+    const projectIds = [...new Set(rows.map((row) => row.projectId))];
+    const statuses =
+      projectIds.length === 0
+        ? []
+        : await withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
+            workflowsRepository.findStatusesByProjects(projectIds, ctx.workspaceId, tx),
+          );
     return rows.map((row) => {
       const member = assignees.find((u) => u.id === row.assigneeId);
-      return toWorkItemMentionCandidateDto(row, member ? toWorkItemRefAssigneeDto(member) : null);
+      const status = statuses.find((s) => s.projectId === row.projectId && s.key === row.status);
+      return toWorkItemMentionCandidateDto(
+        row,
+        status?.category ?? null,
+        member ? toWorkItemRefAssigneeDto(member) : null,
+      );
     });
   },
 

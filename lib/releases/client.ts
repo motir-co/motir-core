@@ -1,4 +1,10 @@
-import type { CreateReleaseInput, ProjectReleaseDto, UpdateReleaseInput } from '@/lib/dto/releases';
+import type {
+  CreateReleaseInput,
+  CreateReleaseWithCardsInput,
+  ProjectReleaseDto,
+  UpdateReleaseInput,
+} from '@/lib/dto/releases';
+import { cardRefusalOf, type CardReleaseRefusal } from '@/lib/releases/cardReleaseClient';
 
 // The Releases page's thin client over the project's releases routes (Story MOTIR-7138 ·
 // MOTIR-13855). Browser-safe: it imports types only. Each call answers a result rather
@@ -8,6 +14,8 @@ import type { CreateReleaseInput, ProjectReleaseDto, UpdateReleaseInput } from '
 export type ReleaseRefusal =
   | { kind: 'versionTaken'; version: string }
   | { kind: 'released' }
+  /** About the cards a create brings along (MOTIR-13916). */
+  | Extract<CardReleaseRefusal, { kind: 'notOpen' | 'cardDone' | 'moveUnconfirmed' | 'cardGone' }>
   /** A typed refusal the room has no sentence for: the same attempt is refused again. */
   | { kind: 'refused' }
   /** Nothing answered, or the server failed: a second attempt could succeed. */
@@ -24,7 +32,16 @@ async function refusalOf(res: Response): Promise<ReleaseRefusal> {
     return { kind: 'versionTaken', version: body.version };
   }
   if (body.code === 'RELEASE_ALREADY_RELEASED') return { kind: 'released' };
-  return { kind: 'refused' };
+  const about = cardRefusalOf(res, body);
+  switch (about.kind) {
+    case 'notOpen':
+    case 'cardDone':
+    case 'moveUnconfirmed':
+    case 'cardGone':
+      return about;
+    default:
+      return { kind: 'refused' };
+  }
 }
 
 async function call<T>(
@@ -57,7 +74,7 @@ export const releasesClient = {
     if (!result.ok) return result;
     return Array.isArray(result.data?.releases) ? { ok: true, data: result.data.releases } : FAILED;
   },
-  create: (projectKey: string, input: CreateReleaseInput) =>
+  create: (projectKey: string, input: CreateReleaseInput | CreateReleaseWithCardsInput) =>
     call<ProjectReleaseDto>(projectKey, '', 'POST', input),
   update: (projectKey: string, releaseId: string, input: UpdateReleaseInput) =>
     call<ProjectReleaseDto>(projectKey, at(releaseId), 'PATCH', input),

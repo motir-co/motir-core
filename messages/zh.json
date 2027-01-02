@@ -20425,7 +20425,27 @@
       "saveFailed": "无法保存发布。未做任何更改。",
       "retry": "重试",
       "requiredVersion": "请为此发布填写版本。",
-      "requiredDate": "请选择发布日期。"
+      "requiredDate": "请选择发布日期。",
+      "work": {
+        "label": "此发布中的工作项",
+        "optional": "可选",
+        "note": "工作项的子项会一并加入。保存之前，您可以看到每个工作项会发生什么。",
+        "search": "按编号或标题查找工作项",
+        "start": "输入编号或标题中的词语。",
+        "searching": "正在搜索…",
+        "noMatch": "没有与“{query}”匹配的工作项。",
+        "searchFailed": "无法搜索工作项。",
+        "done": "已完成，因此无法添加",
+        "chosen": "已选择",
+        "chosenCount": "{count, plural, other {已选择 # 个工作项}}",
+        "remove": "移除 {key}",
+        "past": "日期已过的发布不接受工作项。",
+        "pastNext": "日期已过的发布不接受工作项。下一个开放的发布是 {next}，日期为 {date}。",
+        "pastNone": "日期已过的发布不接受工作项，并且没有其他开放的发布。",
+        "pastFix": "要保存，请选择更晚的日期，或移除这些工作项。",
+        "refusedDone": "此工作项已完成，因此无法添加。请移除它以创建发布。",
+        "refusedGone": "此工作项已不存在。请移除它以创建发布。"
+      }
     },
     "delete": {
       "action": "删除",

@@ -28,12 +28,11 @@ export function releaseErrorResponse(err: unknown): NextResponse | null {
   const refuse = (error: Error & { code: string }, status: number, more: object = {}) =>
     NextResponse.json({ error: error.message, code: error.code, ...more }, { status });
 
-  if (
-    err instanceof ProjectNotLiveError ||
-    err instanceof ReleaseNotFoundError ||
-    err instanceof WorkItemNotFoundError
-  ) {
+  if (err instanceof ProjectNotLiveError || err instanceof ReleaseNotFoundError) {
     return refuse(err, 404);
+  }
+  if (err instanceof WorkItemNotFoundError) {
+    return refuse(err, 404, { cardId: err.idOrIdentifier });
   }
   if (err instanceof ReleaseAlreadyReleasedError) return refuse(err, 409);
   if (err instanceof ReleaseVersionTakenError) return refuse(err, 409, { version: err.version });

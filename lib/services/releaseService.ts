@@ -74,7 +74,7 @@ export async function assertLive(projectId: string, key: string, tx: Prisma.Tran
 async function write<T>(
   at: Keyed,
   run: (projectId: string, tx: Prisma.TransactionClient) => Promise<T>,
-  budget?: TransactionBudget,
+  { tx: given, budget }: { tx?: Prisma.TransactionClient; budget?: TransactionBudget } = {},
 ): Promise<T> {
   const body = async (tx: Prisma.TransactionClient) => {
     const projectId = await browsableProjectId(at, tx);
@@ -83,7 +83,7 @@ async function write<T>(
     await projectAccessService.assertCanManage(projectId, at.ctx, tx);
     return run(projectId, tx);
   };
-  return withWorkspaceContext(at.ctx, body, budget);
+  return given ? body(given) : withWorkspaceContext(at.ctx, body, budget);
 }
 
 /** The release an edit or a delete may still change. */
@@ -148,11 +148,12 @@ export const releaseService = {
     return [...planned, ...released].map(toProjectReleaseDto);
   },
 
-  async createRelease({
-    input,
-    ...at
-  }: Keyed & { input: CreateReleaseInput }): Promise<ProjectReleaseDto> {
-    return write(at, async (projectId, tx) => {
+  /** With a caller's `tx`, which must come from `withWorkspaceContext` with the same `ctx`. */
+  async createRelease(
+    { input, ...at }: Keyed & { input: CreateReleaseInput },
+    tx?: Prisma.TransactionClient,
+  ): Promise<ProjectReleaseDto> {
+    const create = async (projectId: string, tx: Prisma.TransactionClient) => {
       const version = versionOf(input.version);
       const releaseDate = releaseDateOf(input.releaseDate);
       const row = await claimingVersion(version, () =>
@@ -168,7 +169,8 @@ export const releaseService = {
         ),
       );
       return toProjectReleaseDto(row);
-    });
+    };
+    return write(at, create, { tx });
   },
 
   /** A field left out keeps its stored value, and a null description clears it. */
@@ -208,7 +210,7 @@ export const releaseService = {
         await clearReleaseOfItsCards(release, at.ctx, tx);
         await releaseRepository.delete(releaseId, projectId, workspaceId, tx);
       },
-      RELEASE_SAVE_BUDGET,
+      { budget: RELEASE_SAVE_BUDGET },
     );
   },
 };

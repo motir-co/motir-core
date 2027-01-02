@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { User, WorkItem } from '@/generated/prisma/client';
+import type { User, WorkflowStatus, WorkItem } from '@/generated/prisma/client';
+import { workflowsRepository } from '@/lib/repositories/workflowsRepository';
 import { userRepository } from '@/lib/repositories/userRepository';
 import { workItemsService } from '@/lib/services/workItemsService';
 import {
@@ -39,11 +40,17 @@ describe('searchMentionCandidates', () => {
     const find = vi
       .spyOn(userRepository, 'findByIds')
       .mockResolvedValue([{ id: 'u9', name: 'Ada', image: null } as User]);
+    const statuses = vi.spyOn(workflowsRepository, 'findStatusesByProjects').mockResolvedValue([
+      { projectId: 'p2', key: 'in_progress', category: 'done' },
+      { projectId: 'p1', key: 'in_progress', category: 'in_progress' },
+    ] as WorkflowStatus[]);
 
     const out = await workItemsService.searchMentionCandidates('title', ctx, { limit: 8 });
 
     expect(find).toHaveBeenCalledTimes(1);
     expect(find).toHaveBeenCalledWith(['u9']);
+    expect(statuses).toHaveBeenCalledTimes(1);
+    expect(statuses.mock.calls[0]!.slice(0, 2)).toEqual([['p1'], 'ws1']);
     expect(out).toEqual([
       {
         id: 'a',
@@ -51,6 +58,7 @@ describe('searchMentionCandidates', () => {
         title: 'Title a',
         kind: 'task',
         status: 'in_progress',
+        statusCategory: 'in_progress',
         type: 'code',
         assignee: { id: 'u9', name: 'Ada', image: null },
       },
@@ -83,7 +91,10 @@ describe('the mappers', () => {
   it('never replaces a missing type or assignee with a default', () => {
     const r = row('z', { type: null });
     expect(toWorkItemRefSummaryDto(r, null, null)).toMatchObject({ type: null, assignee: null });
-    expect(toWorkItemMentionCandidateDto(r, null)).toMatchObject({ type: null, assignee: null });
+    expect(toWorkItemMentionCandidateDto(r, null, null)).toMatchObject({
+      type: null,
+      assignee: null,
+    });
   });
 
   it('maps a stored avatar key like the archived-by display, and a null one to null', () => {

@@ -62,5 +62,12 @@ export interface CreateReleaseInput {
   description: string | null;
 }
 
+/** A create that brings existing cards into the release, in the same save. */
+export interface CreateReleaseWithCardsInput extends CreateReleaseInput {
+  cardIds: string[];
+  /** The cards the person was told would go back to To Do. */
+  confirmedCardIds: string[];
+}
+
 /** What an edit sends: a field left out keeps its stored value. */
 export type UpdateReleaseInput = Partial<CreateReleaseInput>;

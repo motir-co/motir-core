@@ -20431,7 +20431,27 @@
       "saveFailed": "Couldn't save the release. Nothing was changed.",
       "retry": "Try again",
       "requiredVersion": "Give this release a version.",
-      "requiredDate": "Choose the release date."
+      "requiredDate": "Choose the release date.",
+      "work": {
+        "label": "Items in this release",
+        "optional": "Optional",
+        "note": "The children of an item come with it. You see what happens to each item before anything is saved.",
+        "search": "Find an item by key or title",
+        "start": "Type a key, or words from a title.",
+        "searching": "Searching…",
+        "noMatch": "No item matches “{query}”.",
+        "searchFailed": "Couldn't search the items.",
+        "done": "Done, so it can't be added",
+        "chosen": "Chosen",
+        "chosenCount": "{count, plural, one {# item chosen} other {# items chosen}}",
+        "remove": "Take {key} out",
+        "past": "A release with a past date takes no items.",
+        "pastNext": "A release with a past date takes no items. The next open release is {next}, on {date}.",
+        "pastNone": "A release with a past date takes no items, and no other release is open.",
+        "pastFix": "To save, choose a later date or take the items out.",
+        "refusedDone": "This item is done, so it can't be added. Take it out to create the release.",
+        "refusedGone": "This item no longer exists. Take it out to create the release."
+      }
     },
     "delete": {
       "action": "Delete",

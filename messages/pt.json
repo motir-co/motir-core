@@ -20434,7 +20434,27 @@
       "saveFailed": "Não foi possível salvar a versão. Nada foi alterado.",
       "retry": "Tentar novamente",
       "requiredVersion": "Dê um número a esta versão.",
-      "requiredDate": "Escolha a data da versão."
+      "requiredDate": "Escolha a data da versão.",
+      "work": {
+        "label": "Itens desta versão",
+        "optional": "Opcional",
+        "note": "Os itens filhos de um item vão junto com ele. Você vê o que acontece com cada item antes que algo seja salvo.",
+        "search": "Encontrar um item pela chave ou pelo título",
+        "start": "Digite uma chave ou palavras de um título.",
+        "searching": "Pesquisando…",
+        "noMatch": "Nenhum item corresponde a “{query}”.",
+        "searchFailed": "Não foi possível pesquisar os itens.",
+        "done": "Concluído, então não pode ser adicionado",
+        "chosen": "Escolhido",
+        "chosenCount": "{count, plural, one {# item escolhido} other {# itens escolhidos}}",
+        "remove": "Retirar {key}",
+        "past": "Uma versão com data passada não aceita itens.",
+        "pastNext": "Uma versão com data passada não aceita itens. A próxima versão aberta é {next}, em {date}.",
+        "pastNone": "Uma versão com data passada não aceita itens, e nenhuma outra versão está aberta.",
+        "pastFix": "Para salvar, escolha uma data posterior ou retire os itens.",
+        "refusedDone": "Este item está concluído, então não pode ser adicionado. Retire-o para criar a versão.",
+        "refusedGone": "Este item não existe mais. Retire-o para criar a versão."
+      }
     },
     "delete": {
       "action": "Excluir",

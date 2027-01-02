@@ -19,6 +19,8 @@ export type CardReleaseRefusal =
   /** Started cards the person was not warned about would go back to To Do. */
   | { kind: 'moveUnconfirmed'; code: 'RELEASE_MOVE_UNCONFIRMED'; review: ReleaseCardsReviewDto }
   | { kind: 'gone'; code: 'RELEASE_NOT_FOUND' }
+  /** A picked card that is not there any more, or never was in this project. */
+  | { kind: 'cardGone'; code: 'WORK_ITEM_NOT_FOUND'; cardId: string }
   /** Any other typed refusal: the same attempt is refused again. */
   | { kind: 'refused'; code: string }
   /** Nothing answered, or the server failed: a second attempt could succeed. */
@@ -45,8 +47,11 @@ export interface SaveCardReleaseInput {
 
 const FAILED: CardReleaseResult = { ok: false, refusal: { kind: 'failed' } };
 
-async function refusalOf(res: Response): Promise<CardReleaseRefusal> {
-  const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+/** What a refused answer says about the cards or their release. */
+export function cardRefusalOf(
+  res: Response,
+  body: Record<string, unknown> | null,
+): CardReleaseRefusal {
   const code = body?.code;
   if (typeof code !== 'string' || res.status >= 500) return { kind: 'failed' };
   switch (code) {
@@ -66,6 +71,8 @@ async function refusalOf(res: Response): Promise<CardReleaseRefusal> {
       return { kind: 'moveUnconfirmed', code, review: body!.review as ReleaseCardsReviewDto };
     case 'RELEASE_NOT_FOUND':
       return { kind: 'gone', code };
+    case 'WORK_ITEM_NOT_FOUND':
+      return { kind: 'cardGone', code, cardId: String(body!.cardId) };
     default:
       return { kind: 'refused', code };
   }
@@ -81,7 +88,10 @@ async function post(projectKey: string, path: string, body: object): Promise<Car
         body: JSON.stringify(body),
       },
     );
-    if (!res.ok) return { ok: false, refusal: await refusalOf(res) };
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+      return { ok: false, refusal: cardRefusalOf(res, body) };
+    }
     return { ok: true, data: (await res.json()) as ReleaseCardsReviewDto };
   } catch {
     return FAILED;

@@ -75,7 +75,14 @@ const field = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
 const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
 const rows = () => screen.findAllByTestId('release-row');
 async function page(canChange = true) {
-  const view = renderWithIntl(<ReleasesPageView projectKey="APP" canChange={canChange} />);
+  const view = renderWithIntl(
+    <ReleasesPageView
+      projectKey="APP"
+      projectId="project-a"
+      canChange={canChange}
+      canEditCards={false}
+    />,
+  );
   await act(async () => {});
   return view;
 }
@@ -185,7 +192,7 @@ describe('the list', () => {
     const slow = held<ReleaseResult<ProjectReleaseDto[]>>();
     api.list.mockReturnValueOnce(slow.promise);
     const view = await page();
-    view.rerender(<ReleasesPageView projectKey="OTHER" canChange />);
+    view.rerender(<ReleasesPageView projectKey="OTHER" projectId="other" canChange canEditCards />);
     await rows();
     await slow.settle(ok([]));
     expect(await rows()).toHaveLength(2);

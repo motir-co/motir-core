@@ -20434,7 +20434,27 @@
       "saveFailed": "De release opslaan is mislukt. Er is niets gewijzigd.",
       "retry": "Opnieuw proberen",
       "requiredVersion": "Geef deze release een versie.",
-      "requiredDate": "Kies de releasedatum."
+      "requiredDate": "Kies de releasedatum.",
+      "work": {
+        "label": "Items in deze release",
+        "optional": "Optioneel",
+        "note": "De onderliggende items van een item komen mee. Je ziet wat er met elk item gebeurt voordat er iets wordt opgeslagen.",
+        "search": "Een item zoeken op sleutel of titel",
+        "start": "Typ een sleutel, of woorden uit een titel.",
+        "searching": "Zoeken…",
+        "noMatch": "Geen item komt overeen met ‘{query}’.",
+        "searchFailed": "De items doorzoeken is mislukt.",
+        "done": "Klaar, dus kan niet worden toegevoegd",
+        "chosen": "Gekozen",
+        "chosenCount": "{count, plural, one {# item gekozen} other {# items gekozen}}",
+        "remove": "{key} eruit halen",
+        "past": "Een release met een datum in het verleden neemt geen items op.",
+        "pastNext": "Een release met een datum in het verleden neemt geen items op. De volgende open release is {next}, op {date}.",
+        "pastNone": "Een release met een datum in het verleden neemt geen items op, en er is geen andere release open.",
+        "pastFix": "Kies om op te slaan een latere datum of haal de items eruit.",
+        "refusedDone": "Dit item is klaar, dus kan het niet worden toegevoegd. Haal het eruit om de release aan te maken.",
+        "refusedGone": "Dit item bestaat niet meer. Haal het eruit om de release aan te maken."
+      }
     },
     "delete": {
       "action": "Verwijderen",

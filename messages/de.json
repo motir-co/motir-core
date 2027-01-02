@@ -20434,7 +20434,27 @@
       "saveFailed": "Das Release konnte nicht gespeichert werden. Es wurde nichts geändert.",
       "retry": "Erneut versuchen",
       "requiredVersion": "Geben Sie diesem Release eine Version.",
-      "requiredDate": "Wählen Sie das Release-Datum."
+      "requiredDate": "Wählen Sie das Release-Datum.",
+      "work": {
+        "label": "Elemente in diesem Release",
+        "optional": "Optional",
+        "note": "Die untergeordneten Elemente eines Elements kommen mit. Sie sehen, was mit jedem Element geschieht, bevor etwas gespeichert wird.",
+        "search": "Element nach Schlüssel oder Titel suchen",
+        "start": "Geben Sie einen Schlüssel oder Wörter aus einem Titel ein.",
+        "searching": "Suche läuft…",
+        "noMatch": "Kein Element passt zu „{query}“.",
+        "searchFailed": "Die Elemente konnten nicht durchsucht werden.",
+        "done": "Erledigt und kann daher nicht hinzugefügt werden",
+        "chosen": "Ausgewählt",
+        "chosenCount": "{count, plural, one {# Element ausgewählt} other {# Elemente ausgewählt}}",
+        "remove": "{key} herausnehmen",
+        "past": "Ein Release mit vergangenem Datum nimmt keine Elemente auf.",
+        "pastNext": "Ein Release mit vergangenem Datum nimmt keine Elemente auf. Das nächste offene Release ist {next} am {date}.",
+        "pastNone": "Ein Release mit vergangenem Datum nimmt keine Elemente auf, und kein anderes Release ist offen.",
+        "pastFix": "Wählen Sie zum Speichern ein späteres Datum oder nehmen Sie die Elemente heraus.",
+        "refusedDone": "Dieses Element ist erledigt und kann daher nicht hinzugefügt werden. Nehmen Sie es heraus, um das Release zu erstellen.",
+        "refusedGone": "Dieses Element existiert nicht mehr. Nehmen Sie es heraus, um das Release zu erstellen."
+      }
     },
     "delete": {
       "action": "Löschen",

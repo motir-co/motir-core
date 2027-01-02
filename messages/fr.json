@@ -20434,7 +20434,27 @@
       "saveFailed": "Impossible d’enregistrer la version. Rien n’a été modifié.",
       "retry": "Réessayer",
       "requiredVersion": "Donnez un numéro à cette version.",
-      "requiredDate": "Choisissez la date de la version."
+      "requiredDate": "Choisissez la date de la version.",
+      "work": {
+        "label": "Éléments de cette version",
+        "optional": "Facultatif",
+        "note": "Les éléments enfants d’un élément l’accompagnent. Vous voyez ce qui arrive à chaque élément avant tout enregistrement.",
+        "search": "Rechercher un élément par clé ou titre",
+        "start": "Saisissez une clé, ou des mots d’un titre.",
+        "searching": "Recherche…",
+        "noMatch": "Aucun élément ne correspond à « {query} ».",
+        "searchFailed": "Impossible de rechercher les éléments.",
+        "done": "Terminé, donc impossible à ajouter",
+        "chosen": "Choisi",
+        "chosenCount": "{count, plural, one {# élément choisi} other {# éléments choisis}}",
+        "remove": "Retirer {key}",
+        "past": "Une version dont la date est passée n’accepte pas d’éléments.",
+        "pastNext": "Une version dont la date est passée n’accepte pas d’éléments. La prochaine version ouverte est {next}, le {date}.",
+        "pastNone": "Une version dont la date est passée n’accepte pas d’éléments, et aucune autre version n’est ouverte.",
+        "pastFix": "Pour enregistrer, choisissez une date ultérieure ou retirez les éléments.",
+        "refusedDone": "Cet élément est terminé, il ne peut donc pas être ajouté. Retirez-le pour créer la version.",
+        "refusedGone": "Cet élément n’existe plus. Retirez-le pour créer la version."
+      }
     },
     "delete": {
       "action": "Supprimer",

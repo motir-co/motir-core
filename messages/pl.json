@@ -20434,7 +20434,27 @@
       "saveFailed": "Nie udało się zapisać wydania. Nic nie zostało zmienione.",
       "retry": "Spróbuj ponownie",
       "requiredVersion": "Podaj wersję tego wydania.",
-      "requiredDate": "Wybierz datę wydania."
+      "requiredDate": "Wybierz datę wydania.",
+      "work": {
+        "label": "Elementy w tym wydaniu",
+        "optional": "Opcjonalnie",
+        "note": "Elementy podrzędne są dodawane razem z elementem. Zanim cokolwiek zostanie zapisane, zobaczysz, co stanie się z każdym elementem.",
+        "search": "Znajdź element według klucza lub tytułu",
+        "start": "Wpisz klucz lub słowa z tytułu.",
+        "searching": "Wyszukiwanie…",
+        "noMatch": "Żaden element nie pasuje do „{query}”.",
+        "searchFailed": "Nie udało się wyszukać elementów.",
+        "done": "Ukończony, więc nie można go dodać",
+        "chosen": "Wybrano",
+        "chosenCount": "{count, plural, one {Wybrano # element} few {Wybrano # elementy} many {Wybrano # elementów} other {Wybrano # elementów}}",
+        "remove": "Usuń {key} z listy",
+        "past": "Wydanie z minioną datą nie przyjmuje elementów.",
+        "pastNext": "Wydanie z minioną datą nie przyjmuje elementów. Następne otwarte wydanie to {next}, {date}.",
+        "pastNone": "Wydanie z minioną datą nie przyjmuje elementów, a żadne inne wydanie nie jest otwarte.",
+        "pastFix": "Aby zapisać, wybierz późniejszą datę lub usuń elementy z listy.",
+        "refusedDone": "Ten element jest ukończony, więc nie można go dodać. Usuń go z listy, aby utworzyć wydanie.",
+        "refusedGone": "Ten element już nie istnieje. Usuń go z listy, aby utworzyć wydanie."
+      }
     },
     "delete": {
       "action": "Usuń",

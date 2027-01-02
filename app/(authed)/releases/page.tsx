@@ -39,7 +39,9 @@ export default async function ReleasesPage() {
       // Keyed, so a change of the active project never leaves the last one's releases up.
       key={ctx.project.id}
       projectKey={ctx.project.identifier}
+      projectId={ctx.project.id}
       canChange={held.has('project:administer')}
+      canEditCards={held.has('work_item:edit')}
     />
   );
 }

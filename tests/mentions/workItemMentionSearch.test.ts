@@ -46,13 +46,14 @@ describe('searchWorkItemMentions', () => {
   });
 
   it('carries the status category a page chip draws its dot from', () => {
-    const row = (status: string) =>
+    const row = (status: string, statusCategory: 'todo' | 'done' | null = null) =>
       toWorkItemMentionCandidate({
         id: 'ck1',
         identifier: 'MOTIR-1',
         title: 'T',
         kind: 'task',
         status,
+        statusCategory,
         type: null,
         assignee: null,
       }).status;
@@ -64,6 +65,9 @@ describe('searchWorkItemMentions', () => {
     expect(row('blocked')).toMatchObject({ tone: 'warning', category: 'todo' });
     expect(row('cancelled')).toMatchObject({ tone: 'neutral', category: 'done' });
     expect(row('my_status')).toEqual({ label: 'My Status', tone: 'neutral' });
+    // The project's own category for its status, which only the server knows.
+    expect(row('shipped', 'done')).toMatchObject({ tone: 'neutral', category: 'done' });
+    expect(row('in_progress', 'done')).toMatchObject({ category: 'done' });
     expect(row('')).toBeNull();
   });
 });

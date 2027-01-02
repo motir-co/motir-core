@@ -424,6 +424,8 @@ export interface WorkItemMentionCandidateDto {
   title: string;
   kind: WorkItemKindDto;
   status: string;
+  /** The category the item's project gives its status; null when the status is gone. */
+  statusCategory: StatusCategoryDto | null;
   type: WorkItemTypeDto | null;
   assignee: WorkItemRefAssigneeDto | null;
 }
