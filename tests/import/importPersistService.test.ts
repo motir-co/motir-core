@@ -361,7 +361,7 @@ describe('importPersistService.runImport', () => {
 
   // MOTIR-13865: the run reads a page's errors by the preview's rule, so nothing
   // the preview called importable comes back as a failure.
-  it('fails only the issue the source could not give; a note on one that arrived is a warning', async () => {
+  it('fails only the issue the source could not give; a note on one that arrived is not a failure', async () => {
     const fx = await makeWorkItemFixture();
     const importId = await makeDraftImport(fx);
     const connector = fakeConnector(
@@ -390,7 +390,7 @@ describe('importPersistService.runImport', () => {
       ['GONE', 'map failed'],
       ['(unknown)', 'no id at all'],
     ]);
-    expect(items[0]!.warnings).toContain('comments unavailable');
+    expect(items.map((e) => e.notes)).toEqual([['comments unavailable'], undefined, undefined]);
   });
 
   it('is the SAME engine as the preview — preview classifies CREATE, the run persists, a re-preview classifies SKIP', async () => {

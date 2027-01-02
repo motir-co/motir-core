@@ -76,6 +76,9 @@ export type ImportRunProgress =
       /** The work item's identifier (e.g. `MOTIR-42`) on create/update, else null. */
       workItemKey: string | null;
       warnings: string[];
+      /** What the source could not give of this issue, which did arrive. Not a
+       *  failure; the finished run names these issues. */
+      notes?: string[];
       /** Set when this issue FAILED to persist (counted in `failed`). */
       error?: string;
     }
@@ -167,8 +170,7 @@ export const importPersistService = {
           counts,
         );
         const issueNotes = notes.get(issue.externalId);
-        if (issueNotes && progress.type === 'item') progress.warnings.push(...issueNotes);
-        yield progress;
+        yield issueNotes ? { ...progress, notes: issueNotes } : progress;
         if (++processed % COUNTS_FLUSH_EVERY === 0)
           await flushCounts(importId, ctx.workspaceId, counts);
       }
@@ -245,7 +247,7 @@ async function persistOnePass1(
   resolved: Map<string, ResolvedRef>,
   pending: PendingEdge[],
   counts: ImportRunCounts,
-): Promise<ImportRunProgress> {
+): Promise<Extract<ImportRunProgress, { type: 'item' }>> {
   const { source, mapping, ctx, svcCtx, importId } = env;
   try {
     // The SHARED classifier — the exact call the dry-run preview makes.

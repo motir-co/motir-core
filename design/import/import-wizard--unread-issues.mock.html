@@ -2,7 +2,8 @@
 <!--
   DELTA MOCK. AMENDS Panel 7 (Preview) of design/import/import-wizard--vibe-layout.mock.html and
   Panel 3 of design/import/import-wizard.mock.html, composing the failed-rows table that mock's
-  Panel 5D already draws. Rendered from the shipped PreviewStep, each panel light and dark.
+  Panel 5D already draws, and the finished run (Panel 4). Rendered from the shipped PreviewStep
+  and RunStep, each panel light and dark.
   Spec: design-notes.md, the section on issues that could not be read (MOTIR-13865).
 -->
 <html
@@ -15,7 +16,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Import preview — issues that could not be read (MOTIR-13865 · delta)</title>
+    <title>
+      Import — issues that could not be read, or arrived incomplete (MOTIR-13865 · delta)
+    </title>
     <style>
       /*! tailwindcss v4.3.0 | MIT License | https://tailwindcss.com */
       @layer properties;
@@ -343,11 +346,22 @@
           width: calc(var(--spacing) * 4);
           height: calc(var(--spacing) * 4);
         }
+        .size-6 {
+          width: calc(var(--spacing) * 6);
+          height: calc(var(--spacing) * 6);
+        }
+        .size-14 {
+          width: calc(var(--spacing) * 14);
+          height: calc(var(--spacing) * 14);
+        }
         .h-\(--height-btn-md\) {
           height: var(--height-btn-md);
         }
         .w-full {
           width: 100%;
+        }
+        .max-w-\[36rem\] {
+          max-width: 36rem;
         }
         .min-w-0 {
           min-width: calc(var(--spacing) * 0);
@@ -385,6 +399,9 @@
         .gap-3 {
           gap: calc(var(--spacing) * 3);
         }
+        .gap-4 {
+          gap: calc(var(--spacing) * 4);
+        }
         .gap-6 {
           gap: calc(var(--spacing) * 6);
         }
@@ -402,6 +419,9 @@
         }
         .rounded-\(--radius-card\) {
           border-radius: var(--radius-card);
+        }
+        .rounded-full {
+          border-radius: calc(infinity * 1px);
         }
         .border {
           border-style: var(--tw-border-style);
@@ -490,8 +510,17 @@
         .py-4 {
           padding-block: calc(var(--spacing) * 4);
         }
+        .py-8 {
+          padding-block: calc(var(--spacing) * 8);
+        }
+        .pt-2 {
+          padding-top: calc(var(--spacing) * 2);
+        }
         .pt-4 {
           padding-top: calc(var(--spacing) * 4);
+        }
+        .text-center {
+          text-align: center;
         }
         .text-left {
           text-align: left;
@@ -551,6 +580,9 @@
         }
         .text-\(--el-cta-warm-text\) {
           color: var(--el-cta-warm-text);
+        }
+        .text-\(--el-success\) {
+          color: var(--el-success);
         }
         .text-\(--el-text\) {
           color: var(--el-text);
@@ -6246,7 +6278,7 @@
   <body class="bg-(--el-page-bg) text-(--el-text) font-sans antialiased">
     <main class="mx-auto flex w-full flex-col gap-8 p-8">
       <h1 class="font-sans text-2xl font-semibold text-(--el-text)">
-        Import preview — issues that could not be read (MOTIR-13865 · delta)
+        Import — issues that could not be read, or arrived incomplete (MOTIR-13865 · delta)
       </h1>
       <section
         class="flex flex-col gap-3"
@@ -6317,9 +6349,9 @@
                     <span class="font-medium">1 warning</span> They will still import. Review the
                     flagged rows below.
                   </div>
-                  <section aria-labelledby="_r_0_" class="flex flex-col gap-3">
+                  <section aria-labelledby="_r_0_" class="flex w-full flex-col gap-3 text-left">
                     <div
-                      class="rounded-(--radius-card) bg-(--el-tint-rose) p-(--spacing-card-padding-12) text-sm text-(--el-text-strong)"
+                      class="rounded-(--radius-card) p-(--spacing-card-padding-12) text-sm text-(--el-text-strong) bg-(--el-tint-rose)"
                     >
                       <h3 id="_r_0_" class="font-medium">3 issues could not be read</h3>
                       <p>
@@ -6632,9 +6664,9 @@
                     <span class="font-medium">1 warning</span> They will still import. Review the
                     flagged rows below.
                   </div>
-                  <section aria-labelledby="_r_0_" class="flex flex-col gap-3">
+                  <section aria-labelledby="_r_0_" class="flex w-full flex-col gap-3 text-left">
                     <div
-                      class="rounded-(--radius-card) bg-(--el-tint-rose) p-(--spacing-card-padding-12) text-sm text-(--el-text-strong)"
+                      class="rounded-(--radius-card) p-(--spacing-card-padding-12) text-sm text-(--el-text-strong) bg-(--el-tint-rose)"
                     >
                       <h3 id="_r_0_" class="font-medium">3 issues could not be read</h3>
                       <p>
@@ -6955,9 +6987,9 @@
                       ><span class="text-xs text-(--el-text-secondary)">unchanged / no id</span>
                     </div>
                   </div>
-                  <section aria-labelledby="_r_1_" class="flex flex-col gap-3">
+                  <section aria-labelledby="_r_1_" class="flex w-full flex-col gap-3 text-left">
                     <div
-                      class="rounded-(--radius-card) bg-(--el-tint-rose) p-(--spacing-card-padding-12) text-sm text-(--el-text-strong)"
+                      class="rounded-(--radius-card) p-(--spacing-card-padding-12) text-sm text-(--el-text-strong) bg-(--el-tint-rose)"
                     >
                       <h3 id="_r_1_" class="font-medium">1 issue could not be read</h3>
                       <p>
@@ -7107,9 +7139,9 @@
                       ><span class="text-xs text-(--el-text-secondary)">unchanged / no id</span>
                     </div>
                   </div>
-                  <section aria-labelledby="_r_1_" class="flex flex-col gap-3">
+                  <section aria-labelledby="_r_1_" class="flex w-full flex-col gap-3 text-left">
                     <div
-                      class="rounded-(--radius-card) bg-(--el-tint-rose) p-(--spacing-card-padding-12) text-sm text-(--el-text-strong)"
+                      class="rounded-(--radius-card) p-(--spacing-card-padding-12) text-sm text-(--el-text-strong) bg-(--el-tint-rose)"
                     >
                       <h3 id="_r_1_" class="font-medium">1 issue could not be read</h3>
                       <p>
@@ -7206,6 +7238,259 @@
                       <span>Confirm &amp; import 0 issues</span>
                     </button>
                   </footer>
+                </section>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section
+        class="flex flex-col gap-3"
+        aria-label="C · THE RUN FINISHED, and some issues arrived incomplete. They were imported and are not failures; the finished screen names each one and what the source left out. The same section appears under a partial failure."
+      >
+        <h2 class="font-mono text-xs uppercase tracking-wide text-(--el-text-secondary)">
+          C · THE RUN FINISHED, and some issues arrived incomplete. They were imported and are not
+          failures; the finished screen names each one and what the source left out. The same
+          section appears under a partial failure.
+        </h2>
+        <div
+          class="rounded-(--radius-card) border border-(--el-border) bg-(--el-page-bg) p-(--spacing-card-padding)"
+        >
+          <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+            <div
+              data-theme="light"
+              class="flex min-w-0 flex-col gap-3 bg-(--el-page-bg) px-4 py-4 text-(--el-text)"
+            >
+              <p
+                class="font-sans text-xs font-semibold uppercase tracking-wide text-(--el-text-secondary)"
+              >
+                Light
+              </p>
+              <div>
+                <section class="flex flex-col items-center gap-4 py-8 text-center">
+                  <span
+                    class="flex size-14 items-center justify-center rounded-full bg-(--el-tint-mint)"
+                    ><svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="24"
+                      height="24"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      class="lucide lucide-circle-check size-6 text-(--el-success)"
+                      aria-hidden="true"
+                    >
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <path d="m9 12 2 2 4-4"></path></svg
+                  ></span>
+                  <div class="flex flex-col gap-1">
+                    <h2 class="text-base font-semibold text-(--el-text-strong)">
+                      Imported 3 issues into Payments
+                    </h2>
+                    <p class="max-w-[36rem] text-sm text-(--el-text-muted)">
+                      2 created, 1 updated, 0 skipped.
+                    </p>
+                  </div>
+                  <p role="status" aria-live="polite" class="text-sm text-(--el-text)">
+                    2 created · 1 updated · 0 failed
+                  </p>
+                  <section aria-labelledby="_r_2_" class="flex w-full flex-col gap-3 text-left">
+                    <div
+                      class="rounded-(--radius-card) p-(--spacing-card-padding-12) text-sm text-(--el-text-strong) bg-(--el-tint-peach)"
+                    >
+                      <h3 id="_r_2_" class="font-medium">2 issues arrived incomplete</h3>
+                      <p>
+                        The source could not give everything. Compare these issues with the source
+                        and add what is missing in Motir.
+                      </p>
+                    </div>
+                    <div
+                      class="overflow-x-auto rounded-(--radius-card) border border-(--el-border)"
+                    >
+                      <table aria-labelledby="_r_2_" class="w-full text-sm">
+                        <thead>
+                          <tr
+                            class="border-b border-(--el-border) text-left text-xs uppercase tracking-wide text-(--el-text-secondary)"
+                          >
+                            <th
+                              scope="col"
+                              class="px-(--spacing-control-x-12) py-(--spacing-control-y-8) align-top font-medium"
+                            >
+                              Source ID
+                            </th>
+                            <th
+                              scope="col"
+                              class="px-(--spacing-control-x-12) py-(--spacing-control-y-8) align-top font-medium"
+                            >
+                              Reason
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr class="border-b border-(--el-border-soft) last:border-0">
+                            <td
+                              class="px-(--spacing-control-x-12) py-(--spacing-control-y-8) align-top font-mono text-xs text-(--el-text-secondary)"
+                            >
+                              PAY-1041
+                            </td>
+                            <td
+                              class="px-(--spacing-control-x-12) py-(--spacing-control-y-8) align-top wrap-anywhere text-(--el-text)"
+                            >
+                              row 2: no title — using a placeholder
+                            </td>
+                          </tr>
+                          <tr class="border-b border-(--el-border-soft) last:border-0">
+                            <td
+                              class="px-(--spacing-control-x-12) py-(--spacing-control-y-8) align-top font-mono text-xs text-(--el-text-secondary)"
+                            >
+                              PAY-0980
+                            </td>
+                            <td
+                              class="px-(--spacing-control-x-12) py-(--spacing-control-y-8) align-top wrap-anywhere text-(--el-text)"
+                            >
+                              comments unavailable: source returned 502
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <div class="flex items-center justify-between text-sm text-(--el-text-muted)">
+                      <span>Showing 1–2 of 2</span>
+                    </div>
+                  </section>
+                  <div class="pt-2">
+                    <a href="/backlog"
+                      ><button
+                        type="button"
+                        data-variant="primary"
+                        class="inline-flex items-center justify-center gap-2 font-sans text-sm font-medium leading-none whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 hover:opacity-90 h-(--height-btn-md) px-(--spacing-btn-x) bg-(--el-cta-warm) text-(--el-cta-warm-text)"
+                      >
+                        <span>View imported backlog →</span>
+                      </button></a
+                    >
+                  </div>
+                </section>
+              </div>
+            </div>
+            <div
+              data-theme="dark"
+              data-appearance-scope=""
+              class="flex min-w-0 flex-col gap-3 bg-(--el-page-bg) px-4 py-4 text-(--el-text)"
+            >
+              <p
+                class="font-sans text-xs font-semibold uppercase tracking-wide text-(--el-text-secondary)"
+              >
+                Dark
+              </p>
+              <div>
+                <section class="flex flex-col items-center gap-4 py-8 text-center">
+                  <span
+                    class="flex size-14 items-center justify-center rounded-full bg-(--el-tint-mint)"
+                    ><svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="24"
+                      height="24"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      class="lucide lucide-circle-check size-6 text-(--el-success)"
+                      aria-hidden="true"
+                    >
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <path d="m9 12 2 2 4-4"></path></svg
+                  ></span>
+                  <div class="flex flex-col gap-1">
+                    <h2 class="text-base font-semibold text-(--el-text-strong)">
+                      Imported 3 issues into Payments
+                    </h2>
+                    <p class="max-w-[36rem] text-sm text-(--el-text-muted)">
+                      2 created, 1 updated, 0 skipped.
+                    </p>
+                  </div>
+                  <p role="status" aria-live="polite" class="text-sm text-(--el-text)">
+                    2 created · 1 updated · 0 failed
+                  </p>
+                  <section aria-labelledby="_r_2_" class="flex w-full flex-col gap-3 text-left">
+                    <div
+                      class="rounded-(--radius-card) p-(--spacing-card-padding-12) text-sm text-(--el-text-strong) bg-(--el-tint-peach)"
+                    >
+                      <h3 id="_r_2_" class="font-medium">2 issues arrived incomplete</h3>
+                      <p>
+                        The source could not give everything. Compare these issues with the source
+                        and add what is missing in Motir.
+                      </p>
+                    </div>
+                    <div
+                      class="overflow-x-auto rounded-(--radius-card) border border-(--el-border)"
+                    >
+                      <table aria-labelledby="_r_2_" class="w-full text-sm">
+                        <thead>
+                          <tr
+                            class="border-b border-(--el-border) text-left text-xs uppercase tracking-wide text-(--el-text-secondary)"
+                          >
+                            <th
+                              scope="col"
+                              class="px-(--spacing-control-x-12) py-(--spacing-control-y-8) align-top font-medium"
+                            >
+                              Source ID
+                            </th>
+                            <th
+                              scope="col"
+                              class="px-(--spacing-control-x-12) py-(--spacing-control-y-8) align-top font-medium"
+                            >
+                              Reason
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr class="border-b border-(--el-border-soft) last:border-0">
+                            <td
+                              class="px-(--spacing-control-x-12) py-(--spacing-control-y-8) align-top font-mono text-xs text-(--el-text-secondary)"
+                            >
+                              PAY-1041
+                            </td>
+                            <td
+                              class="px-(--spacing-control-x-12) py-(--spacing-control-y-8) align-top wrap-anywhere text-(--el-text)"
+                            >
+                              row 2: no title — using a placeholder
+                            </td>
+                          </tr>
+                          <tr class="border-b border-(--el-border-soft) last:border-0">
+                            <td
+                              class="px-(--spacing-control-x-12) py-(--spacing-control-y-8) align-top font-mono text-xs text-(--el-text-secondary)"
+                            >
+                              PAY-0980
+                            </td>
+                            <td
+                              class="px-(--spacing-control-x-12) py-(--spacing-control-y-8) align-top wrap-anywhere text-(--el-text)"
+                            >
+                              comments unavailable: source returned 502
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <div class="flex items-center justify-between text-sm text-(--el-text-muted)">
+                      <span>Showing 1–2 of 2</span>
+                    </div>
+                  </section>
+                  <div class="pt-2">
+                    <a href="/backlog"
+                      ><button
+                        type="button"
+                        data-variant="primary"
+                        class="inline-flex items-center justify-center gap-2 font-sans text-sm font-medium leading-none whitespace-nowrap rounded-(--radius-btn) transition-[transform,background-color,border-color,color] duration-(--transition-duration) active:scale-(--active-scale) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 hover:opacity-90 h-(--height-btn-md) px-(--spacing-btn-x) bg-(--el-cta-warm) text-(--el-cta-warm-text)"
+                      >
+                        <span>View imported backlog →</span>
+                      </button></a
+                    >
+                  </div>
                 </section>
               </div>
             </div>

@@ -8431,6 +8431,8 @@
   "import.run.failedBody": "{reason}",
   "import.run.retry": "Retry",
   "import.run.startImport": "Start import",
+  "import.run.incompleteTitle": "{count, plural, one {# issue} other {# issues}} arrived incomplete",
+  "import.run.incompleteHint": "The source could not give everything. Compare these issues with the source and add what is missing in Motir.",
   "import.run.logLabel": "Import progress",
   "import.errors.generic": "Something went wrong. Please try again.",
   "import.errors.notConnected": "That source isn’t connected. Connect it first.",

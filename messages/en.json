@@ -10648,6 +10648,8 @@
       "failedBody": "{reason}",
       "retry": "Retry",
       "startImport": "Start import",
+      "incompleteTitle": "{count, plural, one {# issue} other {# issues}} arrived incomplete",
+      "incompleteHint": "The source could not give everything. Compare these issues with the source and add what is missing in Motir.",
       "logLabel": "Import progress"
     },
     "errors": {

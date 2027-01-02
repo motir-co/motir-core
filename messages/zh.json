@@ -10642,6 +10642,8 @@
       "failedBody": "{reason}",
       "retry": "重试",
       "startImport": "开始导入",
+      "incompleteTitle": "{count, plural, other {# 个工作项}}导入时内容不完整",
+      "incompleteHint": "来源未能提供全部内容。请将这些工作项与来源对照，并在 Motir 中补上缺少的部分。",
       "logLabel": "导入进度"
     },
     "errors": {

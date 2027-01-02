@@ -10651,6 +10651,8 @@
       "failedBody": "{reason}",
       "retry": "Erneut versuchen",
       "startImport": "Import starten",
+      "incompleteTitle": "{count, plural, one {# Eintrag ist} other {# Einträge sind}} unvollständig angekommen",
+      "incompleteHint": "Die Quelle konnte nicht alles liefern. Vergleichen Sie diese Einträge mit der Quelle und ergänzen Sie in Motir, was fehlt.",
       "logLabel": "Importfortschritt"
     },
     "errors": {

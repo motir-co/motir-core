@@ -10645,6 +10645,8 @@
       "failedBody": "{reason}",
       "retry": "다시 시도",
       "startImport": "가져오기 시작",
+      "incompleteTitle": "{count, plural, other {항목 #개}}가 불완전하게 도착했습니다",
+      "incompleteHint": "소스에서 모든 내용을 제공하지 못했습니다. 이 항목을 소스와 비교하고 빠진 내용을 Motir에 추가하세요.",
       "logLabel": "가져오기 진행 상황"
     },
     "errors": {

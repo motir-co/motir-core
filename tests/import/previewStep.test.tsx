@@ -8,7 +8,7 @@ import {
   preview,
   type PlanRow,
   type PreviewResult,
-  type UnreadIssue,
+  type IssueReason,
 } from '@/app/(onboarding)/onboarding/import/_components/importClient';
 
 // The preview names what the source could not give (MOTIR-13865): how many
@@ -30,7 +30,7 @@ function planRow(n: number, plan: PlanRow['plan'] = 'create'): PlanRow {
   };
 }
 
-function renderStep(rows: PlanRow[], unread: UnreadIssue[]) {
+function renderStep(rows: PlanRow[], unread: IssueReason[]) {
   const counts = { create: 0, update: 0, skip: 0 };
   for (const row of rows) counts[row.plan] += 1;
   const result: PreviewResult = { rows, counts, unread };
@@ -41,7 +41,7 @@ function renderStep(rows: PlanRow[], unread: UnreadIssue[]) {
   );
 }
 
-const REFUSED: UnreadIssue = { externalId: 'PAY-7', message: 'comment thread refused' };
+const REFUSED: IssueReason = { externalId: 'PAY-7', message: 'comment thread refused' };
 
 describe('PreviewStep — issues that could not be read', () => {
   it('says how many, which ones and why, and leaves them out of Confirm', () => {

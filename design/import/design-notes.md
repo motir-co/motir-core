@@ -428,7 +428,8 @@ The migrate wizard no longer links to `/onboarding/import`. Its Import step rend
 ## 2027-01-02 — Preview: issues that could not be read (MOTIR-13865)
 
 Amends **Panel 3** above and panel 7 of `design/import/import-wizard--vibe-layout.mock.html`. Drawn in
-`design/import/import-wizard--unread-issues.mock.html`, rendered from the shipped `PreviewStep`.
+`design/import/import-wizard--unread-issues.mock.html`, rendered from the shipped `PreviewStep` and
+`RunStep`.
 
 The run has always failed an issue its source could not give. The preview now names it first, with the
 table Panel 5D already draws for failed rows.
@@ -447,3 +448,9 @@ table Panel 5D already draws for failed rows.
 - **Nothing could be read** — the notice and its table replace "No issues found", no plan table is drawn,
   and Confirm is disabled.
 - **Re-run** — "Every issue is already imported" is not shown while an issue is unread.
+- **The finished run names issues that arrived incomplete** (amends **Panel 4**; panel C of the mock) —
+  under the counts, on the complete and the partial-failure state. Same notice and table, on
+  `--el-tint-peach` because these issues were imported. Title `import.run.incompleteTitle`, "2 issues
+  arrived incomplete"; body `import.run.incompleteHint`, "The source could not give everything. Compare
+  these issues with the source and add what is missing in Motir." One row an issue; several reasons are
+  joined with "; ". An issue that failed is not listed here.

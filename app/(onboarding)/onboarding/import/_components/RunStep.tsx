@@ -7,11 +7,13 @@ import { WarmButton as Button } from '@/components/onboarding/layout/WarmButton'
 import { Spinner } from '@/components/ui/Spinner';
 import { cn } from '@/lib/utils/cn';
 import { Footer } from './ConnectStep';
+import { IssueReasons } from './IssueReasons';
 import {
   runImport,
   ImportApiError,
   type ConnectionConfig,
   type ImportPlan,
+  type IssueReason,
   type Mapping,
   type RunProgress,
 } from './importClient';
@@ -62,6 +64,7 @@ export function RunStep({
   const [finalStatus, setFinalStatus] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [log, setLog] = useState<RunProgress[]>([]);
+  const [incomplete, setIncomplete] = useState<IssueReason[]>([]);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -82,6 +85,10 @@ export function RunStep({
         } else {
           setLog((prev) => [...prev, event].slice(-LOG_WINDOW));
           setCounts((prev) => tally(prev, event.plan, Boolean(event.error)));
+          const { externalId, notes, error } = event;
+          if (notes?.length && !error) {
+            setIncomplete((prev) => [...prev, { externalId, message: notes.join('; ') }]);
+          }
         }
       },
       controller.signal,
@@ -112,6 +119,7 @@ export function RunStep({
     setFinalStatus(null);
     setErrorCode(null);
     setLog([]);
+    setIncomplete([]);
     setAttempt((a) => a + 1);
   }
 
@@ -165,6 +173,17 @@ export function RunStep({
   }
 
   // phase === 'done'
+  // Issues that came in without everything the source holds: not failures, but a
+  // re-run does not bring the missing part back, so the person has to hear of it.
+  const incompleteIssues =
+    incomplete.length > 0 ? (
+      <IssueReasons
+        title={t('run.incompleteTitle', { count: incomplete.length })}
+        hint={t('run.incompleteHint')}
+        tint="bg-(--el-tint-peach)"
+        issues={incomplete}
+      />
+    ) : null;
   const partial = finalStatus === 'partially_failed' || counts.failed > 0;
   if (partial) {
     return (
@@ -191,6 +210,7 @@ export function RunStep({
         }
       >
         {countsRegion}
+        {incompleteIssues}
       </TerminalState>
     );
   }
@@ -221,6 +241,7 @@ export function RunStep({
       }
     >
       {countsRegion}
+      {incompleteIssues}
     </TerminalState>
   );
 }
