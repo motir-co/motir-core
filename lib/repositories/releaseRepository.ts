@@ -1,5 +1,4 @@
 import type { Prisma, Release, ReleaseStage } from '@/generated/prisma/client';
-import { dbRead } from '@/lib/db';
 
 // Data access for `release`, a project's releases (Story MOTIR-7138 · MOTIR-13851). One
 // Prisma operation per method, and no rule: `releaseService` decides what is allowed and
@@ -7,7 +6,8 @@ import { dbRead } from '@/lib/db';
 //
 // ⚠️ EVERY METHOD NAMES THE PROJECT AND THE WORKSPACE. Row-level security is only the
 // backstop, and a superuser role (development and the tests) bypasses it. An id that
-// belongs to another project finds nothing here.
+// belongs to another project finds nothing here. Every method also takes the caller's
+// transaction, because without a bound workspace the policy answers no rows at all.
 
 /** What a create stores: the stage is `planned` and the description empty unless given. */
 export interface CreateReleaseRow {
@@ -28,10 +28,9 @@ export const releaseRepository = {
   async listByProject(
     projectId: string,
     workspaceId: string,
-    tx?: Prisma.TransactionClient,
+    tx: Prisma.TransactionClient,
   ): Promise<Release[]> {
-    const client = tx ?? dbRead;
-    return client.release.findMany({
+    return tx.release.findMany({
       where: { projectId, workspaceId },
       orderBy: [{ releaseDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
     });
@@ -41,20 +40,18 @@ export const releaseRepository = {
     id: string,
     projectId: string,
     workspaceId: string,
-    tx?: Prisma.TransactionClient,
+    tx: Prisma.TransactionClient,
   ): Promise<Release | null> {
-    const client = tx ?? dbRead;
-    return client.release.findFirst({ where: { id, projectId, workspaceId } });
+    return tx.release.findFirst({ where: { id, projectId, workspaceId } });
   },
 
   /** Whether the project has a release, in either stage. */
   async existsForProject(
     projectId: string,
     workspaceId: string,
-    tx?: Prisma.TransactionClient,
+    tx: Prisma.TransactionClient,
   ): Promise<boolean> {
-    const client = tx ?? dbRead;
-    const row = await client.release.findFirst({
+    const row = await tx.release.findFirst({
       where: { projectId, workspaceId },
       select: { id: true },
     });

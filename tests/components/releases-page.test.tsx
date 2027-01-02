@@ -240,6 +240,34 @@ describe('creating and editing', () => {
     await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 
+  it('sends a new date alone, and a description that was cleared as none', async () => {
+    await edit();
+    await click(field('Release date'));
+    await click(button('February 10, 2027'));
+    type('Description', ' ');
+    api.update.mockResolvedValue(ok(release()));
+    await click(button('Save'));
+    expect(api.update.mock.calls[0]![2]).toEqual({ releaseDate: '2027-02-10', description: null });
+  });
+
+  it('an edit opens a release without a description on an empty field', async () => {
+    api.list.mockResolvedValue(ok([release({ description: null })]));
+    await edit();
+    expect(field('Description').value).toBe('');
+  });
+
+  it('Enter in the version sends nothing while the form is not filled, and the cross closes it', async () => {
+    await page();
+    await click(button('Create a release'));
+    type('Version', '2.0');
+    await act(async () => {
+      fireEvent.submit(field('Version').closest('form')!);
+    });
+    expect(api.create).not.toHaveBeenCalled();
+    await click(button('Close'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('a field says it is needed only after the person left it empty', async () => {
     await page();
     await click(button('Create a release'));
