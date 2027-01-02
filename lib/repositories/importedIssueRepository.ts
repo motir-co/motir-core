@@ -23,10 +23,11 @@ export interface UpsertImportedIssueInput {
    *  import-run delete (SET NULL), so re-runs stay idempotent. */
   importId?: string | null;
   /** Hash of the source issue's mapped fields at this import — lets a later run
-   *  detect a source-side change (re-sync) vs an unchanged issue (skip). */
+   *  detect a source-side change (re-sync) vs an unchanged issue (skip). Null while
+   *  the issue is not fully imported, so the next run takes it up again. */
   sourceHash?: string | null;
-  /** The source could not give this issue's comments and no import has added them
-   *  since. Omitted → false. */
+  /** Source comments of this issue are not all in yet, so the next run that has them
+   *  adds them. Omitted → false. */
   commentsMissing?: boolean;
 }
 
