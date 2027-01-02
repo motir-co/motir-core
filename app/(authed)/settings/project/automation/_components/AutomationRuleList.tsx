@@ -241,7 +241,9 @@ function LastRun({ rule, auto }: { rule: AutomationRuleSummaryDto; auto: boolean
           ? t('row.orgClosingAgo', { time })
           : lastRun.status === 'held_by_mark'
             ? t('row.heldByMarkAgo', { time })
-            : t('row.noActionsAgo', { time })}
+            : lastRun.status === 'held_for_release'
+              ? t('row.heldForReleaseAgo', { time })
+              : t('row.noActionsAgo', { time })}
     </span>
   );
 }

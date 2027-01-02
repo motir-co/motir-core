@@ -3,6 +3,7 @@ import {
   ContainerHasOpenChildrenError,
   IllegalTransitionError,
   MarkedCardCannotReopenError,
+  ReleaseHeldError,
   MissingArtifactEvidenceError,
   PlanTargetHeldError,
   UnknownStatusError,
@@ -60,6 +61,8 @@ export const STATUS_TRANSITION_REFUSALS = [
   // MOTIR-6672 — the card carries an obsolescence mark, and a marked card stays
   // finished. Cleared by a person clearing the mark, so a refusal and never a fault.
   MarkedCardCannotReopenError,
+  // MOTIR-13914 — the card is held for its release. Cleared by a new run or a person.
+  ReleaseHeldError,
 ] as const;
 
 /** An error `applyStatusTransition` raises as a REFUSAL — see the list above. */

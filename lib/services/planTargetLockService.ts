@@ -303,7 +303,7 @@ async function applyLockStatus(
     toStatusKey,
     actor,
     tx,
-    opts,
+    { ...opts, mover: 'follows' },
   );
   if (!transition) return;
   const deferred = deferUntilCommit(() =>

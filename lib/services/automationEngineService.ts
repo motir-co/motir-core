@@ -24,9 +24,14 @@ import {
   AUTOMATION_EXECUTION_RETENTION_DAYS,
 } from '@/lib/automation/constants';
 import type { AutomationRuleWithOwner } from '@/lib/repositories/automationRuleRepository';
+import type { AutomationExecutionStatusDto } from '@/lib/dto/automationRules';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
 import type { AutomationTriggerType } from '@/generated/prisma/client';
-import { MarkedCardCannotReopenError, PlanTargetHeldError } from '@/lib/workItems/errors';
+import {
+  MarkedCardCannotReopenError,
+  PlanTargetHeldError,
+  ReleaseHeldError,
+} from '@/lib/workItems/errors';
 
 // The automation EXECUTION ENGINE (Story 6.6 · Subtask 6.6.2) — events in,
 // attributed service calls out, every run audited. The heart of the story:
@@ -120,6 +125,9 @@ export interface AutomationRunSummary {
   /** Rules whose `transition` met a MARKED card and declined (MOTIR-6681). Optional
    * for `planHeld`'s reason: an older memo has none. */
   heldByMark?: number;
+  /** Rules whose `transition` met a card held for its release (MOTIR-13914). Optional for
+   * `planHeld`'s reason: an older memo has none. */
+  heldForRelease?: number;
   /** Rules already run for this event (idempotency replay skips). */
   deduped: number;
 }
@@ -333,6 +341,9 @@ export const automationEngineService = {
         case 'held_by_mark':
           summary.heldByMark = (summary.heldByMark ?? 0) + 1;
           break;
+        case 'held_for_release':
+          summary.heldForRelease = (summary.heldForRelease ?? 0) + 1;
+          break;
         case 'deduped':
           summary.deduped += 1;
           break;
@@ -370,7 +381,15 @@ export const automationEngineService = {
   async runRule(
     rule: AutomationRuleWithOwner,
     input: AutomationEngineEventInput,
-  ): Promise<'success' | 'failure' | 'no_actions' | 'plan_held' | 'held_by_mark' | 'deduped'> {
+  ): Promise<
+    | 'success'
+    | 'failure'
+    | 'no_actions'
+    | 'plan_held'
+    | 'held_by_mark'
+    | 'held_for_release'
+    | 'deduped'
+  > {
     // (4) Idempotency — already ran this rule for this event? Skip before
     // re-executing any action (a replay must not re-apply side effects).
     // Bound (MOTIR-2815): `automation_rule_execution` is policy-gated. Unbound,
@@ -402,6 +421,7 @@ export const automationEngineService = {
     let failure: string | null = null;
     let planHeld: string | null = null;
     let markHeld: string | null = null;
+    let releaseHeld: string | null = null;
     for (const action of actions) {
       try {
         await runAction(action, actionCtx);
@@ -416,6 +436,9 @@ export const automationEngineService = {
         // reopen it did nothing wrong either, so it is recorded the same way — a
         // no-op, never a failure, never the auto-disable streak.
         else if (err instanceof MarkedCardCannotReopenError) markHeld = describeActionError(err);
+        // A card HELD for its release waits to be run again (MOTIR-13914), and no rule
+        // takes it up: the same no-op.
+        else if (err instanceof ReleaseHeldError) releaseHeld = describeActionError(err);
         else failure = describeActionError(err);
         break;
       }
@@ -429,6 +452,10 @@ export const automationEngineService = {
     if (markHeld !== null) {
       await this.recordHeldByMark(rule, input, markHeld, durationMs);
       return 'held_by_mark';
+    }
+    if (releaseHeld !== null) {
+      await this.recordHeldForRelease(rule, input, releaseHeld, durationMs);
+      return 'held_for_release';
     }
     if (failure !== null) {
       await this.recordFailure(rule, input, failure, durationMs);
@@ -490,6 +517,23 @@ export const automationEngineService = {
   ): Promise<void> {
     await this.writeExecution(rule, {
       status: 'held_by_mark',
+      workItemId: input.workItemId,
+      eventId: input.eventId,
+      durationMs,
+      error: reason,
+    });
+  },
+
+  /** Write a `held_for_release` audit row (MOTIR-13914) — like `plan_held`, it leaves the
+   * failure streak untouched and emails nobody. */
+  async recordHeldForRelease(
+    rule: AutomationRuleWithOwner,
+    input: AutomationEngineEventInput,
+    reason: string,
+    durationMs: number,
+  ): Promise<void> {
+    await this.writeExecution(rule, {
+      status: 'held_for_release',
       workItemId: input.workItemId,
       eventId: input.eventId,
       durationMs,
@@ -602,7 +646,7 @@ export const automationEngineService = {
   async writeExecution(
     rule: { id: string; workspaceId: string },
     data: {
-      status: 'success' | 'failure' | 'no_actions' | 'plan_held' | 'org_closing' | 'held_by_mark';
+      status: AutomationExecutionStatusDto;
       workItemId: string;
       eventId: string;
       durationMs: number;

@@ -340,6 +340,7 @@ import {
 } from '@/lib/approvalGates/stamp';
 import { planSubjectVersion } from '@/lib/approvalGates/planApprovalDigest';
 import { withdrawQuestionsOnArchive } from '@/lib/approvalGates/withdrawOnArchive';
+import { askAgainWithoutTheHold } from '@/lib/services/releaseHoldEnd';
 import { withdrawQuestionsOnRescope } from '@/lib/approvalGates/withdrawOnRescope';
 import {
   asPlanStatusRefusal,
@@ -4650,7 +4651,7 @@ async function materialize(
       await withdrawQuestionsOnArchive(item.workItemId, tx);
       const locked = await workItemRepository.lockById(item.workItemId, tx);
       if (!locked) throw new PlanItemTargetMissingError(item.workItemId);
-      await workItemRepository.archive(item.workItemId, tx);
+      askAgainWithoutTheHold(await workItemRepository.archive(item.workItemId, tx), ctx);
       await workItemRevisionsService.recordRevision(
         {
           workItemId: item.workItemId,

@@ -8,6 +8,7 @@ import { getMessagesFor } from '@/lib/i18n/messages';
 import { githubPullRequestRepository } from '@/lib/repositories/githubPullRequestRepository';
 import type { PullRequestAutoMergeRequestedData } from '@/lib/jobs/types';
 import { commentsService } from './commentsService';
+import { releaseHoldsOn } from './releaseHold';
 
 // AUTO MODE — Motir merges a green run target's pull requests with no gate (Story
 // MOTIR-4882 · MOTIR-5518; `approval-gates.md` §7, §7a and §4's second amendment,
@@ -35,7 +36,7 @@ export type AutoMergeOutcome =
   | { outcome: 'refused'; code: MergeRefusalCode }
   | {
       outcome: 'skipped';
-      reason: 'gone' | 'not_open' | 'head_moved' | 'provider_cannot_merge';
+      reason: 'gone' | 'not_open' | 'head_moved' | 'provider_cannot_merge' | 'release_held';
     };
 
 /** The seam's refusal → the frame's refusal copy key (`approvalGate.refusal.*`). */
@@ -117,6 +118,14 @@ export const pullRequestAutoMergeService = {
     if (!providerSupportsMerge(provider)) {
       return { outcome: 'skipped', reason: 'provider_cannot_merge' };
     }
+
+    // ⚠️ LAST, RIGHT BEFORE THE HOST (MOTIR-13914): under the cards' locks, so a hold saved
+    // since the promotion is seen, and one saved after this waits for it. Nothing is said
+    // on the card: the end of the hold, or a new commit, asks again.
+    const holds = await withWorkspaceContext(ctx, (tx) =>
+      releaseHoldsOn([pr.id], tx, { lock: true }),
+    );
+    if (holds.has(pr.id)) return { outcome: 'skipped', reason: 'release_held' };
 
     const name = `${pr.repo.owner}/${pr.repo.name}#${pr.number}`;
     const comment = (bodyMd: string) =>

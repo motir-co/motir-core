@@ -10,6 +10,7 @@ import {
   ContainerHasOpenChildrenError,
   ApprovalGatePendingError,
   PlanTargetHeldError,
+  ReleaseHeldError,
   ParentCycleError,
   ReporterNotInWorkspaceError,
   TypeNotAllowedOnKindError,
@@ -361,6 +362,9 @@ export function toToolError(err: unknown): CallToolResult {
     // and that deciding the plan (or withdrawing the proposal naming it) is the
     // way out — so an agent reports the plan instead of retrying the move.
     err instanceof PlanTargetHeldError ||
+    // A card waiting to be run again for its release (MOTIR-13914). The message names the
+    // card and says that starting a run ends the wait.
+    err instanceof ReleaseHeldError ||
     // A MARKED card stays finished (MOTIR-6672 · MOTIR-6673). The message names the
     // card and its mark and says to clear the mark first — on `transition_status`,
     // and on `create_work_item` / `update_work_item` / `move_to_parent` for a child

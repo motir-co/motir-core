@@ -861,6 +861,7 @@
       "PLAN_TARGET_HELD": "O status não pode ser alterado enquanto um plano estiver aberto — um plano está reescrevendo este item. Aprove ou recuse o plano, ou retire a proposta que menciona este item.",
       "OBSOLESCENCE_REQUIRES_FINISHED": "Somente um item finalizado pode ser marcado — arquive-o em vez disso.",
       "MARKED_CARD_CANNOT_REOPEN": "Este item está marcado como desatualizado ou obsoleto. Remova a marcação para reabrir este item.",
+      "RELEASE_HELD": "Este item de trabalho está esperando para ser executado novamente para a sua versão. Iniciar uma execução encerra a espera.",
       "WORK_ITEM_IN_TRIAGE": "Um item que ainda está na Triagem não pode ser arquivado em uma pasta, colocado sob outro item nem receber itens filhos. Aceite-o primeiro na Triagem."
     },
     "workflow": {
@@ -3646,7 +3647,8 @@
         "actionsAria": "Ações de {name}",
         "reEnable": "Reativar",
         "orgClosingAgo": "Pausada · {time}",
-        "heldByMarkAgo": "Retida por uma marcação · {time}"
+        "heldByMarkAgo": "Retida por uma marcação · {time}",
+        "heldForReleaseAgo": "Retida por uma versão · {time}"
       },
       "triggerSummary": {
         "created": "Ao ser criado",
@@ -3754,7 +3756,8 @@
           "no_actions": "Sem ações",
           "plan_held": "Retida por um plano",
           "org_closing": "Pausada",
-          "held_by_mark": "Retida por uma marcação"
+          "held_by_mark": "Retida por uma marcação",
+          "held_for_release": "Retida por uma versão"
         },
         "conditionNotMet": "Condição não atendida",
         "planHeldNote": "Um plano está reescrevendo este item",
@@ -3774,7 +3777,8 @@
           "description": "Esta regra ainda não foi disparada. Quando um item corresponder ao gatilho e às condições dela, cada execução aparecerá aqui com o resultado, a duração e o item que a disparou."
         },
         "orgClosingNote": "A organização está programada para exclusão",
-        "heldByMarkNote": "Este item está marcado como desatualizado ou obsoleto, então permanece finalizado"
+        "heldByMarkNote": "Este item está marcado como desatualizado ou obsoleto, então permanece finalizado",
+        "heldForReleaseNote": "Este item está esperando para ser executado novamente para a sua versão, então a regra o deixou onde está"
       }
     },
     "aiPlanning": {
@@ -17849,6 +17853,14 @@
       "syncedActorMismatch": {
         "title": "Algo deu errado ao registrar esta decisão.",
         "next": "Nada foi alterado. Recarregue a página. Se isso continuar acontecendo, é um defeito que vale a pena relatar."
+      },
+      "mergeHeldForRelease": {
+        "title": "Este pull request está retido por uma versão.",
+        "next": "Nada foi mesclado. Um item de trabalho que ele entrega está esperando para ser executado novamente para a sua versão. Inicie uma execução desse item de trabalho, e o Motir perguntará novamente quando os novos commits estiverem verdes."
+      },
+      "mergeWorkBeforeHold": {
+        "title": "Este pull request ainda contém o trabalho anterior à retenção pela versão.",
+        "next": "Nada foi mesclado. O Motir perguntará novamente quando um novo commit estiver verde ou quando o item de trabalho passar para “Implementado”."
       }
     },
     "cta": {

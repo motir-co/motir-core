@@ -861,6 +861,7 @@
       "PLAN_TARGET_HELD": "Status can't be changed while a plan is open — a plan is rewriting this item. Approve or decline the plan, or withdraw the proposal that names this item.",
       "OBSOLESCENCE_REQUIRES_FINISHED": "Only a finished item can be marked — archive it instead.",
       "MARKED_CARD_CANNOT_REOPEN": "This item is marked outdated or deprecated. Clear the mark to reopen this item.",
+      "RELEASE_HELD": "This work item is waiting to be run again for its release. Starting a run ends the wait.",
       "WORK_ITEM_IN_TRIAGE": "An item still in Triage can't be filed into a folder, placed under another item or given child items. Accept it in Triage first."
     },
     "workflow": {
@@ -3646,7 +3647,8 @@
         "actionsAria": "Actions for {name}",
         "reEnable": "Re-enable",
         "orgClosingAgo": "Paused · {time}",
-        "heldByMarkAgo": "Held by a mark · {time}"
+        "heldByMarkAgo": "Held by a mark · {time}",
+        "heldForReleaseAgo": "Held for a release · {time}"
       },
       "triggerSummary": {
         "created": "When created",
@@ -3754,7 +3756,8 @@
           "no_actions": "No actions",
           "plan_held": "Held by a plan",
           "org_closing": "Paused",
-          "held_by_mark": "Held by a mark"
+          "held_by_mark": "Held by a mark",
+          "held_for_release": "Held for a release"
         },
         "conditionNotMet": "Condition not met",
         "planHeldNote": "A plan is rewriting this item",
@@ -3774,7 +3777,8 @@
           "description": "This rule hasn't fired. When an item matches its trigger and conditions, each run appears here with its result, duration and the item that triggered it."
         },
         "orgClosingNote": "The organization is scheduled for deletion",
-        "heldByMarkNote": "This item is marked outdated or deprecated, so it stays finished"
+        "heldByMarkNote": "This item is marked outdated or deprecated, so it stays finished",
+        "heldForReleaseNote": "This item is waiting to be run again for its release, so the rule left it where it is"
       }
     },
     "aiPlanning": {
@@ -17846,6 +17850,14 @@
       "syncedActorMismatch": {
         "title": "Something went wrong recording this decision.",
         "next": "Nothing was changed. Reload the page. If this keeps happening, it is a defect worth reporting."
+      },
+      "mergeHeldForRelease": {
+        "title": "This pull request is held for a release.",
+        "next": "Nothing was merged. A work item it delivers is waiting to be run again for its release. Start a run on that work item, and Motir asks again once the new commits are green."
+      },
+      "mergeWorkBeforeHold": {
+        "title": "This pull request still holds the work from before its release hold.",
+        "next": "Nothing was merged. Motir asks again once a new commit is green, or when the work item is moved to Implemented."
       }
     },
     "cta": {

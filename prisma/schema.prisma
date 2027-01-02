@@ -3563,6 +3563,10 @@ model WorkItem {
   releaseAddedWithId      String?                       @map("release_added_with_id")
   /// When the card's hold at To Do began; null when it is not held.
   releaseHeldSince        DateTime?                     @map("release_held_since")
+  /// `<pull request id>@<commit>` of the open pull requests that delivered the card when its
+  /// hold ended (MOTIR-13914). While they are all still there, their green is the old work's
+  /// and does not count. Empty for a card that was never held.
+  releaseOldHeads         String[]                      @default([]) @map("release_old_heads")
   createdAt               DateTime                      @default(now())
   updatedAt               DateTime                      @updatedAt
 
@@ -7388,7 +7392,8 @@ enum AutomationTriggerType {
 /// `agent-authored-plans.md` AMENDMENT 21 §5(b)). `held_by_mark` = a `transition`
 /// action met a card carrying an obsolescence mark (`MARKED_CARD_CANNOT_REOPEN`,
 /// recorded in `error`) — a marked card stays finished, so the rule declined, and like
-/// `plan_held` it is neither a success nor a failure (MOTIR-6681).
+/// `plan_held` it is neither a success nor a failure (MOTIR-6681). `held_for_release` = the
+/// same for a card that waits to be run again for its release (`RELEASE_HELD`; MOTIR-13914).
 enum AutomationExecutionStatus {
   success
   failure
@@ -7396,6 +7401,7 @@ enum AutomationExecutionStatus {
   plan_held
   org_closing
   held_by_mark
+  held_for_release
 
   @@map("automation_execution_status")
 }

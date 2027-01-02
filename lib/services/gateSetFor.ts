@@ -37,6 +37,7 @@ import { githubPullRequestMergeRefusalRepository } from '@/lib/repositories/gith
 import { reviewToRunService } from './reviewToRunService';
 import { deferUntilCommit } from '@/lib/workspaces/afterCommit';
 import { mergeCandidateHead } from './mergeGates';
+import { releaseHoldsOn } from './releaseHold';
 import { workflowsService } from './workflowsService';
 
 /** The ONE status at which the approve-to-merge question is asked (MOTIR-6971). */
@@ -186,6 +187,15 @@ export async function gateSetFor(
   // delivers nothing, for the gates.
   const { own: deliveries } = await withoutAncestorDeliveries(item, linkedDeliveries, tx);
 
+  // A pull request that delivers a card held for its release is asked about by nobody, on
+  // whichever card (MOTIR-13914).
+  const releaseHolds = await releaseHoldsOn(
+    deliveries
+      .filter(({ pullRequest }) => pullRequest.state === 'open' && !pullRequest.merged)
+      .map((delivery) => delivery.githubPullRequestId),
+    tx,
+  );
+
   const members: GateSetMember[] = [];
   const blockedMembers: GateSetForResult['blockedMembers'][number][] = [];
   for (const delivery of deliveries) {
@@ -202,7 +212,7 @@ export async function gateSetFor(
       movedHead !== undefined &&
       movedHead.pullRequestId === delivery.githubPullRequestId &&
       movedHead.headSha !== candidate;
-    const head = moved ? null : candidate;
+    const head = moved || releaseHolds.has(delivery.githubPullRequestId) ? null : candidate;
     if (!head) {
       blockedMembers.push({
         pullRequestId: delivery.githubPullRequestId,
@@ -407,7 +417,8 @@ export async function reconcileGatesFor(
   if (set.primariesHeldByReview) {
     await withdrawPrimariesHeldByReview(item, tx, set);
   }
-  if (set.awaited.length === 0) return [];
+  // A card held for its release is asked nothing until it is run again (MOTIR-13914).
+  if (set.awaited.length === 0 || item.releaseHeldSince !== null) return [];
 
   const awaiting = await approvalGateRepository.findAwaitingByWorkItem(item.id, tx);
   const raised: AwaitableGateKind[] = [];

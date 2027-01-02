@@ -15617,5 +15617,13 @@
   "settings.phase.refused.title": "This project stays Live",
   "settings.phase.refused.reason": "This project has a release, and a project can only go back to Developing while it has none.",
   "settings.phase.refused.link": "Open releases",
-  "activity.fields.release": "Release"
+  "activity.fields.release": "Release",
+  "approvalGate.refusal.mergeHeldForRelease.title": "This pull request is held for a release.",
+  "approvalGate.refusal.mergeHeldForRelease.next": "Nothing was merged. A work item it delivers is waiting to be run again for its release. Start a run on that work item, and Motir asks again once the new commits are green.",
+  "approvalGate.refusal.mergeWorkBeforeHold.title": "This pull request still holds the work from before its release hold.",
+  "approvalGate.refusal.mergeWorkBeforeHold.next": "Nothing was merged. Motir asks again once a new commit is green, or when the work item is moved to Implemented.",
+  "settings.automation.row.heldForReleaseAgo": "Held for a release · {time}",
+  "settings.automation.log.status.held_for_release": "Held for a release",
+  "settings.automation.log.heldForReleaseNote": "This item is waiting to be run again for its release, so the rule left it where it is",
+  "errors.workItems.RELEASE_HELD": "This work item is waiting to be run again for its release. Starting a run ends the wait."
 }

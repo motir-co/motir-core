@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { resetRateLimitStore } from '@/lib/api/v1/rateLimit';
-import { planTargetHeldSchema } from '@/lib/api/v1/workItems/schema';
+import { planTargetHeldSchema, releaseHeldSchema } from '@/lib/api/v1/workItems/schema';
 import { UNDECIDED_PLAN_STATUSES } from '@/lib/plans/planHold';
 import { plansService } from '@/lib/services/plansService';
 import { workItemsService } from '@/lib/services/workItemsService';
@@ -113,4 +113,30 @@ describe('the transitions door refuses a move out of Planning an undecided plan 
       );
     },
   );
+});
+
+describe('the transitions door refuses an agent’s report on a card that is held for a release', () => {
+  it('answers 422 `RELEASE_HELD` naming the card, and moves nothing', async () => {
+    await truncateAuthTables();
+    resetRateLimitStore();
+    const caller = await createV1ProjectCaller({ scopes: ['read', 'work_items:write'] });
+    const item = await workItemsService.createWorkItem(
+      { projectId: caller.fixture.projectId, kind: 'task', title: 'Waits for its release' },
+      caller.ctx,
+    );
+    await adminDb.workItem.update({
+      where: { id: item.id },
+      data: { releaseHeldSince: new Date() },
+    });
+
+    const res = await post(item.identifier, caller, 'in_progress');
+
+    expect(res.status).toBe(422);
+    expect(releaseHeldSchema.parse(await res.json())).toMatchObject({
+      hold: { itemKey: item.identifier },
+    });
+    expect((await adminDb.workItem.findUniqueOrThrow({ where: { id: item.id } })).status).toBe(
+      'todo',
+    );
+  });
 });

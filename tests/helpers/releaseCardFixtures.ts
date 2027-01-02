@@ -54,6 +54,7 @@ export const aGate = (
   workItemId: string,
   kind: ApprovalGateKind,
   state: 'awaiting' | 'approved' = 'awaiting',
+  subjectVersion = 'v1',
 ) =>
   adminDb.approvalGate.create({
     data: {
@@ -62,7 +63,7 @@ export const aGate = (
       workItemId,
       kind,
       subjectId: workItemId,
-      subjectVersion: 'v1',
+      subjectVersion,
       state,
       ...(state === 'approved'
         ? {

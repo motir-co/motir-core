@@ -175,6 +175,34 @@ describe('the automation audit log — a page loaded in the browser', () => {
   });
 });
 
+describe('the automation audit log — a run that left its item where it was', () => {
+  it('says that the item waits for its release', async () => {
+    pageLoadedAtPin();
+    stubFetch({
+      executions: [
+        {
+          id: 'x-held',
+          status: 'held_for_release',
+          triggerItem: { key: 'MOTIR-3', title: 'Waiting' },
+          error: null,
+          durationMs: 12,
+          createdAt: at(-MIN),
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 25,
+    } satisfies AutomationExecutionPageDto);
+    renderWithIntl(
+      <AutomationRuleAuditLog projectKey="MOTIR" ruleId="r1" ruleName="Rule" onBack={() => {}} />,
+      { now: PIN },
+    );
+    const row = await screen.findByTestId('execution-row-x-held');
+    expect(row.textContent).toContain('Held for a release');
+    expect(row.textContent).toContain('waiting to be run again for its release');
+  });
+});
+
 describe('the page discussion — comments appended in place', () => {
   const ME = { id: 'u-me', name: 'Ana Ruiz', image: null };
   const comment = (id: string, createdAt: string, bodyMd: string): PageCommentDto => ({

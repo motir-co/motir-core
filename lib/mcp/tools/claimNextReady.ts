@@ -301,6 +301,8 @@ export function registerClaimNextReady(
         'identical with or without them. Read them before you branch — verify each referenced ' +
         'item’s substrate is already on origin/main; if it lives only on an open pull request, ' +
         'wire the blocked_by edge and stop rather than rebuilding the other half. ' +
+        'A hosted run that was already under way when the item was put back for its release is ' +
+        'refused with RELEASE_HELD: stop, because only a new run takes it up. ' +
         COMMENT_COUNT_DESCRIPTION,
       inputSchema,
     },

@@ -861,6 +861,7 @@
       "PLAN_TARGET_HELD": "Der Status kann nicht geändert werden, solange ein Plan offen ist – ein Plan schreibt dieses Element gerade um. Genehmigen oder lehnen Sie den Plan ab, oder ziehen Sie den Vorschlag zurück, der dieses Element nennt.",
       "OBSOLESCENCE_REQUIRES_FINISHED": "Nur ein abgeschlossenes Element kann markiert werden – archivieren Sie es stattdessen.",
       "MARKED_CARD_CANNOT_REOPEN": "Dieses Element ist als veraltet oder abgekündigt markiert. Entfernen Sie die Markierung, um es wieder zu öffnen.",
+      "RELEASE_HELD": "Dieses Arbeitselement wartet darauf, für sein Release erneut ausgeführt zu werden. Ein neuer Lauf beendet das Warten.",
       "WORK_ITEM_IN_TRIAGE": "Ein Element, das noch in der Triage liegt, kann nicht in einen Ordner abgelegt, unter ein anderes Element gestellt oder mit untergeordneten Elementen versehen werden. Nehmen Sie es zuerst in der Triage an."
     },
     "workflow": {
@@ -3646,7 +3647,8 @@
         "actionsAria": "Aktionen für {name}",
         "reEnable": "Wieder aktivieren",
         "orgClosingAgo": "Pausiert · {time}",
-        "heldByMarkAgo": "Durch eine Markierung angehalten · {time}"
+        "heldByMarkAgo": "Durch eine Markierung angehalten · {time}",
+        "heldForReleaseAgo": "Für ein Release angehalten · {time}"
       },
       "triggerSummary": {
         "created": "Bei Erstellung",
@@ -3754,7 +3756,8 @@
           "no_actions": "Keine Aktionen",
           "plan_held": "Durch einen Plan angehalten",
           "org_closing": "Pausiert",
-          "held_by_mark": "Durch eine Markierung angehalten"
+          "held_by_mark": "Durch eine Markierung angehalten",
+          "held_for_release": "Für ein Release angehalten"
         },
         "conditionNotMet": "Bedingung nicht erfüllt",
         "planHeldNote": "Ein Plan schreibt dieses Element gerade um",
@@ -3774,7 +3777,8 @@
           "description": "Diese Regel wurde noch nicht ausgelöst. Wenn ein Element ihrem Auslöser und ihren Bedingungen entspricht, erscheint jede Ausführung hier mit Ergebnis, Dauer und dem auslösenden Element."
         },
         "orgClosingNote": "Die Organisation ist zur Löschung vorgesehen",
-        "heldByMarkNote": "Dieses Element ist als veraltet oder abgekündigt markiert und bleibt daher abgeschlossen"
+        "heldByMarkNote": "Dieses Element ist als veraltet oder abgekündigt markiert und bleibt daher abgeschlossen",
+        "heldForReleaseNote": "Dieses Element wartet darauf, für sein Release erneut ausgeführt zu werden, daher hat die Regel es nicht bewegt"
       }
     },
     "aiPlanning": {
@@ -17849,6 +17853,14 @@
       "syncedActorMismatch": {
         "title": "Beim Erfassen dieser Entscheidung ist etwas schiefgegangen.",
         "next": "Es wurde nichts geändert. Laden Sie die Seite neu. Wenn das wiederholt passiert, ist es ein meldenswerter Fehler."
+      },
+      "mergeHeldForRelease": {
+        "title": "Dieser Pull Request ist für ein Release angehalten.",
+        "next": "Es wurde nichts gemergt. Ein Arbeitselement, das er liefert, wartet darauf, für sein Release erneut ausgeführt zu werden. Starten Sie einen Lauf für dieses Arbeitselement, und Motir fragt erneut, sobald die neuen Commits grün sind."
+      },
+      "mergeWorkBeforeHold": {
+        "title": "Dieser Pull Request enthält noch die Arbeit von vor dem Anhalten für das Release.",
+        "next": "Es wurde nichts gemergt. Motir fragt erneut, sobald ein neuer Commit grün ist oder das Arbeitselement auf „Umgesetzt“ gesetzt wird."
       }
     },
     "cta": {

@@ -90,6 +90,7 @@ const NEVER_A_REVISION_KEY: Record<string, string> = {
   releaseAddedByPerson: 'written with releaseId, never a revision (MOTIR-13913)',
   releaseAddedWithId: 'recorded inside the `release` cell, by the parent’s key (MOTIR-13913)',
   releaseHeldSince: 'the hold at To Do, which Motir keeps to itself (MOTIR-13913)',
+  releaseOldHeads: 'the commits from before the hold, which Motir keeps to itself (MOTIR-13914)',
 };
 
 type Disposition = 'shape' | 'ignored' | 'unclassified' | 'both';

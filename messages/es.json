@@ -861,6 +861,7 @@
       "PLAN_TARGET_HELD": "No se puede cambiar el estado mientras haya un plan abierto: un plan está reescribiendo este elemento. Aprueba o rechaza el plan, o retira la propuesta que nombra este elemento.",
       "OBSOLESCENCE_REQUIRES_FINISHED": "Solo se puede marcar un elemento terminado; archívalo en su lugar.",
       "MARKED_CARD_CANNOT_REOPEN": "Este elemento está marcado como desactualizado u obsoleto. Quita la marca para reabrirlo.",
+      "RELEASE_HELD": "Este elemento de trabajo espera a ejecutarse de nuevo para su versión. Iniciar una ejecución pone fin a la espera.",
       "WORK_ITEM_IN_TRIAGE": "Un elemento que sigue en Clasificación no se puede archivar en una carpeta, colocar bajo otro elemento ni recibir elementos hijos. Acéptalo primero en Clasificación."
     },
     "workflow": {
@@ -3646,7 +3647,8 @@
         "actionsAria": "Acciones de {name}",
         "reEnable": "Volver a activar",
         "orgClosingAgo": "En pausa · {time}",
-        "heldByMarkAgo": "Retenida por una marca · {time}"
+        "heldByMarkAgo": "Retenida por una marca · {time}",
+        "heldForReleaseAgo": "Retenida por una versión · {time}"
       },
       "triggerSummary": {
         "created": "Al crearse",
@@ -3754,7 +3756,8 @@
           "no_actions": "Sin acciones",
           "plan_held": "Retenida por un plan",
           "org_closing": "En pausa",
-          "held_by_mark": "Retenida por una marca"
+          "held_by_mark": "Retenida por una marca",
+          "held_for_release": "Retenida por una versión"
         },
         "conditionNotMet": "No se cumple la condición",
         "planHeldNote": "Un plan está reescribiendo este elemento",
@@ -3774,7 +3777,8 @@
           "description": "Esta regla no se ha activado. Cuando un elemento cumpla su desencadenante y sus condiciones, cada ejecución aparecerá aquí con su resultado, su duración y el elemento que la desencadenó."
         },
         "orgClosingNote": "La organización está programada para eliminarse",
-        "heldByMarkNote": "Este elemento está marcado como desactualizado u obsoleto, así que sigue terminado"
+        "heldByMarkNote": "Este elemento está marcado como desactualizado u obsoleto, así que sigue terminado",
+        "heldForReleaseNote": "Este elemento espera a ejecutarse de nuevo para su versión, así que la regla lo dejó donde está"
       }
     },
     "aiPlanning": {
@@ -17849,6 +17853,14 @@
       "syncedActorMismatch": {
         "title": "Algo salió mal al registrar esta decisión.",
         "next": "No se cambió nada. Recarga la página. Si sigue ocurriendo, es un defecto que vale la pena reportar."
+      },
+      "mergeHeldForRelease": {
+        "title": "Este pull request está retenido por una versión.",
+        "next": "No se fusionó nada. Un elemento de trabajo que entrega espera a ejecutarse de nuevo para su versión. Inicia una ejecución de ese elemento de trabajo y Motir volverá a preguntar cuando los nuevos commits estén en verde."
+      },
+      "mergeWorkBeforeHold": {
+        "title": "Este pull request todavía contiene el trabajo anterior a la retención por la versión.",
+        "next": "No se fusionó nada. Motir volverá a preguntar cuando un nuevo commit esté en verde o cuando el elemento de trabajo pase a «Implementado»."
       }
     },
     "cta": {

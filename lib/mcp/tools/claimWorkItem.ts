@@ -96,7 +96,10 @@ export function registerClaimWorkItem(server: McpServer, resolveContext: McpCont
         'A refusal is a RESULT, not an error, and it says which: `claimed` (yours now), `mine` ' +
         '(already In Progress and yours — resume your own interrupted run), `taken` (someone ' +
         'else holds it, and they are named), `not_claimable` (In Review / Done / Cancelled / ' +
-        'Planning / Implemented or archived — never re-opened by a claim). Honors the same ' +
+        'Planning / Implemented or archived — never re-opened by a claim). ' +
+        'A hosted run that was already under way when the item was put back for its release is ' +
+        'refused with RELEASE_HELD: stop, because only a new run takes it up. ' +
+        'Honors the same ' +
         'access checks as the UI.',
       inputSchema,
     },

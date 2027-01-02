@@ -13,6 +13,7 @@ import {
   MarkedCardCannotReopenError,
   MissingArtifactEvidenceError,
   PlanTargetHeldError,
+  ReleaseHeldError,
   StaleWorkItemError,
   UnknownStatusError,
   WorkItemNotFoundError,
@@ -54,6 +55,7 @@ const INSTANCES: Record<string, () => Error> = {
   UnknownStatusError: () => new UnknownStatusError('done'),
   ProjectAccessDeniedError: () => new ProjectAccessDeniedError('proj_1', 'edit'),
   ProjectNotFoundError: () => new ProjectNotFoundError('proj_1'),
+  ReleaseHeldError: () => new ReleaseHeldError('ACME-6'),
   MissingArtifactEvidenceError: () => new MissingArtifactEvidenceError('done'),
   ContainerHasOpenChildrenError: () => new ContainerHasOpenChildrenError('in_review', ['ACME-2']),
   ApprovalGatePendingError: () =>

@@ -228,6 +228,11 @@ function ExecutionRow({ execution }: { execution: AutomationExecutionDto }) {
         {execution.status === 'held_by_mark' ? (
           <span className="font-sans text-xs text-(--el-text-muted)">{t('heldByMarkNote')}</span>
         ) : null}
+        {execution.status === 'held_for_release' ? (
+          <span className="font-sans text-xs text-(--el-text-muted)">
+            {t('heldForReleaseNote')}
+          </span>
+        ) : null}
 
         <span className="ml-auto flex items-center gap-3">
           {execution.durationMs != null ? (

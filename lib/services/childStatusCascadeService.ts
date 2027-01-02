@@ -335,7 +335,7 @@ export const childStatusCascadeService = {
             // It never meets MARKED_CARD_CANNOT_REOPEN (MOTIR-6681): the target is
             // `doneKey`, a done-category status, and the mark refuses only a move
             // OUT of that category.
-            { system: true },
+            { system: true, mover: 'completion' },
           ),
         ));
       } catch (err) {

@@ -664,7 +664,7 @@ export const parentStatusRollupService = {
             step,
             ctx,
             tx,
-            system ? { system: true } : {},
+            { ...(system ? { system: true } : {}), mover: 'follows' },
           );
           /* istanbul ignore next -- unreachable: every step strictly changes the status */
           if (!transition) continue;

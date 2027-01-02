@@ -845,6 +845,12 @@ export function useRefusalCopy(
     case 'MERGE_OUT_OF_DATE':
       headline = t('mergeOutOfDate.title');
       break;
+    case 'MERGE_HELD_FOR_RELEASE':
+      headline = t('mergeHeldForRelease.title');
+      break;
+    case 'MERGE_WORK_BEFORE_HOLD':
+      headline = t('mergeWorkBeforeHold.title');
+      break;
     case 'MERGE_BRANCH_PROTECTED':
       // `refusal.reason` is the host's sentence: not part of this copy — the
       // Development frame quotes it beneath the line (MOTIR-6735; see the union).
@@ -1040,6 +1046,10 @@ function refusalKeyOf(tag: Exclude<GateRefusal['tag'], 'UNEXPECTED'>): string {
       return 'mergeConflict';
     case 'MERGE_OUT_OF_DATE':
       return 'mergeOutOfDate';
+    case 'MERGE_HELD_FOR_RELEASE':
+      return 'mergeHeldForRelease';
+    case 'MERGE_WORK_BEFORE_HOLD':
+      return 'mergeWorkBeforeHold';
     case 'MERGE_BRANCH_PROTECTED':
       return 'mergeBranchProtected';
     case 'MERGE_ALREADY_MERGED':

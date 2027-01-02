@@ -103,6 +103,10 @@ export type ApprovalGateErrorTag =
   // The base branch requires a pull request to be up to date and this one is behind it
   // (Bug MOTIR-10054): GitHub reads it as `mergeable_state: behind`.
   | 'MERGE_OUT_OF_DATE'
+  // MOTIR DID NOT ASK THE HOST (MOTIR-13914): a card on the pull request waits to be run
+  // again for its release, or its new run has pushed nothing yet.
+  | 'MERGE_HELD_FOR_RELEASE'
+  | 'MERGE_WORK_BEFORE_HOLD'
   | 'MERGE_BRANCH_PROTECTED'
   | 'MERGE_ALREADY_MERGED'
   | 'MERGE_APP_PERMISSION_MISSING'

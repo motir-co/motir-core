@@ -38,12 +38,14 @@ import {
 } from './pullRequestApprovalGates';
 import { evaluateAfterRaise } from './pullRequestReviewSync';
 import { gateSetFor } from './gateSetFor';
+import { releaseHoldsOn } from './releaseHold';
 import { cardsJudgedOn } from '@/lib/approvalGates/ownDeliveries';
 import { sendEvent } from '@/lib/jobs/sendEvent';
 import {
   ContainerHasOpenChildrenError,
   ApprovalGatePendingError,
   PlanTargetHeldError,
+  ReleaseHeldError,
   IllegalTransitionError,
   MarkedCardCannotReopenError,
   UnknownStatusError,
@@ -156,6 +158,9 @@ const SKIPPABLE = [
   // open is, and the mark refuses its promotion — which, like the rest of this list,
   // says nothing about the other cards the run delivered.
   MarkedCardCannotReopenError,
+  // A card HELD for its release (MOTIR-13914). `isPromotable` already left it out; a hold
+  // saved between that read and the move is refused by the funnel, for that card alone.
+  ReleaseHeldError,
 ];
 
 /**
@@ -288,8 +293,8 @@ async function heldByQueueFailure(
 }
 
 /**
- * THE PROMOTION VERDICT — every delivering pull request green, and no merge-queue
- * failure holding the card (MOTIR-5632). The ONE question all three callers ask
+ * THE PROMOTION VERDICT — every delivering pull request green, and neither a merge-queue
+ * failure (MOTIR-5632) nor a release (MOTIR-13914) holding the card. The ONE question all three callers ask
  * (edge 1, edge 2 and the re-raise), for the reason `everyDeliveryIsGreen`'s own
  * doc gives: two answers depending on which edge fired is a latch nobody can trust.
  */
@@ -301,7 +306,21 @@ async function isPromotable(
   const byId = await collectDeliveries(item, tx);
   if (heldByDraft(byId, item.status)) return false;
   if (heldByConflict(byId)) return false;
-  return !(await heldByQueueFailure(byId, tx));
+  if (await heldByQueueFailure(byId, tx)) return false;
+  return !(await heldForRelease(byId, tx));
+}
+
+/**
+ * IS ANY OPEN PULL REQUEST DELIVERING THIS CARD HELD FOR A RELEASE? (MOTIR-13914.) One that
+ * also delivers a card waiting to be run again, or a card whose new run has pushed nothing
+ * yet, holds this card too: what its green vouches for is the old work.
+ */
+async function heldForRelease(
+  byId: Map<string, DeliveredPullRequest>,
+  tx: Prisma.TransactionClient,
+): Promise<boolean> {
+  const open = [...byId].filter(([, pr]) => pr.state === 'open' && !pr.merged).map(([id]) => id);
+  return (await releaseHoldsOn(open, tx)).size > 0;
 }
 
 /**

@@ -48,6 +48,7 @@ import {
   IllegalTransitionError,
   MissingArtifactEvidenceError,
   MarkedCardCannotReopenError,
+  ReleaseHeldError,
   PlanTargetHeldError,
   UnknownStatusError,
 } from '@/lib/workItems/errors';
@@ -179,6 +180,7 @@ export type ChangeRequestSyncResult = {
     | 'open_children' // the item is a CONTAINER whose own children are not landed — it stays where it is (MOTIR-3229)
     | 'approval_pending' // an `awaiting` approval gate owns the target status — the merge waits for the decision (MOTIR-5526)
     | 'plan_held' // an UNDECIDED plan holds the item at `planning` — the merge moves nothing until the plan is decided (MOTIR-6265)
+    | 'release_held' // the item waits to be run again for its release, and the old pull request moves it nowhere (MOTIR-13914)
     | 'marked_held' // the item carries an OBSOLESCENCE mark, and a marked card stays finished — the merge never reopens it (MOTIR-6672)
     | 'blocked_held' // the item is BLOCKED, and an open, ready or linked pull request does not lift a person's block (MOTIR-12094)
     | 'access_denied'
@@ -1070,7 +1072,7 @@ async function applyToDeliveredItem(
   }
 
   try {
-    await applyTransition(workItemId, targetKey, actorCtx);
+    await applyTransition(workItemId, targetKey, actorCtx, lifecycle);
   } catch (err) {
     // The bound author lacked edit rights (e.g. a viewer) — retry once as the
     // owner (a manager, always edit-capable). This keeps the sync working while
@@ -1081,10 +1083,12 @@ async function applyToDeliveredItem(
       shared.ownerUserId !== shared.actorUserId
     ) {
       try {
-        await applyTransition(workItemId, targetKey, {
-          userId: shared.ownerUserId,
-          workspaceId: shared.workspaceId,
-        });
+        await applyTransition(
+          workItemId,
+          targetKey,
+          { userId: shared.ownerUserId, workspaceId: shared.workspaceId },
+          lifecycle,
+        );
       } catch (retryErr) {
         return toDeliveredItemResult(
           workItemId,
@@ -1510,10 +1514,12 @@ async function closeOutSession(
     failed: results.filter((r) => r.outcome === 'failed').length,
   });
 
-  const first = await workItemsService.completeSession(sessionBranch, {
-    userId: actors.actorUserId,
-    workspaceId: actors.workspaceId,
-  });
+  const first = await workItemsService.completeSession(
+    sessionBranch,
+    { userId: actors.actorUserId, workspaceId: actors.workspaceId },
+    undefined,
+    'completion',
+  );
   const counts = tally(first.results);
   if (counts.failed === 0 || !actors.ownerUserId || actors.ownerUserId === actors.actorUserId) {
     return counts;
@@ -1522,10 +1528,12 @@ async function closeOutSession(
   // The author could not close some of them (a viewer, typically). Retry as the
   // owner — a manager, always edit-capable — exactly as the single-item path does,
   // and merge the two passes: the second only ever sees the first's failures.
-  const retry = await workItemsService.completeSession(sessionBranch, {
-    userId: actors.ownerUserId,
-    workspaceId: actors.workspaceId,
-  });
+  const retry = await workItemsService.completeSession(
+    sessionBranch,
+    { userId: actors.ownerUserId, workspaceId: actors.workspaceId },
+    undefined,
+    'completion',
+  );
   const retried = tally(retry.results);
   return {
     completed: counts.completed + retried.completed,
@@ -1539,12 +1547,17 @@ async function applyTransition(
   workItemId: string,
   toStatusKey: string,
   ctx: { userId: string; workspaceId: string },
+  lifecycle: ChangeRequestLifecycle,
 ): Promise<void> {
   // `keepPendingQuestions`: a lifecycle move is not a person pulling the work back.
   // This sync withdraws the approve-to-merge gate BY SUBJECT
   // (`withdrawPullRequestApprovalGatesOnClose`), so the funnel's blanket rule-6
   // withdraw must not take a sibling pull request's question.
-  await workItemsService.updateStatus(workItemId, toStatusKey, ctx, { keepPendingQuestions: true });
+  // Only the merge finishes the work, which a card held for its release accepts (MOTIR-13914).
+  await workItemsService.updateStatus(workItemId, toStatusKey, ctx, {
+    keepPendingQuestions: true,
+    ...(lifecycle === 'done' ? { mover: 'completion' as const } : {}),
+  });
 }
 
 /** Map a transition failure to a logged no-op outcome — the webhook never crashes
@@ -1611,6 +1624,11 @@ export function classifyTransitionError(
   // recorded and never a failed delivery: a person clearing the mark clears it.
   if (err instanceof MarkedCardCannotReopenError)
     return { event: 'pull_request', outcome: 'marked_held', workItemId, toStatus };
+  // A card HELD for its release (Story MOTIR-7139 · MOTIR-13914) waits to be run again, so
+  // its old pull request moves it nowhere. Every event of that pull request lands here, so
+  // it is an outcome and no comment; a merge is not refused, it completes the card.
+  if (err instanceof ReleaseHeldError)
+    return { event: 'pull_request', outcome: 'release_held', workItemId, toStatus };
   throw err;
 }
 

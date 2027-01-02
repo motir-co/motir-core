@@ -1051,10 +1051,12 @@ export const LIVE_STEP_SHAPES: Record<string, StepShapePin> = {
   // reason: absent reads as 0, and no earlier run skipped for a closing org.
   // MOTIR-6681 added the OPTIONAL `heldByMark` member the same way: absent reads as 0,
   // and no earlier run met a marked card (the rule did not exist).
+  // MOTIR-13914 added the OPTIONAL `heldForRelease` member the same way: absent reads
+  // as 0, and no earlier run met a card held for a release.
   'run-rules': {
     file: 'lib/jobs/definitions/automationEngine.ts',
     shape:
-      '{ deduped: number; failed: number; heldByMark?: number | undefined; matched: number; noActions: number; orgClosing?: number | undefined; planHeld?: number | undefined; skipped: boolean; succeeded: number }',
+      '{ deduped: number; failed: number; heldByMark?: number | undefined; heldForRelease?: number | undefined; matched: number; noActions: number; orgClosing?: number | undefined; planHeld?: number | undefined; skipped: boolean; succeeded: number }',
   },
   'schedule-health': {
     file: 'lib/jobs/definitions/dailyHealthCheck.ts',

@@ -120,6 +120,9 @@ export type GateRefusal =
     }
   // Behind a base branch that requires pull requests to be up to date (MOTIR-10054).
   | { tag: 'MERGE_OUT_OF_DATE' }
+  // Held for a release, or still the commits from before that hold (MOTIR-13914).
+  | { tag: 'MERGE_HELD_FOR_RELEASE' }
+  | { tag: 'MERGE_WORK_BEFORE_HOLD' }
   | {
       tag: 'MERGE_BRANCH_PROTECTED';
       /**
@@ -261,6 +264,8 @@ export function toGateRefusal(
       };
     case 'MERGE_CHECKS_NOT_GREEN':
     case 'MERGE_OUT_OF_DATE':
+    case 'MERGE_HELD_FOR_RELEASE':
+    case 'MERGE_WORK_BEFORE_HOLD':
     case 'MERGE_ALREADY_MERGED':
     case 'MERGE_ALREADY_REQUEUED':
     case 'MERGE_REQUEUE_NEEDS_APPROVAL':
