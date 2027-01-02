@@ -1,4 +1,5 @@
 import type { Import, MigrateOnboarding } from '@/generated/prisma/client';
+import { effectiveImportStatus } from '@/lib/import/engine/importRunLease';
 import type {
   MigrateLatestImportDto,
   MigrateOnboardingDto,
@@ -43,7 +44,7 @@ export function toMigrateOnboardingDto(
 export function toMigrateLatestImportDto(row: Import): MigrateLatestImportDto {
   return {
     source: row.source,
-    status: row.status,
+    status: effectiveImportStatus(row),
     processedCount: row.createdCount + row.updatedCount + row.skippedCount + row.failedCount,
   };
 }

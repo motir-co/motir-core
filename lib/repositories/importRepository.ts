@@ -30,6 +30,27 @@ export const importRepository = {
     return tx.import.update({ where: { id }, data });
   },
 
+  /** Claim an import for a run: flip it to `running` with its counts at 0, unless
+   *  it already is and was last written at or after `leaseCutoff`. False when it
+   *  was not claimed. ONE conditional UPDATE, so of two concurrent claims the
+   *  second re-reads the row the first wrote and is refused. */
+  async claimForRun(id: string, leaseCutoff: Date, tx: Prisma.TransactionClient): Promise<boolean> {
+    const { count } = await tx.import.updateMany({
+      where: {
+        id,
+        OR: [{ status: { not: 'running' } }, { updatedAt: { lt: leaseCutoff } }],
+      },
+      data: {
+        status: 'running',
+        createdCount: 0,
+        updatedCount: 0,
+        skippedCount: 0,
+        failedCount: 0,
+      },
+    });
+    return count === 1;
+  },
+
   /** One import RUN by id, or null. Optional `tx` joins a surrounding
    *  transaction (the engine re-reads the run under its own tx). */
   async findById(id: string, tx?: Prisma.TransactionClient): Promise<Import | null> {

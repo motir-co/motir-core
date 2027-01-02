@@ -43,9 +43,10 @@ import type { ServiceContext } from '@/lib/workItems/serviceContext';
 import { relationshipToLink } from '@/lib/workItems/linkRelationships';
 import type { RelationshipKind } from '@/lib/dto/workItemLinks';
 import { canParent, type IssueType } from '@/lib/issues/parentRules';
-import type { IssueSourceConnector, SourceIssue } from '../connectors/types';
+import type { IssueSourceConnector, SourceIssue, SourceIssuePage } from '../connectors/types';
 import { importEngineService, type ImportEngineDeps } from './importEngineService';
 import { splitPageErrors } from './importPageErrors';
+import { IMPORT_RUN_HEARTBEAT_MS, importRunLeaseCutoff } from './importRunLease';
 import type {
   ImportMapping,
   ImportResolveContext,
@@ -85,7 +86,8 @@ export type ImportRunProgress =
   | { type: 'summary'; counts: ImportRunCounts; status: Import['status'] };
 
 /** How often (in processed issues) the run flushes its live counts to the
- *  `Import` row so `GET /api/import/:id` reflects progress mid-run. */
+ *  `Import` row so `GET /api/import/:id` reflects progress mid-run. A slow run
+ *  flushes on its heartbeat as well (`startHeartbeat`). */
 const COUNTS_FLUSH_EVERY = 50;
 
 /** A resolved item, indexed by its source externalId for the 2nd pass. */
@@ -124,6 +126,10 @@ export const importPersistService = {
    * then a final summary). The SAME `classifyIssue` the dry-run preview uses
    * decides CREATE/UPDATE/SKIP — writes are the only addition.
    *
+   * However the run ends, the import leaves `running`: a source that fails part
+   * way, or a consumer that stops reading, closes it as `failed` with the counts
+   * so far, and the error still reaches the caller. Either way it can run again.
+   *
    * `engineDeps` injects the classifier's READ seams (default: the real
    * repositories) so the classify half stays unit-testable; the WRITE half runs
    * against the real services + Postgres (the motir-core test convention).
@@ -132,103 +138,111 @@ export const importPersistService = {
     params: RunImportParams,
     engineDeps: ImportEngineDeps = {},
   ): AsyncGenerator<ImportRunProgress> {
-    const { importId, connector, mapping, ctx } = params;
-    const source = connector.source as ImportSource;
-    const svcCtx: ServiceContext = { userId: ctx.importingUserId, workspaceId: ctx.workspaceId };
+    const { importId, ctx } = params;
 
     // ── Run-status guard ──────────────────────────────────────────────────
     // Flip draft/previewed/(retryable) → running ATOMICALLY; a second concurrent
     // run of the SAME import (already `running`) is rejected. This is the
     // primary defence against a re-run racing itself into duplicate creates —
     // the per-issue `FOR UPDATE` + `@@unique` cover the rarer cross-import race.
-    await withWorkspaceServiceContext(ctx.workspaceId, async (tx) => {
-      const current = await importRepository.findById(importId, tx);
-      if (current && current.status === 'running') {
-        throw new ImportAlreadyRunningError(importId);
-      }
-      await importRepository.update(importId, { status: 'running' }, tx);
-    });
+    // A `running` row whose process died is claimable again (`importRunLease`).
+    const claimed = await withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
+      importRepository.claimForRun(importId, importRunLeaseCutoff(), tx),
+    );
+    if (!claimed) throw new ImportAlreadyRunningError(importId);
 
     const counts: ImportRunCounts = { created: 0, updated: 0, skipped: 0, failed: 0 };
-    const resolved = new Map<string, ResolvedRef>();
-    const pending: PendingEdge[] = [];
-    let processed = 0;
+    let status: Import['status'] = 'failed';
+    let closed = false;
+    try {
+      yield* persistAllIssues(params, engineDeps, counts);
 
-    // ── Pass 1 — create/update every issue (no parent edges yet) ──────────
-    let cursor: string | null = null;
-    const seenCursors = new Set<string>();
-    for (;;) {
-      const page = await connector.listIssues(cursor);
-      const { unread, notes } = splitPageErrors(page);
-      for (const issue of page.issues) {
-        const progress = await persistOnePass1(
-          issue,
-          { source, mapping, ctx, svcCtx, importId },
-          engineDeps,
-          resolved,
-          pending,
-          counts,
-        );
-        const issueNotes = notes.get(issue.externalId);
-        yield issueNotes ? { ...progress, notes: issueNotes } : progress;
-        if (++processed % COUNTS_FLUSH_EVERY === 0)
-          await flushCounts(importId, ctx.workspaceId, counts);
-      }
-      // An issue the source could not give surfaces as a failed issue too — the
-      // same ones the preview listed as unread.
-      for (const e of unread) {
-        counts.failed += 1;
-        yield {
-          type: 'item',
-          externalId: e.externalId ?? '(unknown)',
-          plan: 'create',
-          workItemKey: null,
-          warnings: [],
-          error: e.message,
-        };
-      }
-      if (page.nextCursor === null || seenCursors.has(page.nextCursor)) break;
-      seenCursors.add(page.nextCursor);
-      cursor = page.nextCursor;
+      // ── Finalise the run status + counts ────────────────────────────────
+      status =
+        counts.failed === 0
+          ? 'succeeded'
+          : counts.created + counts.updated + counts.skipped > 0
+            ? 'partially_failed'
+            : 'failed';
+      await writeRun(importId, ctx.workspaceId, counts, status);
+      closed = true;
+    } finally {
+      // The run was cut short: the source threw, or the consumer stopped reading.
+      if (!closed) await closeUnfinishedRun(importId, ctx.workspaceId, counts);
     }
-
-    // ── Pass 2 — wire parents + relationship links now every item exists ──
-    for (const edge of pending) {
-      const warnings = await wireEdges(edge, { source, ctx, svcCtx }, resolved);
-      if (warnings.length > 0) {
-        yield {
-          type: 'item',
-          externalId: edge.externalId,
-          plan: 'update',
-          workItemKey: null,
-          warnings,
-        };
-      }
-    }
-
-    // ── Finalise the run status + counts ──────────────────────────────────
-    const status: Import['status'] =
-      counts.failed === 0
-        ? 'succeeded'
-        : counts.created + counts.updated + counts.skipped > 0
-          ? 'partially_failed'
-          : 'failed';
-    await withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
-      importRepository.update(
-        importId,
-        {
-          status,
-          createdCount: counts.created,
-          updatedCount: counts.updated,
-          skippedCount: counts.skipped,
-          failedCount: counts.failed,
-        },
-        tx,
-      ),
-    );
     yield { type: 'summary', counts, status };
   },
 };
+
+/** Both passes of a run: every issue, then the edges between them. Tallies into
+ *  the caller's `counts`, so what was done is known however the passes end. */
+async function* persistAllIssues(
+  params: RunImportParams,
+  engineDeps: ImportEngineDeps,
+  counts: ImportRunCounts,
+): AsyncGenerator<ImportRunProgress> {
+  const { importId, connector, mapping, ctx } = params;
+  const source = connector.source as ImportSource;
+  const svcCtx: ServiceContext = { userId: ctx.importingUserId, workspaceId: ctx.workspaceId };
+  const heartbeat = startHeartbeat(importId, ctx.workspaceId, counts);
+
+  const resolved = new Map<string, ResolvedRef>();
+  const pending: PendingEdge[] = [];
+  let processed = 0;
+
+  // ── Pass 1 — create/update every issue (no parent edges yet) ──────────
+  let cursor: string | null = null;
+  const seenCursors = new Set<string>();
+  for (;;) {
+    const page: SourceIssuePage = await heartbeat.during(connector.listIssues(cursor));
+    const { unread, notes } = splitPageErrors(page);
+    for (const issue of page.issues) {
+      const progress = await persistOnePass1(
+        issue,
+        { source, mapping, ctx, svcCtx, importId },
+        engineDeps,
+        resolved,
+        pending,
+        counts,
+      );
+      const issueNotes = notes.get(issue.externalId);
+      yield issueNotes ? { ...progress, notes: issueNotes } : progress;
+      if (++processed % COUNTS_FLUSH_EVERY === 0) await heartbeat.beat();
+      else await heartbeat.beatIfDue();
+    }
+    // An issue the source could not give surfaces as a failed issue too — the
+    // same ones the preview listed as unread.
+    for (const e of unread) {
+      counts.failed += 1;
+      yield {
+        type: 'item',
+        externalId: e.externalId ?? '(unknown)',
+        plan: 'create',
+        workItemKey: null,
+        warnings: [],
+        error: e.message,
+      };
+    }
+    if (page.nextCursor === null || seenCursors.has(page.nextCursor)) break;
+    seenCursors.add(page.nextCursor);
+    cursor = page.nextCursor;
+  }
+
+  // ── Pass 2 — wire parents + relationship links now every item exists ──
+  for (const edge of pending) {
+    const warnings = await wireEdges(edge, { source, ctx, svcCtx }, resolved);
+    await heartbeat.beatIfDue();
+    if (warnings.length > 0) {
+      yield {
+        type: 'item',
+        externalId: edge.externalId,
+        plan: 'update',
+        workItemKey: null,
+        warnings,
+      };
+    }
+  }
+}
 
 /** Persist ONE issue (pass 1): classify (identical to preview) → CREATE / UPDATE
  *  / SKIP through `workItemsService`, apply status + labels + comments, record
@@ -556,16 +570,19 @@ function commentWithAttribution(c: ResolvedComment): string {
   return `_Imported comment — originally by ${who}${when}_\n\n${c.body}`;
 }
 
-/** Flush live counts to the `Import` row (mid-run progress for `GET /:id`). */
-async function flushCounts(
+/** Write a run's counts, and its status once it has one. Every write renews the
+ *  row's `updatedAt`, which is what keeps the run's claim (`importRunLease`). */
+async function writeRun(
   importId: string,
   workspaceId: string,
   counts: ImportRunCounts,
+  status?: Import['status'],
 ): Promise<void> {
   await withWorkspaceServiceContext(workspaceId, (tx) =>
     importRepository.update(
       importId,
       {
+        status,
         createdCount: counts.created,
         updatedCount: counts.updated,
         skippedCount: counts.skipped,
@@ -574,4 +591,54 @@ async function flushCounts(
       tx,
     ),
   );
+}
+
+/** Close a run that was cut short. It is `failed` whatever it had already
+ *  imported, never `partially_failed`: that status says the whole source was read,
+ *  and the migrate wizard takes it as a finished import. A close that cannot be
+ *  written is logged, so the error that ended the run is the one that leaves; the
+ *  lease then frees the row. */
+async function closeUnfinishedRun(
+  importId: string,
+  workspaceId: string,
+  counts: ImportRunCounts,
+): Promise<void> {
+  try {
+    await writeRun(importId, workspaceId, counts, 'failed');
+  } catch (err) {
+    console.error('[importPersistService] could not close an unfinished import', { importId, err });
+  }
+}
+
+/** Renews a live run's row and flushes its counts (mid-run progress for
+ *  `GET /:id`). A beat that cannot be written never ends the run. */
+function startHeartbeat(importId: string, workspaceId: string, counts: ImportRunCounts) {
+  let lastBeatAt = Date.now();
+  const beat = async (): Promise<void> => {
+    lastBeatAt = Date.now();
+    try {
+      await writeRun(importId, workspaceId, counts);
+    } catch (err) {
+      console.error('[importPersistService] could not renew a running import', { importId, err });
+    }
+  };
+  return {
+    beat,
+    /** Between issues: beat once the last one is a heartbeat old. */
+    beatIfDue: async (): Promise<void> => {
+      if (Date.now() - lastBeatAt >= IMPORT_RUN_HEARTBEAT_MS) await beat();
+    },
+    /** While the source is asked for a page, which its retries can make long. */
+    during: async <T>(work: Promise<T>): Promise<T> => {
+      let beating = Promise.resolve();
+      const timer = setInterval(() => (beating = beat()), IMPORT_RUN_HEARTBEAT_MS);
+      try {
+        return await work;
+      } finally {
+        clearInterval(timer);
+        // A late beat must not write its older counts over newer ones.
+        await beating;
+      }
+    },
+  };
 }

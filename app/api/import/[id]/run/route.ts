@@ -48,18 +48,22 @@ export async function POST(
 
   const encoder = new TextEncoder();
   const line = (p: ImportRunProgress) => encoder.encode(`${JSON.stringify(p)}\n`);
+  // Set once the reader has gone (the tab closed, the person pressed Stop).
+  let abandoned = false;
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
         if (!first.done) controller.enqueue(line(first.value));
         for (;;) {
           const next = await gen.next();
-          if (next.done) break;
+          if (next.done || abandoned) break;
           controller.enqueue(line(next.value));
         }
       } catch (err) {
+        if (abandoned) return;
         // A failure AFTER streaming began — the status is already 200; surface it
         // as a terminal error event rather than dropping the connection silently.
+        // No `summary` follows it, which is how the client knows the run failed.
         controller.enqueue(
           line({
             type: 'item',
@@ -71,8 +75,14 @@ export async function POST(
           }),
         );
       } finally {
-        controller.close();
+        // Ends the run where it stands, so the import is not left `running`; a run
+        // that already ended ignores it.
+        await gen.return(undefined);
+        if (!abandoned) controller.close();
       }
+    },
+    cancel() {
+      abandoned = true;
     },
   });
 

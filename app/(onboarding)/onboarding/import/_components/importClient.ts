@@ -190,7 +190,9 @@ export async function preview(
  * newline-delimited line is one `RunProgress` event; `onProgress` fires per
  * event as it arrives (the aria-live counts advance from it). A pre-run 4xx is a
  * real status code (the generator is primed before the 200 stream opens), thrown
- * here as an `ImportApiError` BEFORE any streaming begins.
+ * here as an `ImportApiError` BEFORE any streaming begins. A run that finished
+ * always ends its stream with a `summary`; a stream that ends without one is a run
+ * that failed part way, thrown as `IMPORT_RUN_INCOMPLETE`.
  */
 export async function runImport(
   importId: string,
@@ -206,8 +208,14 @@ export async function runImport(
     signal,
   });
   if (!res.ok) await readError(res);
-  if (!res.body) return;
+  const incomplete = new ImportApiError('IMPORT_RUN_INCOMPLETE', res.status);
+  if (!res.body) throw incomplete;
 
+  let finished = false;
+  const deliver = (event: RunProgress) => {
+    if (event.type === 'summary') finished = true;
+    onProgress(event);
+  };
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
@@ -219,12 +227,13 @@ export async function runImport(
     while (nl !== -1) {
       const line = buffer.slice(0, nl).trim();
       buffer = buffer.slice(nl + 1);
-      if (line) emit(line, onProgress);
+      if (line) emit(line, deliver);
       nl = buffer.indexOf('\n');
     }
   }
   const tail = buffer.trim();
-  if (tail) emit(tail, onProgress);
+  if (tail) emit(tail, deliver);
+  if (!finished) throw incomplete;
 }
 
 function emit(line: string, onProgress: (event: RunProgress) => void): void {
