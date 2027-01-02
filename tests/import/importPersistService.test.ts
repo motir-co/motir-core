@@ -793,7 +793,7 @@ describe('importPersistService.runImport', () => {
       };
       const edgesPending = async (externalId: string) =>
         (await adminDb.importedIssue.findFirstOrThrow({ where: { externalId } })).edgesPending;
-      const moveChildTo = async (parentId: string) =>
+      const moveChildTo = async (parentId: string | null) =>
         workItemsService.updateWorkItem((await item('Child')).id, { parentId }, ctxOf);
       /** A person moves the child under another story in Motir; answers that story. */
       const moveChild = async () => {
@@ -953,6 +953,108 @@ describe('importPersistService.runImport', () => {
       const last = summaryOf(await run(fakeConnector('jira', [parent, edited, other])));
       expect(last.counts).toEqual({ created: 1, updated: 0, skipped: 2, failed: 0 });
       expect((await item('Child')).parentId).toBe(chosen);
+    });
+
+    it('keeps a parent a person set when the source edits the child, and says so each time', async () => {
+      const { run, item, moveChild } = await setup();
+      await run(fakeConnector('jira', [parent, child, other]));
+      const chosen = await moveChild();
+      for (const descriptionMd of ['edited', 'edited again']) {
+        const edited = { ...child, descriptionMd };
+        const events = await run(fakeConnector('jira', [parent, edited, other]));
+        expect(summaryOf(events).counts).toEqual({ created: 0, updated: 1, skipped: 2, failed: 0 });
+        expect(JSON.stringify(events)).toContain(
+          'parent \\"ACME-1\\" of \\"ACME-2\\" not applied — its parent was changed in Motir',
+        );
+        expect(await item('Child')).toMatchObject({ parentId: chosen, descriptionMd });
+      }
+    });
+
+    it('keeps a parent a person set when the source names a new one that comes in one import later', async () => {
+      const { run, item, moveChild } = await setup();
+      await run(fakeConnector('jira', [parent, child, other]));
+      const chosen = await moveChild();
+      const newParent = makeSourceIssue({ externalId: 'ACME-4', title: 'New', type: 'story' });
+      const moved = { ...child, parentExternalId: 'ACME-4' };
+      const unread = [{ externalId: 'ACME-4', message: 'could not read ACME-4' }];
+      const first = await run(fakeConnector('jira', [parent, moved, other], unread));
+      expect(JSON.stringify(first)).toContain('its parent was changed in Motir');
+      expect((await item('Child')).parentId).toBe(chosen);
+
+      const last = await run(fakeConnector('jira', [parent, newParent, moved, other]));
+      expect(summaryOf(last).counts).toEqual({ created: 1, updated: 0, skipped: 3, failed: 0 });
+      expect(JSON.stringify(last)).toContain('its parent was changed in Motir');
+      expect((await item('Child')).parentId).toBe(chosen);
+    });
+
+    it('keeps a child a person moved to the top level', async () => {
+      const { run, item, moveChildTo } = await setup();
+      const task = { ...child, type: 'task' };
+      await run(fakeConnector('jira', [parent, task, other]));
+      await moveChildTo(null);
+      await run(fakeConnector('jira', [parent, { ...task, descriptionMd: 'edited' }, other]));
+      expect((await item('Child')).parentId).toBeNull();
+    });
+
+    it('follows every parent changed in the source while nobody moved the child', async () => {
+      const { run, item } = await setup();
+      await run(fakeConnector('jira', [parent, child, other]));
+      const stories = ['ACME-4', 'ACME-5'].map((externalId) =>
+        makeSourceIssue({ externalId, title: externalId, type: 'story' }),
+      );
+      for (const { externalId } of stories) {
+        const moved = { ...child, parentExternalId: externalId };
+        const events = await run(fakeConnector('jira', [parent, ...stories, moved, other]));
+        expect((await item('Child')).parentId).toBe((await item(externalId)).id);
+        expect(JSON.stringify(events)).not.toContain('not applied');
+      }
+    });
+
+    it('follows the source again once a person puts the child back, or where the source has it', async () => {
+      const { run, item, moveChild, moveChildTo } = await setup();
+      const next = makeSourceIssue({ externalId: 'ACME-4', title: 'New', type: 'story' });
+      const all = (edited: SourceIssue) => fakeConnector('jira', [parent, next, edited, other]);
+      await run(all(child));
+      await moveChild();
+      await moveChildTo((await item('Parent')).id);
+      await run(all({ ...child, parentExternalId: 'ACME-4' }));
+      expect((await item('Child')).parentId).toBe((await item('New')).id);
+
+      // The person is ahead of the source, which then names the same parent.
+      await moveChildTo((await item('Parent')).id);
+      await run(all({ ...child, descriptionMd: 'edited' }));
+      await run(all({ ...child, parentExternalId: 'ACME-4' }));
+      expect((await item('Child')).parentId).toBe((await item('New')).id);
+    });
+
+    it('still takes a type changed in the source for a child a person moved', async () => {
+      const { run, item, moveChild } = await setup();
+      const task = { ...child, type: 'task' };
+      await run(fakeConnector('jira', [parent, task, other]));
+      const chosen = await moveChild();
+      await run(fakeConnector('jira', [parent, { ...child, type: 'bug' }, other]));
+      expect(await item('Child')).toMatchObject({ parentId: chosen, kind: 'bug' });
+
+      // A type that cannot sit under the person's parent is a warning.
+      const events = await run(fakeConnector('jira', [parent, { ...child, type: 'story' }, other]));
+      expect(await item('Child')).toMatchObject({ parentId: chosen, kind: 'bug' });
+      expect(JSON.stringify(events)).toContain('could not set type of \\"ACME-2\\"');
+    });
+
+    it('tries a parent it could not set again on the next update', async () => {
+      const { run, item, expectWired } = await setup();
+      const update = workItemsService.updateWorkItem;
+      const spy = vi
+        .spyOn(workItemsService, 'updateWorkItem')
+        .mockImplementation((id, patch, ...rest) =>
+          patch.parentId ? Promise.reject(new Error('write failed')) : update(id, patch, ...rest),
+        );
+      const first = await run(fakeConnector('jira', [parent, child, other]));
+      spy.mockRestore();
+      expect(JSON.stringify(first)).toContain('could not set parent of \\"ACME-2\\": write failed');
+      expect((await item('Child')).parentId).toBeNull();
+      await run(fakeConnector('jira', [parent, { ...child, descriptionMd: 'edited' }, other]));
+      await expectWired();
     });
 
     it('restores the kind of a child a person already put under its source parent', async () => {

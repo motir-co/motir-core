@@ -10184,10 +10184,10 @@ model ImportedIssue {
   /// With `edgesPending` set, only links are still owed: the parent is settled, so a
   /// later run leaves it as a person may have changed it (MOTIR-13906).
   parentWired     Boolean      @default(false) @map("parent_wired")
-  /// The work item's parent when the import last wrote the issue, null at the top
-  /// level. While the parent is owed, another one now was set by a person, and the
-  /// import leaves it (MOTIR-13906). A remembered id, compared only: no relation,
-  /// because deleting that parent must not change what was seen.
+  /// The parent the import itself last gave the work item, null at the top level.
+  /// Another one now was set by a person, and a later import leaves it
+  /// (MOTIR-13906, MOTIR-13943). A remembered id, compared only: no relation,
+  /// because deleting that parent must not change what was given.
   parentBeforeId  String?      @map("parent_before_id")
   /// The source could not give this issue's comments when it was created
   /// (MOTIR-13886), or the import failed before they were all in (MOTIR-13897), and
