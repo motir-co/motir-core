@@ -230,6 +230,7 @@ describe('creating and editing', () => {
     const { opener } = await edit();
     expect(screen.getByText('Edit 1.4.0')).toBeTruthy();
     expect(field('Version').value).toBe('1.4.0');
+    expect(field('Version').maxLength).toBe(255);
     expect(field('Description').value).toBe('Export to PDF\nDark theme');
     type('Description', 'Export to PDF');
     api.update.mockResolvedValue(ok(release()));

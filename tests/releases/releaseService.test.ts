@@ -232,9 +232,16 @@ describe('editing and deleting', () => {
 });
 
 describe('the values refused', () => {
+  it('the longest version is stored, spaces around it not counted', async () => {
+    const p = await liveProject();
+    const version = '版'.repeat(255);
+    expect(await create(p, { version: ` ${version} ` })).toMatchObject({ version });
+  });
+
   const cases: [string, Partial<CreateReleaseInput>, string][] = [
     ['an empty version', { version: '' }, 'RELEASE_VERSION_REQUIRED'],
     ['a version of only spaces', { version: ' \t ' }, 'RELEASE_VERSION_REQUIRED'],
+    ['a version of 256 characters', { version: 'v'.repeat(256) }, 'RELEASE_VERSION_TOO_LONG'],
     ['a day that does not exist', { releaseDate: '2027-02-30' }, 'RELEASE_DATE_INVALID'],
     ['a date that is not written as a day', { releaseDate: '1 March' }, 'RELEASE_DATE_INVALID'],
     ['both, version first', { version: '', releaseDate: 'x' }, 'RELEASE_VERSION_REQUIRED'],

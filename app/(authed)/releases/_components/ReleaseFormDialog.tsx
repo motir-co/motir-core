@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import type { CreateReleaseInput, ProjectReleaseDto } from '@/lib/dto/releases';
 import { releasesClient, type ReleaseRefusal } from '@/lib/releases/client';
+import { RELEASE_VERSION_MAX_LENGTH } from '@/lib/releases/limits';
 import { WriteNotice } from './RoomNotices';
 
 // The create and edit form (Story MOTIR-7138 · MOTIR-13855): one dialog over the room.
@@ -94,6 +95,7 @@ export function ReleaseFormDialog({
                 value={version}
                 disabled={saving}
                 autoComplete="off"
+                maxLength={RELEASE_VERSION_MAX_LENGTH}
                 error={touched.version && !version.trim() ? t('form.requiredVersion') : undefined}
                 onChange={(event) => {
                   setVersion(event.target.value);

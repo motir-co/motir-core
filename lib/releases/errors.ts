@@ -1,3 +1,5 @@
+import { RELEASE_VERSION_MAX_LENGTH } from './limits';
+
 /**
  * Why a release is refused (Story MOTIR-7138 · MOTIR-13852). Each `code` is the contract
  * the page reads; the message is for a log. A missing project and a missing permission
@@ -36,6 +38,14 @@ export class ReleaseVersionRequiredError extends Error {
   constructor() {
     super('A release needs a version.');
     this.name = 'ReleaseVersionRequiredError';
+  }
+}
+
+export class ReleaseVersionTooLongError extends Error {
+  readonly code = 'RELEASE_VERSION_TOO_LONG' as const;
+  constructor() {
+    super(`A release's version can have at most ${RELEASE_VERSION_MAX_LENGTH} characters.`);
+    this.name = 'ReleaseVersionTooLongError';
   }
 }
 

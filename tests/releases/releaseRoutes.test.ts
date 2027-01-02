@@ -252,6 +252,7 @@ describe('the refusals', () => {
 
   it.each([
     ['RELEASE_VERSION_REQUIRED', { version: ' ' }],
+    ['RELEASE_VERSION_TOO_LONG', { version: 'v'.repeat(3000) }],
     ['RELEASE_DATE_INVALID', { releaseDate: '2027-02-30' }],
   ])('%s is a 422 on create and on edit', async (code, over) => {
     const p = await liveProject();
@@ -275,7 +276,7 @@ describe('the refusals', () => {
 
   it('every refusal the service can raise has a status below 500', () => {
     const raised = Object.values(errors).map((Refusal) => new Refusal('x'));
-    expect(raised).toHaveLength(6);
+    expect(raised).toHaveLength(7);
     for (const err of raised) expect(releaseErrorResponse(err)?.status).toBeLessThan(500);
   });
 

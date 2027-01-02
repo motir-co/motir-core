@@ -7,6 +7,7 @@ import {
   ReleaseNotFoundError,
   ReleaseVersionRequiredError,
   ReleaseVersionTakenError,
+  ReleaseVersionTooLongError,
 } from './errors';
 
 /**
@@ -28,7 +29,11 @@ export function releaseErrorResponse(err: unknown): NextResponse | null {
   }
   if (err instanceof ReleaseAlreadyReleasedError) return refuse(err, 409);
   if (err instanceof ReleaseVersionTakenError) return refuse(err, 409, { version: err.version });
-  if (err instanceof ReleaseVersionRequiredError || err instanceof ReleaseDateInvalidError) {
+  if (
+    err instanceof ReleaseVersionRequiredError ||
+    err instanceof ReleaseVersionTooLongError ||
+    err instanceof ReleaseDateInvalidError
+  ) {
     return refuse(err, 422);
   }
   return projectErrorResponse(err);

@@ -10,7 +10,9 @@ import {
   ReleaseNotFoundError,
   ReleaseVersionRequiredError,
   ReleaseVersionTakenError,
+  ReleaseVersionTooLongError,
 } from '@/lib/releases/errors';
+import { RELEASE_VERSION_MAX_LENGTH } from '@/lib/releases/limits';
 import { dateOf } from '@/lib/releases/releaseDay';
 import { projectRepository } from '@/lib/repositories/projectRepository';
 import { releaseRepository } from '@/lib/repositories/releaseRepository';
@@ -92,6 +94,7 @@ async function assertChangeable(
 function versionOf(typed: string): string {
   const version = typed.trim();
   if (version === '') throw new ReleaseVersionRequiredError();
+  if (version.length > RELEASE_VERSION_MAX_LENGTH) throw new ReleaseVersionTooLongError();
   return version;
 }
 
