@@ -1390,3 +1390,17 @@ Reused: `common.retry` (Try again / 重试), `pages.tree.loadMore` (Load more / 
 - App-wide or command-palette search; filters, sort, saved searches or a similarity threshold;
   searching archived pages.
 - The tree rows, the header and the rail, which are the approved mocks' and the shipped page's.
+
+---
+
+## The page title wraps (MOTIR-13940)
+
+Amends _The title_ under _The page — `/pages/<id>`_, drawn by [`page.mock.html`](page.mock.html). That
+section specifies the writer's title as an unboxed `<input>`, which cannot wrap, so a title wider than
+its column was cut off for anyone who can edit the page. **No new mock**: the wrapped title already
+exists as the viewer's `<h1>`, and the writer's field now matches it at every length.
+
+- **Writer**: an unboxed one-row `<textarea>`, in the same type, size, place, ink and placeholder, as
+  tall as its title. It never scrolls and has no resize handle. A short title is one 32px line, as drawn.
+- The title is still **one logical line**: Enter moves focus to the body, and line breaks in pasted
+  text become spaces.
