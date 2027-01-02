@@ -37,6 +37,7 @@ import type { Import, ImportSource } from '@/generated/prisma/client';
 import { workItemsService } from '@/lib/services/workItemsService';
 import { labelsService } from '@/lib/services/labelsService';
 import { commentsService } from '@/lib/services/commentsService';
+import { commentRepository } from '@/lib/repositories/commentRepository';
 import { importRepository } from '@/lib/repositories/importRepository';
 import { importedIssueRepository } from '@/lib/repositories/importedIssueRepository';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
@@ -345,18 +346,7 @@ async function persistOnePass1(
       await labelsService.setLabels(workItemId, payload.labels, svcCtx);
     }
 
-    // Comments — only on CREATE (append-new-on-re-run needs comment provenance
-    // not modelled yet; re-importing on every run would duplicate). Author +
-    // timestamp preserved via an in-body attribution line (ADR §Consequences #3
-    // degraded fallback — `addComment` forces the importing user + now()).
-    const commentWarnings: string[] = [];
-    if (plan === 'create' && payload.comments.length > 0) {
-      for (const c of payload.comments) {
-        await commentsService.addComment(workItemId, { bodyMd: commentWithAttribution(c) }, svcCtx);
-      }
-    } else if (plan === 'update' && payload.comments.length > 0) {
-      commentWarnings.push('source comments are imported once, on first import — not re-synced');
-    }
+    const commentWarnings = await importComments(workItemId, row, svcCtx);
 
     // Attachments — recorded as a warning: fetching source bytes needs the
     // connector's per-source auth scope (MOTIR-943), out of this slice's scope.
@@ -381,6 +371,12 @@ async function persistOnePass1(
       workItemId,
       importId,
       sourceHash: row.sourceHash,
+      // Stays set until a run brings comments: an empty list on a later run does
+      // not prove the source has none.
+      commentsMissing:
+        plan === 'create'
+          ? (issue.commentsUnavailable ?? false)
+          : row.commentsMissing && payload.comments.length === 0,
     });
 
     resolved.set(issue.externalId, { workItemId, desiredKind });
@@ -511,6 +507,7 @@ async function upsertMappingSafely(input: {
   workItemId: string;
   importId: string;
   sourceHash: string;
+  commentsMissing: boolean;
 }): Promise<void> {
   const write = () =>
     withWorkspaceServiceContext(input.workspaceId, async (tx) => {
@@ -545,6 +542,37 @@ function sourceLinkToRelationship(type: string): RelationshipKind {
   if (t === 'duplicates' || t === 'duplicate') return 'duplicates';
   if (t === 'clones' || t === 'clone') return 'clones';
   return 'relates_to';
+}
+
+/** Import an issue's source comments ONCE — on CREATE, or on the first re-run that
+ *  has them when the source could not give them then (MOTIR-13886). Any other
+ *  re-run leaves them alone: re-importing would duplicate, and appending new ones
+ *  needs comment provenance not modelled yet. Author + timestamp are preserved via
+ *  an in-body attribution line (ADR §Consequences #3 degraded fallback —
+ *  `addComment` forces the importing user + now()). Returns the warnings. */
+async function importComments(
+  workItemId: string,
+  row: ImportPlanRow,
+  svcCtx: ServiceContext,
+): Promise<string[]> {
+  const bodies = row.payload.comments.map(commentWithAttribution);
+  if (bodies.length === 0) return [];
+  if (row.plan !== 'create' && !row.commentsMissing) {
+    return ['source comments are imported once, on first import — not re-synced'];
+  }
+  // A re-run that stopped half way through these comments left some behind and the
+  // issue still marked, so add only the ones that are not there.
+  const present = new Set(
+    row.plan === 'create'
+      ? []
+      : await withWorkspaceServiceContext(svcCtx.workspaceId, (tx) =>
+          commentRepository.listBodiesByWorkItem(workItemId, tx),
+        ),
+  );
+  for (const bodyMd of bodies) {
+    if (!present.has(bodyMd)) await commentsService.addComment(workItemId, { bodyMd }, svcCtx);
+  }
+  return [];
 }
 
 /** Prefix an imported comment with a source-author/timestamp attribution line —

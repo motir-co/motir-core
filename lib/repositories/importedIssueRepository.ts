@@ -25,6 +25,9 @@ export interface UpsertImportedIssueInput {
   /** Hash of the source issue's mapped fields at this import — lets a later run
    *  detect a source-side change (re-sync) vs an unchanged issue (skip). */
   sourceHash?: string | null;
+  /** The source could not give this issue's comments and no import has added them
+   *  since. Omitted → false. */
+  commentsMissing?: boolean;
 }
 
 export const importedIssueRepository = {
@@ -80,6 +83,7 @@ export const importedIssueRepository = {
     tx: Prisma.TransactionClient,
   ): Promise<ImportedIssue> {
     const { projectId, source, externalId, workspaceId, workItemId, importId, sourceHash } = input;
+    const commentsMissing = input.commentsMissing ?? false;
     return tx.importedIssue.upsert({
       where: { projectId_source_externalId: { projectId, source, externalId } },
       create: {
@@ -90,11 +94,13 @@ export const importedIssueRepository = {
         workItemId,
         importId: importId ?? null,
         sourceHash: sourceHash ?? null,
+        commentsMissing,
       },
       update: {
         workItemId,
         importId: importId ?? null,
         sourceHash: sourceHash ?? null,
+        commentsMissing,
       },
     });
   },

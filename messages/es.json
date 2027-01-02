@@ -10654,7 +10654,7 @@
       "retry": "Reintentar",
       "startImport": "Iniciar importación",
       "incompleteTitle": "{count, plural, one {# elemento llegó incompleto} other {# elementos llegaron incompletos}}",
-      "incompleteHint": "El origen no pudo entregarlo todo. Compara estos elementos con el origen y añade en Motir lo que falte.",
+      "incompleteHint": "El origen no pudo entregarlo todo. Al importar de nuevo se añaden los comentarios que no estaban disponibles. Añade en Motir lo demás que falte.",
       "logLabel": "Progreso de la importación"
     },
     "errors": {

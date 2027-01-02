@@ -173,14 +173,16 @@ export class GithubConnector implements IssueSourceConnector {
       if (raw.pull_request) continue;
       const externalId = `${this.repoRef()}#${raw.number}`;
       let comments: SourceComment[] = [];
+      let commentsUnavailable = false;
       if (this.includeComments && (raw.comments ?? 0) > 0) {
         try {
           comments = await this.fetchComments(raw);
         } catch (err) {
+          commentsUnavailable = true;
           errors.push({ externalId, message: `comments unavailable: ${String(err)}` });
         }
       }
-      issues.push(this.mapIssue(raw, externalId, comments));
+      issues.push({ ...this.mapIssue(raw, externalId, comments), commentsUnavailable });
     }
 
     // Page forward via the Link header's rel="next" (its `page` param); absent →

@@ -118,6 +118,7 @@ export const importEngineService = {
       warnings,
       sourceHash,
       existingWorkItemId,
+      commentsMissing: existing?.commentsMissing ?? false,
     };
   },
 
