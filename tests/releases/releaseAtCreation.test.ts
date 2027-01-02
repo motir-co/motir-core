@@ -140,7 +140,7 @@ describe('a creation under a parent', () => {
     const task = await create(p, 'Task', story.id);
     const rename = { version: '2.0', releaseDate: release.releaseDate, description: null };
     await releaseService.updateRelease({ ...p.at, releaseId: release.id, input: rename });
-    await releaseService.deleteRelease({ ...p.at, releaseId: release.id });
+    await releaseService.deleteRelease({ ...p.at, releaseId: release.id, moveCardsTo: null });
 
     const [birth] = await releaseHistory(task.id);
     expect(birth!.cell).toMatchObject({ to: '1.0', addedWith: story.identifier });
@@ -237,7 +237,8 @@ describe('a creation beside a change of its parent’s release', () => {
       'put in': () => putInto(p, first.id, story),
       moved: () => putInto(p, second.id, story),
       'taken out': () => putInto(p, null, story),
-      deleted: () => releaseService.deleteRelease({ ...p.at, releaseId: first.id }),
+      deleted: () =>
+        releaseService.deleteRelease({ ...p.at, releaseId: first.id, moveCardsTo: null }),
     };
     const results = await Promise.allSettled([changes[change](), create(p, 'Child', story.id)]);
     expect(results.map((r) => r.status)).toEqual(['fulfilled', 'fulfilled']);

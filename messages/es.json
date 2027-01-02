@@ -20467,7 +20467,21 @@
       "title": "¿Eliminar {version}?",
       "body": "La versión y su descripción se eliminan de este proyecto. Esta acción no se puede deshacer.",
       "confirm": "Eliminar versión",
-      "failed": "No se pudo eliminar la versión. No se ha cambiado nada."
+      "failed": "No se pudo eliminar la versión. No se ha cambiado nada.",
+      "counting": "Contando los elementos de esta versión…",
+      "countFailed": "No se pudieron contar los elementos de esta versión. No se ha cambiado nada.",
+      "inUse": "{count, plural, one {<strong># elemento</strong> está en esta versión. Sigue tu elección, aunque esté hecho. No se elimina ningún elemento.} other {<strong># elementos</strong> están en esta versión. Los elementos hechos también siguen tu elección. No se elimina ningún elemento.}}",
+      "choice": "Qué pasa con los elementos",
+      "move": "{count, plural, one {Mover el elemento a otra versión abierta} other {Mover los # elementos a otra versión abierta}}",
+      "moveNote": "No cambia nada más de un elemento.",
+      "pick": "Elige una versión",
+      "takeOut": "{count, plural, one {Dejar el elemento sin versión} other {Dejar los # elementos sin versión}}",
+      "takeOutNote": "{count, plural, one {Sigue en el proyecto, sin versión.} other {Siguen en el proyecto, sin versión.}}",
+      "onlyTakeOut": "No hay ninguna otra versión abierta, así que no se pueden mover los elementos.",
+      "gotCards": "No se ha eliminado nada. Se añadieron elementos a esta versión mientras esta pregunta estaba abierta.",
+      "nothingDeleted": "No se ha eliminado nada.",
+      "targetGoneNext": "La versión elegida se eliminó. La próxima versión abierta es {next}, el {date}.",
+      "targetGone": "La versión elegida se eliminó. No hay ninguna otra versión abierta."
     },
     "refused": {
       "versionTaken": "Este proyecto ya tiene una versión {version}. Use otro número.",

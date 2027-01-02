@@ -22,7 +22,7 @@ const isText = (value: unknown): value is string =>
 const isIds = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((id) => isText(id) && id !== '');
 
-async function readObject(req: Request): Promise<Read<Record<string, unknown>>> {
+async function readObject(req: Pick<Request, 'json'>): Promise<Read<Record<string, unknown>>> {
   const body: unknown = await req.json().catch(() => null);
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
     return refuse('Expected a JSON object.');
@@ -48,6 +48,22 @@ export async function readReleaseEdit(req: Request): Promise<Read<UpdateReleaseI
 }
 
 /** A create may bring existing cards along (MOTIR-13916). Without any, `cardIds` is empty. */
+/** A delete's body is optional, and so is its one field: left out, no choice was made. */
+export async function readReleaseDelete(
+  req: Request,
+): Promise<Read<{ moveCardsTo?: string | null }>> {
+  const sent = await req.text();
+  if (sent.trim() === '') return { ok: true, input: {} };
+  const body = await readObject(new Response(sent));
+  if (!body.ok) return body;
+  const { moveCardsTo } = body.input;
+  if (moveCardsTo === undefined) return { ok: true, input: {} };
+  if (moveCardsTo !== null && (!isText(moveCardsTo) || moveCardsTo === '')) {
+    return refuse('`moveCardsTo` must be the id of a release or null.');
+  }
+  return { ok: true, input: { moveCardsTo } };
+}
+
 export async function readNewRelease(req: Request): Promise<Read<CreateReleaseWithCardsInput>> {
   const body = await readObject(req);
   if (!body.ok) return body;

@@ -20461,7 +20461,21 @@
       "title": "{version}을(를) 삭제할까요?",
       "body": "릴리스와 설명이 이 프로젝트에서 제거됩니다. 이 작업은 되돌릴 수 없습니다.",
       "confirm": "릴리스 삭제",
-      "failed": "릴리스를 삭제할 수 없습니다. 변경된 내용은 없습니다."
+      "failed": "릴리스를 삭제할 수 없습니다. 변경된 내용은 없습니다.",
+      "counting": "이 릴리스의 항목을 세는 중…",
+      "countFailed": "이 릴리스의 항목을 셀 수 없습니다. 변경된 내용은 없습니다.",
+      "inUse": "{count, plural, other {이 릴리스에는 <strong>항목 #개</strong>가 있습니다. 완료된 항목도 선택을 따릅니다. 항목은 삭제되지 않습니다.}}",
+      "choice": "항목 처리 방법",
+      "move": "{count, plural, other {항목 #개를 모두 열려 있는 다른 릴리스로 옮기기}}",
+      "moveNote": "항목의 다른 내용은 바뀌지 않습니다.",
+      "pick": "릴리스 선택",
+      "takeOut": "{count, plural, other {항목 #개를 모두 릴리스에서 빼기}}",
+      "takeOutNote": "{count, plural, other {릴리스 없이 프로젝트에 남습니다.}}",
+      "onlyTakeOut": "열려 있는 다른 릴리스가 없어 항목을 옮길 수 없습니다.",
+      "gotCards": "삭제된 항목은 없습니다. 이 질문이 열려 있는 동안 이 릴리스에 항목이 추가되었습니다.",
+      "nothingDeleted": "삭제된 내용은 없습니다.",
+      "targetGoneNext": "선택한 릴리스가 삭제되었습니다. 다음으로 열린 릴리스는 {next}({date})입니다.",
+      "targetGone": "선택한 릴리스가 삭제되었습니다. 열려 있는 다른 릴리스가 없습니다."
     },
     "refused": {
       "versionTaken": "이 프로젝트에는 이미 {version} 릴리스가 있습니다. 다른 버전을 사용하세요.",

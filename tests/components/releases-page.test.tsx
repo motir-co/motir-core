@@ -13,7 +13,7 @@ import en from '@/messages/en.json';
 // whose own answers are tested in `tests/releases/releasesClient.test.ts`.
 
 const { api, ctx } = vi.hoisted(() => ({
-  api: { list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+  api: { list: vi.fn(), read: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
   ctx: { id: 'project-a', phase: 'live', held: new Set<string>(), permissions: vi.fn() },
 }));
 vi.mock('@/lib/releases/client', () => ({ releasesClient: api }));
@@ -58,6 +58,8 @@ function held<T>() {
 beforeEach(() => {
   for (const call of Object.values(api)) call.mockReset();
   api.list.mockResolvedValue(ok([release(), OUT]));
+  // No cards: the delete question's own suite is `release-delete-question.test.tsx`.
+  api.read.mockResolvedValue(ok({ progress: { cards: 0 } }));
   Object.assign(ctx, { id: 'project-a', phase: 'live' });
   ctx.held = new Set(BUILTIN_ROLE_PERMISSIONS.admin);
   ctx.permissions.mockReset().mockImplementation(async () => ctx.held);

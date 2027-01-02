@@ -21,8 +21,18 @@ const CLEAR = '__no_release__';
 /** From this many open releases on, the list can be searched. */
 const SEARCH_FROM = 8;
 
+export interface PickerReleases {
+  state: 'ready' | 'reading' | 'failed';
+  releases: ProjectReleaseDto[];
+  retry: () => void;
+}
+
 /** The project's releases, read when the picker mounts and again when `readAgain` changes. */
-function useReleases(projectKey: string, needed: boolean, readAgain: number) {
+export function useReleases(
+  projectKey: string,
+  needed: boolean,
+  readAgain: number,
+): PickerReleases {
   const [attempt, setAttempt] = useState(0);
   const [read, setRead] = useState<{ for: string; releases: ProjectReleaseDto[] | null }>();
   const wanted = `${projectKey}:${readAgain}:${attempt}`;
@@ -37,10 +47,10 @@ function useReleases(projectKey: string, needed: boolean, readAgain: number) {
     };
   }, [projectKey, needed, wanted]);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  if (!needed) return { state: 'ready' as const, releases: [], retry };
-  if (read?.for !== wanted) return { state: 'reading' as const, releases: [], retry };
-  if (read.releases === null) return { state: 'failed' as const, releases: [], retry };
-  return { state: 'ready' as const, releases: read.releases, retry };
+  if (!needed) return { state: 'ready', releases: [], retry };
+  if (read?.for !== wanted) return { state: 'reading', releases: [], retry };
+  if (read.releases === null) return { state: 'failed', releases: [], retry };
+  return { state: 'ready', releases: read.releases, retry };
 }
 
 export function ReleasePicker({
@@ -55,6 +65,7 @@ export function ReleasePicker({
   autoOpen,
   disabled,
   readAgain = 0,
+  source,
   onPick,
   onClose,
 }: {
@@ -75,6 +86,8 @@ export function ReleasePicker({
   disabled?: boolean;
   /** Changing it reads the releases again. */
   readAgain?: number;
+  /** The releases, when what holds the picker has read them itself with `useReleases`. */
+  source?: PickerReleases;
   onPick: (release: ProjectReleaseDto | null) => void;
   onClose?: () => void;
 }) {
@@ -82,7 +95,8 @@ export function ReleasePicker({
   const tr = useTranslations('releases');
   const locale = useLocale() as Locale;
   const canCreate = useProjectAccess().can('project:administer');
-  const { state, releases, retry } = useReleases(projectKey, !clearOnly, readAgain);
+  const own = useReleases(projectKey, !clearOnly && !source, readAgain);
+  const { state, releases, retry } = source ?? own;
 
   const open = releases.filter((release) => release.open && release.id !== excludeId);
   const options: ComboboxOption<string>[] = [

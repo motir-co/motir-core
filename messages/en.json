@@ -20464,7 +20464,21 @@
       "title": "Delete {version}?",
       "body": "The release and its description are removed from this project. This can't be undone.",
       "confirm": "Delete release",
-      "failed": "Couldn't delete the release. Nothing was changed."
+      "failed": "Couldn't delete the release. Nothing was changed.",
+      "counting": "Counting the items in this release…",
+      "countFailed": "Couldn't count the items in this release. Nothing was changed.",
+      "inUse": "{count, plural, one {<strong># item</strong> is in this release. It follows your choice, also when it is done. No item is deleted.} other {<strong># items</strong> are in this release. Done items follow your choice too. No item is deleted.}}",
+      "choice": "What happens to the items",
+      "move": "{count, plural, one {Move the item to another open release} other {Move all # items to another open release}}",
+      "moveNote": "Nothing else about an item changes.",
+      "pick": "Choose a release",
+      "takeOut": "{count, plural, one {Take the item out of any release} other {Take all # items out of any release}}",
+      "takeOutNote": "{count, plural, one {It stays in the project, with no release.} other {They stay in the project, with no release.}}",
+      "onlyTakeOut": "No other release is open, so the items can't be moved.",
+      "gotCards": "Nothing was deleted. This release got items while this question was open.",
+      "nothingDeleted": "Nothing was deleted.",
+      "targetGoneNext": "The release you chose was deleted. The next open release is {next}, on {date}.",
+      "targetGone": "The release you chose was deleted. No other release is open."
     },
     "refused": {
       "versionTaken": "This project already has a release {version}. Use another version.",

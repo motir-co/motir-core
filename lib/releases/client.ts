@@ -17,8 +17,13 @@ export type ReleaseRefusal =
   | { kind: 'released' }
   /** About the cards a create brings along (MOTIR-13916). */
   | Extract<CardReleaseRefusal, { kind: 'notOpen' | 'cardDone' | 'moveUnconfirmed' | 'cardGone' }>
-  /** A typed refusal the room has no sentence for: the same attempt is refused again. */
-  | { kind: 'refused' }
+  /** A delete that made no choice for the release's cards (MOTIR-13922). */
+  | { kind: 'hasCards'; cardCount: number }
+  /**
+   * A typed refusal the room has no sentence for: the same attempt is refused again. With a
+   * `missingReleaseId` when a release is not there, be it the one written or one it names.
+   */
+  | { kind: 'refused'; missingReleaseId?: string }
   /** Nothing answered, or the server failed: a second attempt could succeed. */
   | { kind: 'failed' };
 
@@ -33,6 +38,12 @@ async function refusalOf(res: Response): Promise<ReleaseRefusal> {
     return { kind: 'versionTaken', version: body.version };
   }
   if (body.code === 'RELEASE_ALREADY_RELEASED') return { kind: 'released' };
+  if (body.code === 'RELEASE_HAS_CARDS' && typeof body.cardCount === 'number') {
+    return { kind: 'hasCards', cardCount: body.cardCount };
+  }
+  if (body.code === 'RELEASE_NOT_FOUND' && typeof body.releaseId === 'string') {
+    return { kind: 'refused', missingReleaseId: body.releaseId };
+  }
   const about = cardRefusalOf(res, body);
   switch (about.kind) {
     case 'notOpen':
@@ -82,6 +93,12 @@ export const releasesClient = {
     call<ProjectReleaseDto>(projectKey, '', 'POST', input),
   update: (projectKey: string, releaseId: string, input: UpdateReleaseInput) =>
     call<ProjectReleaseDto>(projectKey, at(releaseId), 'PATCH', input),
-  remove: (projectKey: string, releaseId: string) =>
-    call<null>(projectKey, at(releaseId), 'DELETE'),
+  /** `moveCardsTo` is where its cards go, or null for none. Left out, no choice is made. */
+  remove: (projectKey: string, releaseId: string, moveCardsTo?: string | null) =>
+    call<null>(
+      projectKey,
+      at(releaseId),
+      'DELETE',
+      moveCardsTo === undefined ? undefined : { moveCardsTo },
+    ),
 };

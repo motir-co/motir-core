@@ -21,6 +21,7 @@ import {
 import { dateOf, isDayOver, isReleaseOpen } from '@/lib/releases/releaseDay';
 import { approvalGateRepository } from '@/lib/repositories/approvalGateRepository';
 import { projectRepository } from '@/lib/repositories/projectRepository';
+import { releaseNotOpen } from '@/lib/releases/releaseNotOpen';
 import { releaseRepository } from '@/lib/repositories/releaseRepository';
 import { workItemDeliveryRepository } from '@/lib/repositories/workItemDeliveryRepository';
 import {
@@ -87,30 +88,13 @@ interface UpdateCardInput {
   ctx: ServiceContext;
 }
 
-const byVersion = new Intl.Collator('en', { numeric: true });
-
-/** The open release with the earliest date, and the lower version on a shared day. */
-function nextOpenRelease(releases: readonly Release[]): Release | null {
-  const open = releases.filter((release) => isReleaseOpen(release));
-  open.sort(
-    (a, b) =>
-      a.releaseDate.getTime() - b.releaseDate.getTime() || byVersion.compare(a.version, b.version),
-  );
-  return open[0] ?? null;
-}
-
-function notOpen(releases: readonly Release[]): ReleaseNotOpenError {
-  const next = nextOpenRelease(releases);
-  return new ReleaseNotOpenError(next && toCardReleaseDto(next));
-}
-
 type Target = Release | 'new' | null;
 
 function targetOf(asked: ReviewInput['release'], releases: readonly Release[]): Target {
   if ('releaseDate' in asked) {
     const date = dateOf(asked.releaseDate);
     if (!date) throw new ReleaseDateInvalidError();
-    if (isDayOver(date)) throw notOpen(releases);
+    if (isDayOver(date)) throw releaseNotOpen(releases);
     return 'new';
   }
   if (asked.releaseId === null) return null;
@@ -153,7 +137,7 @@ async function planChange(
   );
   const found = new Set(cards.map((card) => card.id));
   for (const id of pickedIds) if (!found.has(id)) throw new WorkItemNotFoundError(id);
-  if (target !== null && target !== 'new' && !isReleaseOpen(target)) throw notOpen(releases);
+  if (target !== null && target !== 'new' && !isReleaseOpen(target)) throw releaseNotOpen(releases);
 
   const statuses = await workflowsService.listStatusesByProject(projectId, ctx.workspaceId, tx);
   const sets = setsForRelease({

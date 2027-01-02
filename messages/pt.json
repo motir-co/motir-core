@@ -20467,7 +20467,21 @@
       "title": "Excluir {version}?",
       "body": "A versão e a descrição dela são removidas deste projeto. Isso não pode ser desfeito.",
       "confirm": "Excluir versão",
-      "failed": "Não foi possível excluir a versão. Nada foi alterado."
+      "failed": "Não foi possível excluir a versão. Nada foi alterado.",
+      "counting": "Contando os itens desta versão…",
+      "countFailed": "Não foi possível contar os itens desta versão. Nada foi alterado.",
+      "inUse": "{count, plural, one {<strong># item</strong> está nesta versão. Ele segue sua escolha, mesmo se estiver concluído. Nenhum item é excluído.} other {<strong># itens</strong> estão nesta versão. Os itens concluídos também seguem sua escolha. Nenhum item é excluído.}}",
+      "choice": "O que acontece com os itens",
+      "move": "{count, plural, one {Mover o item para outra versão aberta} other {Mover todos os # itens para outra versão aberta}}",
+      "moveNote": "Nada mais muda em um item.",
+      "pick": "Escolha uma versão",
+      "takeOut": "{count, plural, one {Retirar o item de qualquer versão} other {Retirar todos os # itens de qualquer versão}}",
+      "takeOutNote": "{count, plural, one {Ele permanece no projeto, sem versão.} other {Eles permanecem no projeto, sem versão.}}",
+      "onlyTakeOut": "Nenhuma outra versão está aberta, então os itens não podem ser movidos.",
+      "gotCards": "Nada foi excluído. Esta versão recebeu itens enquanto esta pergunta estava aberta.",
+      "nothingDeleted": "Nada foi excluído.",
+      "targetGoneNext": "A versão escolhida foi excluída. A próxima versão aberta é {next}, em {date}.",
+      "targetGone": "A versão escolhida foi excluída. Nenhuma outra versão está aberta."
     },
     "refused": {
       "versionTaken": "Este projeto já tem uma versão {version}. Use outro número.",

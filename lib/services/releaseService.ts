@@ -7,17 +7,20 @@ import {
   ProjectNotLiveError,
   ReleaseAlreadyReleasedError,
   ReleaseDateInvalidError,
+  ReleaseHasCardsError,
   ReleaseNotFoundError,
   ReleaseVersionRequiredError,
   ReleaseVersionTakenError,
   ReleaseVersionTooLongError,
 } from '@/lib/releases/errors';
 import { RELEASE_VERSION_MAX_LENGTH } from '@/lib/releases/limits';
-import { dateOf } from '@/lib/releases/releaseDay';
+import { dateOf, isReleaseOpen } from '@/lib/releases/releaseDay';
+import { releaseNotOpen } from '@/lib/releases/releaseNotOpen';
 import { projectRepository } from '@/lib/repositories/projectRepository';
 import { releaseRepository } from '@/lib/repositories/releaseRepository';
+import { workItemRepository } from '@/lib/repositories/workItemRepository';
 import { projectAccessService } from '@/lib/services/projectAccessService';
-import { clearReleaseOfItsCards, RELEASE_SAVE_BUDGET } from '@/lib/services/releaseCardWrites';
+import { moveCardsOfRelease, RELEASE_SAVE_BUDGET } from '@/lib/services/releaseCardWrites';
 import {
   withWorkspaceContext,
   type TransactionBudget,
@@ -97,6 +100,26 @@ async function assertChangeable(
   if (!release) throw new ReleaseNotFoundError(releaseId);
   if (release.stage === 'released') throw new ReleaseAlreadyReleasedError(releaseId);
   return release;
+}
+
+/** Where a deleted release's cards go: an open release of its project, or null for none. */
+async function cardsGoTo(
+  { id, projectId, workspaceId }: Release,
+  moveCardsTo: string | null | undefined,
+  tx: Prisma.TransactionClient,
+): Promise<Release | null> {
+  if (moveCardsTo === undefined) {
+    const counts = await workItemRepository.countInReleaseByStatus(id, workspaceId, tx);
+    const cardCount = counts.reduce((sum, { cards }) => sum + cards, 0);
+    if (cardCount > 0) throw new ReleaseHasCardsError(cardCount);
+  }
+  if (!moveCardsTo) return null;
+  const releases = await releaseRepository.listByProject(projectId, workspaceId, tx);
+  const others = releases.filter((other) => other.id !== id);
+  const target = others.find((other) => other.id === moveCardsTo);
+  if (!target) throw new ReleaseNotFoundError(moveCardsTo);
+  if (!isReleaseOpen(target)) throw releaseNotOpen(others);
+  return target;
 }
 
 function versionOf(typed: string): string {
@@ -200,14 +223,24 @@ export const releaseService = {
     });
   },
 
-  /** Its cards leave it in the same save (MOTIR-13913), so none points at a release gone. */
-  async deleteRelease({ releaseId, ...at }: Keyed & { releaseId: string }): Promise<void> {
+  /**
+   * Its cards go in the same save (MOTIR-13922): to the open release `moveCardsTo` names, or
+   * out of any for null. Left out, no choice was made, and a release that has cards is
+   * refused with their number: one put in a moment ago is never taken out unasked. The cards
+   * take no permission of their own, because deleting the release is what moves them.
+   */
+  async deleteRelease({
+    releaseId,
+    moveCardsTo,
+    ...at
+  }: Keyed & { releaseId: string; moveCardsTo?: string | null }): Promise<void> {
     const { workspaceId } = at.ctx;
     await write(
       at,
       async (projectId, tx) => {
         const release = await assertChangeable(releaseId, projectId, workspaceId, tx);
-        await clearReleaseOfItsCards(release, at.ctx, tx);
+        const target = await cardsGoTo(release, moveCardsTo, tx);
+        await moveCardsOfRelease(release, target, at.ctx, tx);
         await releaseRepository.delete(releaseId, projectId, workspaceId, tx);
       },
       { budget: RELEASE_SAVE_BUDGET },

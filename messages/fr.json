@@ -20467,7 +20467,21 @@
       "title": "Supprimer {version} ?",
       "body": "La version et sa description sont retirées de ce projet. Cette action est irréversible.",
       "confirm": "Supprimer la version",
-      "failed": "Impossible de supprimer la version. Rien n’a été modifié."
+      "failed": "Impossible de supprimer la version. Rien n’a été modifié.",
+      "counting": "Comptage des éléments de cette version…",
+      "countFailed": "Impossible de compter les éléments de cette version. Rien n’a été modifié.",
+      "inUse": "{count, plural, one {<strong># élément</strong> est dans cette version. Il suit votre choix, même s’il est terminé. Aucun élément n’est supprimé.} other {<strong># éléments</strong> sont dans cette version. Les éléments terminés suivent aussi votre choix. Aucun élément n’est supprimé.}}",
+      "choice": "Ce qui arrive aux éléments",
+      "move": "{count, plural, one {Déplacer l’élément vers une autre version ouverte} other {Déplacer les # éléments vers une autre version ouverte}}",
+      "moveNote": "Rien d’autre ne change pour un élément.",
+      "pick": "Choisir une version",
+      "takeOut": "{count, plural, one {Retirer l’élément de toute version} other {Retirer les # éléments de toute version}}",
+      "takeOutNote": "{count, plural, one {Il reste dans le projet, sans version.} other {Ils restent dans le projet, sans version.}}",
+      "onlyTakeOut": "Aucune autre version n’est ouverte, les éléments ne peuvent donc pas être déplacés.",
+      "gotCards": "Rien n’a été supprimé. Des éléments ont été ajoutés à cette version pendant que cette question était ouverte.",
+      "nothingDeleted": "Rien n’a été supprimé.",
+      "targetGoneNext": "La version choisie a été supprimée. La prochaine version ouverte est {next}, le {date}.",
+      "targetGone": "La version choisie a été supprimée. Aucune autre version n’est ouverte."
     },
     "refused": {
       "versionTaken": "Ce projet a déjà une version {version}. Utilisez un autre numéro.",

@@ -46,12 +46,15 @@ export async function recordReleaseChanges(
 }
 
 /**
- * Take every card out of a release, done, archived and triaged ones included, before the
- * release is deleted (MOTIR-13913). A card's status and its hold stay. The caller holds the
- * project's lock, so no card can join while this runs.
+ * Take every card of a release to another one, or out of any, before the release is deleted
+ * (MOTIR-13913, MOTIR-13922), done, archived and triaged ones included. A moved card keeps
+ * who put it into a release and with which parent, and one taken out has neither. Its status
+ * and its hold stay either way. The caller holds the project's lock, so no card can join
+ * while this runs.
  */
-export async function clearReleaseOfItsCards(
+export async function moveCardsOfRelease(
   release: { id: string; version: string },
+  to: { id: string; version: string } | null,
   at: { userId: string; workspaceId: string },
   tx: Prisma.TransactionClient,
 ): Promise<void> {
@@ -60,14 +63,16 @@ export async function clearReleaseOfItsCards(
   await workItemRepository.lockByIds(ids, tx);
   await workItemRepository.updateReleaseByIds(
     ids,
-    { releaseId: null, releaseAddedByPerson: false, releaseAddedWithId: null },
+    to
+      ? { releaseId: to.id }
+      : { releaseId: null, releaseAddedByPerson: false, releaseAddedWithId: null },
     tx,
   );
   await recordReleaseChanges(
     cards.map((card) => ({
       workItemId: card.id,
       from: release.version,
-      to: null,
+      to: to?.version ?? null,
       addedWithId: card.releaseAddedWithId,
     })),
     at.userId,

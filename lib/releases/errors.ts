@@ -100,6 +100,19 @@ export class ReleaseNotOpenError extends Error {
   }
 }
 
+/** A delete that said nothing about the release's cards, and it has some (MOTIR-13922). */
+export class ReleaseHasCardsError extends Error {
+  readonly code = 'RELEASE_HAS_CARDS' as const;
+  /** `cardCount` is the total its page shows: archived cards are not in it. */
+  constructor(readonly cardCount: number) {
+    super(
+      `This release has ${cardCount} card(s). Nothing was deleted. Say where they go with ` +
+        '`moveCardsTo`: the id of another open release, or null to take them out.',
+    );
+    this.name = 'ReleaseHasCardsError';
+  }
+}
+
 /** Picked cards are finished, and a finished card joins no release. */
 export class ReleaseCardDoneError extends Error {
   readonly code = 'RELEASE_CARD_DONE' as const;

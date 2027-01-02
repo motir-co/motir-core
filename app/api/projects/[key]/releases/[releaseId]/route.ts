@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireCompliantWorkspaceContext } from '@/lib/auth/requireCompliantSession';
 import { parsePage } from '@/lib/issues/issueListView';
 import { releaseErrorResponse } from '@/lib/releases/errorResponse';
-import { readReleaseEdit } from '@/lib/releases/requestBody';
+import { readReleaseDelete, readReleaseEdit } from '@/lib/releases/requestBody';
 import { releasePageService } from '@/lib/services/releasePageService';
 import { releaseService } from '@/lib/services/releaseService';
 
@@ -12,7 +12,8 @@ import { releaseService } from '@/lib/services/releaseService';
 //
 // GET    ?page= → 200 the release, its progress and one page of its cards (MOTIR-13921)
 // PATCH  { version? | releaseDate? | description? } → 200 the release as stored
-// DELETE → 204
+// DELETE { moveCardsTo? } → 204. The release's cards go to that open release, or out of any
+//        for null; with no choice, a release that has cards is a 409 (MOTIR-13922)
 
 type Params = { params: Promise<{ key: string; releaseId: string }> };
 
@@ -50,12 +51,14 @@ export async function PATCH(req: Request, { params }: Params): Promise<Response>
   }
 }
 
-export async function DELETE(_req: Request, { params }: Params): Promise<Response> {
+export async function DELETE(req: Request, { params }: Params): Promise<Response> {
   const gate = await requireCompliantWorkspaceContext();
   if (!gate.ok) return gate.response;
   const { key, releaseId } = await params;
+  const read = await readReleaseDelete(req);
+  if (!read.ok) return read.response;
   try {
-    await releaseService.deleteRelease({ key, ctx: gate.ctx, releaseId });
+    await releaseService.deleteRelease({ key, ctx: gate.ctx, releaseId, ...read.input });
     return new Response(null, { status: 204 });
   } catch (err) {
     const refused = releaseErrorResponse(err);

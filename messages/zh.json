@@ -783,7 +783,7 @@
       "tableLabel": "工作项",
       "sortBy": "按{header}排序",
       "select": {
-        "column": "选择",
+        "column": "选择工作项",
         "selected": "已选择",
         "notSelected": "未选择"
       }
@@ -20458,7 +20458,21 @@
       "title": "删除 {version}？",
       "body": "此发布及其描述将从项目中移除。此操作无法撤销。",
       "confirm": "删除发布",
-      "failed": "无法删除发布。未做任何更改。"
+      "failed": "无法删除发布。未做任何更改。",
+      "counting": "正在统计此发布中的工作项…",
+      "countFailed": "无法统计此发布中的工作项。未做任何更改。",
+      "inUse": "{count, plural, other {此发布中有 <strong># 个工作项</strong>。已完成的工作项也会按您的选择处理。不会删除任何工作项。}}",
+      "choice": "如何处理这些工作项",
+      "move": "{count, plural, other {将全部 # 个工作项移到另一个开放的发布}}",
+      "moveNote": "工作项的其他内容不变。",
+      "pick": "选择发布",
+      "takeOut": "{count, plural, other {将全部 # 个工作项移出任何发布}}",
+      "takeOutNote": "{count, plural, other {保留在项目中，不属于任何发布。}}",
+      "onlyTakeOut": "没有其他开放的发布，因此无法移动这些工作项。",
+      "gotCards": "未删除任何内容。在此对话框打开期间，此发布中加入了工作项。",
+      "nothingDeleted": "未删除任何内容。",
+      "targetGoneNext": "您选择的发布已被删除。下一个开放的发布是 {next}，日期为 {date}。",
+      "targetGone": "您选择的发布已被删除。没有其他开放的发布。"
     },
     "refused": {
       "versionTaken": "此项目已有发布 {version}。请使用其他版本。",

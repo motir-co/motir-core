@@ -39,12 +39,21 @@ describe('releasesClient', () => {
     await releasesClient.update('APP', 'r/1', { version: '2.0' });
     answer(204);
     expect(await releasesClient.remove('APP', 'r/1')).toEqual({ ok: true, data: null });
+    answer(204);
+    await releasesClient.remove('APP', 'r/1', null);
+    answer(204);
+    await releasesClient.remove('APP', 'r/1', 'r2');
+    answer(200, { page: 2 });
+    expect(await releasesClient.read('APP', 'r/1', 2)).toEqual({ ok: true, data: { page: 2 } });
     expect(
       fetchMock.mock.calls.map(([url, init]) => [init.method, url, init.body ?? null]),
     ).toEqual([
       ['POST', '/api/projects/APP/releases', JSON.stringify(INPUT)],
       ['PATCH', '/api/projects/APP/releases/r%2F1', '{"version":"2.0"}'],
       ['DELETE', '/api/projects/APP/releases/r%2F1', null],
+      ['DELETE', '/api/projects/APP/releases/r%2F1', '{"moveCardsTo":null}'],
+      ['DELETE', '/api/projects/APP/releases/r%2F1', '{"moveCardsTo":"r2"}'],
+      ['GET', '/api/projects/APP/releases/r%2F1?page=2', null],
     ]);
   });
 
@@ -56,6 +65,13 @@ describe('releasesClient', () => {
     ],
     [409, { code: 'RELEASE_ALREADY_RELEASED' }, { kind: 'released' }],
     [404, { code: 'RELEASE_NOT_FOUND' }, { kind: 'refused' }],
+    [
+      404,
+      { code: 'RELEASE_NOT_FOUND', releaseId: 'r9' },
+      { kind: 'refused', missingReleaseId: 'r9' },
+    ],
+    [409, { code: 'RELEASE_HAS_CARDS', cardCount: 3 }, { kind: 'hasCards', cardCount: 3 }],
+    [409, { code: 'RELEASE_HAS_CARDS' }, { kind: 'refused' }],
     [500, { code: 'ANYTHING' }, { kind: 'failed' }],
     [500, { error: 'Internal error' }, { kind: 'failed' }],
     [502, '<html>', { kind: 'failed' }],

@@ -283,8 +283,10 @@ describe('the refusals', () => {
   it('every refusal the service can raise has a status below 500', async () => {
     const { ReleaseNotOpenError, ReleaseCardDoneError, ReleaseMoveUnconfirmedError, ...others } =
       errors;
-    const raised = Object.values(others).map((Refusal) => new Refusal('x'));
-    expect(raised).toHaveLength(7);
+    const raised = Object.values(others).map(
+      (Refusal) => new (Refusal as new (about: string) => Error)('x'),
+    );
+    expect(raised).toHaveLength(8);
     for (const err of raised) expect(releaseErrorResponse(err)?.status).toBeLessThan(500);
 
     const nextOpenRelease = {

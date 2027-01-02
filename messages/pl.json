@@ -20467,7 +20467,21 @@
       "title": "Usunąć {version}?",
       "body": "Wydanie i jego opis zostaną usunięte z tego projektu. Tej operacji nie można cofnąć.",
       "confirm": "Usuń wydanie",
-      "failed": "Nie udało się usunąć wydania. Nic nie zostało zmienione."
+      "failed": "Nie udało się usunąć wydania. Nic nie zostało zmienione.",
+      "counting": "Liczenie elementów w tym wydaniu…",
+      "countFailed": "Nie udało się policzyć elementów w tym wydaniu. Nic nie zostało zmienione.",
+      "inUse": "{count, plural, one {<strong># element</strong> jest w tym wydaniu. Podlega Twojemu wyborowi, także gdy jest ukończony. Żaden element nie zostanie usunięty.} few {<strong># elementy</strong> są w tym wydaniu. Ukończone elementy też podlegają Twojemu wyborowi. Żaden element nie zostanie usunięty.} many {<strong># elementów</strong> jest w tym wydaniu. Ukończone elementy też podlegają Twojemu wyborowi. Żaden element nie zostanie usunięty.} other {<strong># elementów</strong> jest w tym wydaniu. Ukończone elementy też podlegają Twojemu wyborowi. Żaden element nie zostanie usunięty.}}",
+      "choice": "Co stanie się z elementami",
+      "move": "{count, plural, one {Przenieś element do innego otwartego wydania} few {Przenieś wszystkie # elementy do innego otwartego wydania} many {Przenieś wszystkie # elementów do innego otwartego wydania} other {Przenieś wszystkie # elementów do innego otwartego wydania}}",
+      "moveNote": "Nic innego w elemencie się nie zmieni.",
+      "pick": "Wybierz wydanie",
+      "takeOut": "{count, plural, one {Usuń element ze wszystkich wydań} few {Usuń wszystkie # elementy z wydań} many {Usuń wszystkie # elementów z wydań} other {Usuń wszystkie # elementów z wydań}}",
+      "takeOutNote": "{count, plural, one {Pozostanie w projekcie, bez wydania.} few {Pozostaną w projekcie, bez wydania.} many {Pozostaną w projekcie, bez wydania.} other {Pozostaną w projekcie, bez wydania.}}",
+      "onlyTakeOut": "Żadne inne wydanie nie jest otwarte, więc elementów nie można przenieść.",
+      "gotCards": "Nic nie zostało usunięte. Do tego wydania dodano elementy, gdy to pytanie było otwarte.",
+      "nothingDeleted": "Nic nie zostało usunięte.",
+      "targetGoneNext": "Wybrane wydanie zostało usunięte. Następne otwarte wydanie to {next}, {date}.",
+      "targetGone": "Wybrane wydanie zostało usunięte. Żadne inne wydanie nie jest otwarte."
     },
     "refused": {
       "versionTaken": "Ten projekt ma już wydanie {version}. Użyj innej wersji.",

@@ -20467,7 +20467,21 @@
       "title": "{version} löschen?",
       "body": "Das Release und seine Beschreibung werden aus diesem Projekt entfernt. Das kann nicht rückgängig gemacht werden.",
       "confirm": "Release löschen",
-      "failed": "Das Release konnte nicht gelöscht werden. Es wurde nichts geändert."
+      "failed": "Das Release konnte nicht gelöscht werden. Es wurde nichts geändert.",
+      "counting": "Elemente in diesem Release werden gezählt…",
+      "countFailed": "Die Elemente in diesem Release konnten nicht gezählt werden. Es wurde nichts geändert.",
+      "inUse": "{count, plural, one {<strong># Element</strong> ist in diesem Release. Es folgt Ihrer Auswahl, auch wenn es erledigt ist. Kein Element wird gelöscht.} other {<strong># Elemente</strong> sind in diesem Release. Auch erledigte Elemente folgen Ihrer Auswahl. Kein Element wird gelöscht.}}",
+      "choice": "Was mit den Elementen geschieht",
+      "move": "{count, plural, one {Das Element in ein anderes offenes Release verschieben} other {Alle # Elemente in ein anderes offenes Release verschieben}}",
+      "moveNote": "Sonst ändert sich an einem Element nichts.",
+      "pick": "Release auswählen",
+      "takeOut": "{count, plural, one {Das Element aus jedem Release nehmen} other {Alle # Elemente aus jedem Release nehmen}}",
+      "takeOutNote": "{count, plural, one {Es bleibt im Projekt, ohne Release.} other {Sie bleiben im Projekt, ohne Release.}}",
+      "onlyTakeOut": "Kein anderes Release ist offen, daher können die Elemente nicht verschoben werden.",
+      "gotCards": "Es wurde nichts gelöscht. Diesem Release wurden Elemente hinzugefügt, während diese Frage offen war.",
+      "nothingDeleted": "Es wurde nichts gelöscht.",
+      "targetGoneNext": "Das ausgewählte Release wurde gelöscht. Das nächste offene Release ist {next} am {date}.",
+      "targetGone": "Das ausgewählte Release wurde gelöscht. Kein anderes Release ist offen."
     },
     "refused": {
       "versionTaken": "Dieses Projekt hat bereits ein Release {version}. Verwenden Sie eine andere Version.",

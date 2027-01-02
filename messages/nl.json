@@ -20467,7 +20467,21 @@
       "title": "{version} verwijderen?",
       "body": "De release en de beschrijving worden uit dit project verwijderd. Dit kan niet ongedaan worden gemaakt.",
       "confirm": "Release verwijderen",
-      "failed": "De release verwijderen is mislukt. Er is niets gewijzigd."
+      "failed": "De release verwijderen is mislukt. Er is niets gewijzigd.",
+      "counting": "Items in deze release worden geteld…",
+      "countFailed": "De items in deze release tellen is mislukt. Er is niets gewijzigd.",
+      "inUse": "{count, plural, one {<strong># item</strong> zit in deze release. Het volgt je keuze, ook als het klaar is. Er wordt geen item verwijderd.} other {<strong># items</strong> zitten in deze release. Items die klaar zijn volgen je keuze ook. Er wordt geen item verwijderd.}}",
+      "choice": "Wat er met de items gebeurt",
+      "move": "{count, plural, one {Het item naar een andere open release verplaatsen} other {Alle # items naar een andere open release verplaatsen}}",
+      "moveNote": "Verder verandert er niets aan een item.",
+      "pick": "Een release kiezen",
+      "takeOut": "{count, plural, one {Het item uit elke release halen} other {Alle # items uit elke release halen}}",
+      "takeOutNote": "{count, plural, one {Het blijft in het project, zonder release.} other {Ze blijven in het project, zonder release.}}",
+      "onlyTakeOut": "Er is geen andere release open, dus de items kunnen niet worden verplaatst.",
+      "gotCards": "Er is niets verwijderd. Deze release kreeg items terwijl deze vraag openstond.",
+      "nothingDeleted": "Er is niets verwijderd.",
+      "targetGoneNext": "De gekozen release is verwijderd. De volgende open release is {next}, op {date}.",
+      "targetGone": "De gekozen release is verwijderd. Er is geen andere release open."
     },
     "refused": {
       "versionTaken": "Dit project heeft al een release {version}. Gebruik een andere versie.",

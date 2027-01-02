@@ -6,6 +6,7 @@ import {
   ReleaseAlreadyReleasedError,
   ReleaseCardDoneError,
   ReleaseDateInvalidError,
+  ReleaseHasCardsError,
   ReleaseMoveUnconfirmedError,
   ReleaseNotFoundError,
   ReleaseNotOpenError,
@@ -28,9 +29,9 @@ export function releaseErrorResponse(err: unknown): NextResponse | null {
   const refuse = (error: Error & { code: string }, status: number, more: object = {}) =>
     NextResponse.json({ error: error.message, code: error.code, ...more }, { status });
 
-  if (err instanceof ProjectNotLiveError || err instanceof ReleaseNotFoundError) {
-    return refuse(err, 404);
-  }
+  if (err instanceof ProjectNotLiveError) return refuse(err, 404);
+  if (err instanceof ReleaseNotFoundError) return refuse(err, 404, { releaseId: err.release });
+  if (err instanceof ReleaseHasCardsError) return refuse(err, 409, { cardCount: err.cardCount });
   if (err instanceof WorkItemNotFoundError) {
     return refuse(err, 404, { cardId: err.idOrIdentifier });
   }

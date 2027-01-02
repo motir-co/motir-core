@@ -20467,7 +20467,21 @@
       "title": "Eliminare {version}?",
       "body": "Il rilascio e la sua descrizione vengono rimossi da questo progetto. L’operazione non può essere annullata.",
       "confirm": "Elimina rilascio",
-      "failed": "Impossibile eliminare il rilascio. Non è stato modificato nulla."
+      "failed": "Impossibile eliminare il rilascio. Non è stato modificato nulla.",
+      "counting": "Conteggio degli elementi in questo rilascio…",
+      "countFailed": "Impossibile contare gli elementi in questo rilascio. Non è stato modificato nulla.",
+      "inUse": "{count, plural, one {<strong># elemento</strong> è in questo rilascio. Segue la tua scelta, anche se è completato. Nessun elemento viene eliminato.} other {<strong># elementi</strong> sono in questo rilascio. Anche gli elementi completati seguono la tua scelta. Nessun elemento viene eliminato.}}",
+      "choice": "Cosa accade agli elementi",
+      "move": "{count, plural, one {Sposta l’elemento in un altro rilascio aperto} other {Sposta tutti i # elementi in un altro rilascio aperto}}",
+      "moveNote": "Nient’altro cambia in un elemento.",
+      "pick": "Scegli un rilascio",
+      "takeOut": "{count, plural, one {Togli l’elemento da ogni rilascio} other {Togli tutti i # elementi da ogni rilascio}}",
+      "takeOutNote": "{count, plural, one {Resta nel progetto, senza rilascio.} other {Restano nel progetto, senza rilascio.}}",
+      "onlyTakeOut": "Nessun altro rilascio è aperto, quindi gli elementi non possono essere spostati.",
+      "gotCards": "Non è stato eliminato nulla. A questo rilascio sono stati aggiunti elementi mentre la domanda era aperta.",
+      "nothingDeleted": "Non è stato eliminato nulla.",
+      "targetGoneNext": "Il rilascio scelto è stato eliminato. Il prossimo rilascio aperto è {next}, il {date}.",
+      "targetGone": "Il rilascio scelto è stato eliminato. Nessun altro rilascio è aperto."
     },
     "refused": {
       "versionTaken": "Questo progetto ha già un rilascio {version}. Usa un’altra versione.",

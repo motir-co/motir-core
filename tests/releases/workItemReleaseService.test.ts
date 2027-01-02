@@ -658,7 +658,7 @@ describe('History', () => {
     await putInto(p, two.id, child);
     await putInto(p, one.id, story);
     await putInto(p, null, story);
-    await releaseService.deleteRelease({ ...p.at, releaseId: one.id });
+    await releaseService.deleteRelease({ ...p.at, releaseId: one.id, moveCardsTo: null });
     const entry = (from: string | null, to: string | null, addedWith: string | null) => ({
       release: { from, to, addedWith },
       changedById: p.ownerId,
@@ -772,7 +772,7 @@ describe('deleting', () => {
       where: { id: child.id },
       data: { status: 'done', archivedAt: new Date() },
     });
-    await releaseService.deleteRelease({ ...p.at, releaseId: release.id });
+    await releaseService.deleteRelease({ ...p.at, releaseId: release.id, moveCardsTo: null });
     for (const { id } of [story, child, held]) {
       expect(await cardRow(id)).toMatchObject({
         releaseId: null,
