@@ -445,7 +445,7 @@ describe('importPersistService.runImport', () => {
       const run = async (issue: SourceIssue, errors: SourceIssueError[] = []) => {
         const connector = fakeConnector('github', [issue], errors);
         const events = await drain(
-          importPersistService.runImport({ importId, connector, mapping: MAPPING, ctx }),
+          claimAndRunImport({ importId, connector, mapping: MAPPING, ctx }),
         );
         const item = events.find((e) => e.type === 'item');
         if (item?.type !== 'item') throw new Error('no item event');
@@ -697,36 +697,31 @@ describe('importPersistService.runImport', () => {
           where: { id: importId },
           data: { updatedAt: new Date(Date.now() - IMPORT_RUN_LEASE_MS - 1_000) },
         });
+        // And nobody has renewed it for a heartbeat.
+        const realNow = Date.now;
+        vi.spyOn(Date, 'now').mockImplementation(() => realNow() + IMPORT_RUN_HEARTBEAT_MS);
         await answered;
         return { issues: [makeSourceIssue()], nextCursor: null, errors: [] };
       },
     };
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    try {
-      const running = drain(
-        claimAndRunImport({ importId, connector: slow, mapping: MAPPING, ctx }),
-      );
-      await vi.waitFor(async () => {
-        await vi.advanceTimersByTimeAsync(IMPORT_RUN_HEARTBEAT_MS);
-        const row = await readImport(importId);
-        expect(row.status).toBe('running');
-        expect(Date.now() - row.updatedAt.getTime()).toBeLessThan(IMPORT_RUN_LEASE_MS);
-      });
-      await expect(
-        drain(
-          claimAndRunImport({
-            importId,
-            connector: fakeConnector('jira', []),
-            mapping: MAPPING,
-            ctx,
-          }),
-        ),
-      ).rejects.toBeInstanceOf(ImportAlreadyRunningError);
-      answer();
-      expect(summaryOf(await running).status).toBe('succeeded');
-    } finally {
-      vi.useRealTimers();
-    }
+    const running = drain(claimAndRunImport({ importId, connector: slow, mapping: MAPPING, ctx }));
+    await vi.waitFor(async () => {
+      const row = await readImport(importId);
+      expect(row.status).toBe('running');
+      expect(Date.now() - row.updatedAt.getTime()).toBeLessThan(IMPORT_RUN_LEASE_MS);
+    }, 10_000);
+    await expect(
+      drain(
+        claimAndRunImport({
+          importId,
+          connector: fakeConnector('jira', []),
+          mapping: MAPPING,
+          ctx,
+        }),
+      ),
+    ).rejects.toBeInstanceOf(ImportAlreadyRunningError);
+    answer();
+    expect(summaryOf(await running).status).toBe('succeeded');
   });
 
   it('beats between issues too, and a beat that cannot be written does not end the run', async () => {

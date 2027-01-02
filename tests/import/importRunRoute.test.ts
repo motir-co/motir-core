@@ -299,6 +299,31 @@ describe('POST /api/import/:id/stop', () => {
     expect(byTitle('Child').parentId).toBe(byTitle('Parent').id);
   });
 
+  it('ends at once a run that is waiting for a source that does not answer', async () => {
+    const { projectId, run, stop, read, work } = await makeImport();
+    const wholeFile = CsvConnector.prototype.listIssues;
+    let failPage = (_: Error): void => {};
+    const listIssues = vi
+      .spyOn(CsvConnector.prototype, 'listIssues')
+      .mockImplementationOnce(async function (this: CsvConnector, cursor) {
+        return { ...(await wholeFile.call(this, cursor)), nextCursor: 'page-2' };
+      })
+      .mockImplementationOnce(() => new Promise((_, reject) => (failPage = reject)));
+    await run();
+    const job = work();
+    await vi.waitFor(() => expect(listIssues).toHaveBeenCalledTimes(2), 10_000);
+    await stop();
+
+    expect((await job).result).toMatchObject({ status: 'stopped' });
+    expect(await read()).toMatchObject({ status: 'stopped', counts: { created: 3 } });
+    // The page nobody waits for any more fails unseen.
+    failPage(new Error('source timed out'));
+
+    expect((await run()).status).toBe(202);
+    expect((await work()).result).toMatchObject({ status: 'succeeded' });
+    expect(await titles(projectId)).toEqual(['One', 'Two', 'Three'].sort());
+  });
+
   it('ends a run whose job had not begun', async () => {
     const { projectId, run, stop, read, work } = await makeImport();
     await run();
