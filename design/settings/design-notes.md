@@ -3371,37 +3371,39 @@ The card asks for **Add credit**; the product's shipped vocabulary is **Add cred
 - **A segmented control, not a switch.** A switch names neither side. Both values here are words a person says, and neither is the off state of the other.
 - **One sentence, for the selected value.** Two sentences at once would read as two equal choices. The sentence follows the value the control shows, the one being saved included.
 - **The change commits on press.** No save footer: a save bar would show a phase the planner has not been told.
-- **The write decides the refusal; the room never pre-empts it.** **Developing** stays pressable on a live project. Whether the project has a release train can change between opening the room and pressing, and a disabled option would hide the reason. The room draws whatever the server answers.
-- **The refusal's link goes to the Release trains room.** That room's address and rail row belong to the release-trains settings work, so this asset draws the label and fixes no address. It draws no **Releases** navigation entry anywhere.
+- **The write decides the refusal; the room never pre-empts it.** **Developing** stays pressable on a live project. Whether the project has a release can change between opening the room and pressing, and a disabled option would hide the reason. The room draws whatever the server answers.
+- **The refusal's link goes to the Releases page.** That page is part of the project and is reached from the left nav (`design/releases/design-notes.md`), so this asset draws the label only. It draws no **Releases** navigation entry anywhere.
 - **Announcements.** _Saving…_ is a status. The failed change and the refused revert are alerts, so a screen reader hears the control go back.
 
 ### Phase room: copy (en)
 
+**These words are in force; the mock's are not, in four places.** `project-phase.mock.html` is the record of what was approved on MOTIR-13806 and keeps its pictures. `design/releases/design-notes.md` then gave new strings for the two hints and for the refusal's reason and link, and the table below carries those (MOTIR-13855).
+
 The keys do not exist yet. The room's build adds them with their ten other languages, under the settings catalogue. A dotted name is a nested key.
 
-| key                            | string                                                                                                                                                                                                               |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| nav.phase                      | Phase                                                                                                                                                                                                                |
-| phase.title                    | Phase                                                                                                                                                                                                                |
-| phase.pageDescription          | Whether this project is still being built, or is live and shipping on a schedule.                                                                                                                                    |
-| phase.card.title               | Project phase                                                                                                                                                                                                        |
-| phase.card.subtitle            | The planner is told which phase it is planning for, and it decides which release tools this project has.                                                                                                             |
-| phase.control.label            | Project phase                                                                                                                                                                                                        |
-| phase.value.developing         | Developing                                                                                                                                                                                                           |
-| phase.value.live               | Live                                                                                                                                                                                                                 |
-| phase.hint.developing          | Shipping is continuous: every merged pull request is the product's next state, and there are no releases, no release trains and no feature flags to plan.                                                            |
-| phase.hint.live                | The project ships on a schedule: release trains, release dates and feature flags apply, and the planner plans for releases. Marking a project live creates no train and changes how a pull request merges in no way. |
-| phase.saving                   | Saving…                                                                                                                                                                                                              |
-| phase.changeFailed             | Couldn't change the phase. Nothing was changed.                                                                                                                                                                      |
-| phase.retry                    | Try again                                                                                                                                                                                                            |
-| phase.readOnly                 | Read-only                                                                                                                                                                                                            |
-| phase.readOnlyNote             | Only a project administrator can change the phase.                                                                                                                                                                   |
-| phase.readOnlyValue.developing | This project is being built: every merged pull request is its next state.                                                                                                                                            |
-| phase.readOnlyValue.live       | This project is live and ships on a schedule.                                                                                                                                                                        |
-| phase.refused.title            | This project stays Live                                                                                                                                                                                              |
-| phase.refused.reason           | This project has a release train, and a project can only go back to Developing while it has none.                                                                                                                    |
-| phase.refused.link             | Open release trains                                                                                                                                                                                                  |
-| noAccess.section.phase         | Whether this project is developing or live is shown to people who can browse this project. Ask a project admin if you need to see it.                                                                                |
+| key                            | string                                                                                                                                                                                               |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| nav.phase                      | Phase                                                                                                                                                                                                |
+| phase.title                    | Phase                                                                                                                                                                                                |
+| phase.pageDescription          | Whether this project is still being built, or is live and shipping on a schedule.                                                                                                                    |
+| phase.card.title               | Project phase                                                                                                                                                                                        |
+| phase.card.subtitle            | The planner is told which phase it is planning for, and it decides which release tools this project has.                                                                                             |
+| phase.control.label            | Project phase                                                                                                                                                                                        |
+| phase.value.developing         | Developing                                                                                                                                                                                           |
+| phase.value.live               | Live                                                                                                                                                                                                 |
+| phase.hint.developing          | Shipping is continuous: every merged pull request is the product's next state, and there are no releases and no feature flags to plan.                                                               |
+| phase.hint.live                | The project ships in releases: release dates and feature flags apply, and the planner plans for releases. Marking a project live creates no release and changes how a pull request merges in no way. |
+| phase.saving                   | Saving…                                                                                                                                                                                              |
+| phase.changeFailed             | Couldn't change the phase. Nothing was changed.                                                                                                                                                      |
+| phase.retry                    | Try again                                                                                                                                                                                            |
+| phase.readOnly                 | Read-only                                                                                                                                                                                            |
+| phase.readOnlyNote             | Only a project administrator can change the phase.                                                                                                                                                   |
+| phase.readOnlyValue.developing | This project is being built: every merged pull request is its next state.                                                                                                                            |
+| phase.readOnlyValue.live       | This project is live and ships on a schedule.                                                                                                                                                        |
+| phase.refused.title            | This project stays Live                                                                                                                                                                              |
+| phase.refused.reason           | This project has a release, and a project can only go back to Developing while it has none.                                                                                                          |
+| phase.refused.link             | Open releases                                                                                                                                                                                        |
+| noAccess.section.phase         | Whether this project is developing or live is shown to people who can browse this project. Ask a project admin if you need to see it.                                                                |
 
 The read-only pair is named `readOnlyValue`, because `readOnly` is already the pill's own string and one key cannot hold both. P6 also shows the shipped title _Admins only_ and a button named after the first room the actor can open.
 
@@ -3419,12 +3421,12 @@ Peach is the settings rooms' tint for something that needs a person's attention.
 
 ### Phase room: reference check
 
-- **The phase setting itself: no reference product was reached.** A web search for a product that sets a project's lifecycle phase beside its release trains returned feature-flag and release-train explainers (GrowthBook, Unleash and a write-up of a mobile release train), and no settings page offering this choice. No signed-in product session was available. The room follows this tier's shipped rooms instead, states its consequences in the room, and names the two values in the product's own words.
+- **The phase setting itself: no reference product was reached.** A web search for a product that sets a project's lifecycle phase beside its releases returned feature-flag and release-process explainers (GrowthBook, Unleash and a write-up of a mobile release process), and no settings page offering this choice. No signed-in product session was available. The room follows this tier's shipped rooms instead, states its consequences in the room, and names the two values in the product's own words.
 - **A two-option setting that states its consequences.** GitHub's documentation page on setting repository visibility (docs.github.com) lists the visibilities and sets out the consequences on the page before the change is confirmed; its command line refuses the change unless the consequences are accepted. That is why the sentence sits under the control and the refusal comes from the write.
 
 ### Phase room: what it leaves
 
-The release trains room, its address, the Releases navigation entry and the read that knows whether a project has a train belong to the release-trains epic. The stored phase, its gates and its refusal are MOTIR-13807 and MOTIR-13808. The room and its copy in every language are MOTIR-13810.
+The Releases page, its address, its navigation entry and the read that knows whether a project has a release belong to the releases story (MOTIR-7138). The stored phase, its gates and its refusal are MOTIR-13807 and MOTIR-13808. The room and its copy in every language are MOTIR-13810.
 
 ---
 

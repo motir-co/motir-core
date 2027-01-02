@@ -1,5 +1,5 @@
 import type { PermissionKey } from '@/lib/permissions/catalog';
-import type { ProjectKind } from '@/lib/dto/projects';
+import type { ProjectKind, ProjectPhase } from '@/lib/dto/projects';
 import { isProjectKindInScope } from '@/lib/settings/projectKindScope';
 import { AUTHED_LANDING_PATH } from '@/lib/navigation/landing';
 import { APPROVAL_ACT_PERMISSIONS } from '@/lib/approvalGates/actPermissions';
@@ -72,6 +72,11 @@ export interface NavAccessEntry {
    * address.
    */
   coversSubpaths?: boolean;
+  /**
+   * Set on a destination that exists for a LIVE project only (Story MOTIR-7138 ·
+   * MOTIR-13855): on a developing project its page answers `notFound()`.
+   */
+  liveProjectsOnly?: true;
 }
 
 /**
@@ -147,6 +152,15 @@ export const PROJECT_NAV_ACCESS: NavAccessEntry[] = [
     href: '/roadmap',
     requires: 'browse-only',
     evidence: 'The page gates on `canBrowse` (its own header comment says so).',
+  },
+  {
+    // Releases (Story MOTIR-7138 · MOTIR-13855): what a live project ships, and when.
+    href: '/releases',
+    requires: 'browse-only',
+    liveProjectsOnly: true,
+    evidence:
+      'The page gates on `project:browse` and answers `notFound()` on a project that is not ' +
+      'live. Changing a release takes `project:administer`, which gates the controls inside it.',
   },
   {
     href: '/plans',
@@ -275,10 +289,12 @@ export function canOfferNavDestination(
   href: string,
   held: ReadonlySet<PermissionKey>,
   projectKind: ProjectKind = 'regular',
+  projectPhase: ProjectPhase = 'developing',
 ): boolean {
   const entry = resolveNavEntry(href);
   if (!entry) return false;
   if (!isProjectKindInScope(entry.projectKinds, projectKind)) return false;
+  if (entry.liveProjectsOnly && projectPhase !== 'live') return false;
   return satisfiesRequirement(entry.requires, held);
 }
 

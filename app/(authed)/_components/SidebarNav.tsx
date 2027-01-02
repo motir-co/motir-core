@@ -17,6 +17,7 @@ import {
   LayoutList,
   Map,
   NotebookText,
+  PackageCheck,
   Settings,
   Sparkles,
   Waypoints,
@@ -28,7 +29,7 @@ import { ONBOARDING_RESUME_PATH } from '@/lib/onboarding/resumeVisibility';
 import { useOnboardingResume } from './OnboardingResumeProvider';
 import { SidebarToggle } from '@/components/ui/SidebarToggle';
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed';
-import type { ProjectDTO, ProjectKind } from '@/lib/dto/projects';
+import type { ProjectDTO, ProjectKind, ProjectPhase } from '@/lib/dto/projects';
 import {
   groupSettingsNav,
   isProjectSettingsPath,
@@ -195,6 +196,8 @@ export interface SidebarNavProps {
    * by default, like the flags above.
    */
   projectKind?: ProjectKind;
+  /** The active project's phase: a developing project has no Releases page. */
+  projectPhase?: ProjectPhase;
   /**
    * The build record of the active project's one app (Story MOTIR-13134 ·
    * MOTIR-13453), resolved by the layout. The settings rail's App row opens its
@@ -255,6 +258,7 @@ export function SidebarNav({
   hostedRunsAvailable = false,
   motirRepositoriesPresent = false,
   projectKind = 'regular',
+  projectPhase = 'developing',
   projectAppId = null,
   helpMenu,
 }: SidebarNavProps) {
@@ -559,6 +563,16 @@ export function SidebarNav({
         active: isActive(pathname, '/roadmap'),
       },
       {
+        // Releases (Story MOTIR-7138 · MOTIR-13855, `design/releases/design-notes.md`):
+        // what the project ships and when, directly after Roadmap, which is what it is
+        // building towards. Offered on a LIVE project only (`projectNavAccess.ts`). The
+        // glyph is `PackageCheck`, unused elsewhere: `Rocket` is the hosting pages'.
+        icon: <PackageCheck />,
+        label: t('nav.releases'),
+        href: '/releases',
+        active: isActive(pathname, '/releases'),
+      },
+      {
         // The AI Plans index (Story 7.21 · Subtask 7.21.1 / MOTIR-1338) — the
         // list of every AI-generated plan (proposal bundle) for the project,
         // from which the user reviews + approves/declines one. The access path
@@ -710,7 +724,7 @@ export function SidebarNav({
     const offered = primaryItems.filter(
       (item) =>
         item.href === ONBOARDING_RESUME_PATH ||
-        canOfferNavDestination(item.href, held, projectKind),
+        canOfferNavDestination(item.href, held, projectKind, projectPhase),
     );
     // Pushed only when it holds a row, exactly as the bottom section is: a gate
     // that admits nothing leaves no empty container and no stray separator.

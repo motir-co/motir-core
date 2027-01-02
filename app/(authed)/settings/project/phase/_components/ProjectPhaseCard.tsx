@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { ArrowRight, LoaderCircle, Milestone, RefreshCw, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -9,14 +10,14 @@ import { Pill } from '@/components/ui/Pill';
 import { Segmented } from '@/components/ui/Segmented';
 import { SettingsCard } from '@/components/settings/SettingsCard';
 import { PROJECT_PHASE_VALUES, type ProjectPhase } from '@/lib/dto/projects';
-import { RELEASE_TRAINS_SETTINGS_HREF } from '@/lib/settings/releaseTrainsHref';
+import { RELEASES_HREF } from '@/lib/settings/releasesHref';
 import { setProjectPhaseAction } from '@/app/(authed)/settings/project/actions';
 
 // The Phase room's card (Story MOTIR-7137 · MOTIR-13810), per
 // `design/settings/project-phase.mock.html` (`design/settings/design-notes.md` § Phase
 // room). Pressing an option saves it at once. The answer IS the confirmation: the card
-// shows the phase it carries and the page is not refreshed, because nothing else on it
-// renders the phase.
+// shows the phase it carries, and then the route is refreshed, because the left nav
+// and the command palette offer the Releases page on a live project only.
 //
 // `PHASE_LOCKED` is the one refusal with its own words and no retry, since the same
 // attempt is refused again. Every other failure says nothing was changed and offers one.
@@ -31,6 +32,7 @@ export function ProjectPhaseCard({
   canChange: boolean;
 }) {
   const t = useTranslations('settings.phase');
+  const router = useRouter();
   const [held, setHeld] = useState(phase);
   const [pendingTo, setPendingTo] = useState<ProjectPhase | null>(null);
   const [outcome, setOutcome] = useState<Outcome>(null);
@@ -42,8 +44,11 @@ export function ProjectPhaseCard({
     setOutcome(null);
     setPendingTo(to);
     const result = await setProjectPhaseAction(to).catch(() => null);
-    if (result?.ok) setHeld(result.phase);
-    else setOutcome(result?.code === 'PHASE_LOCKED' ? { kind: 'refused' } : { kind: 'failed', to });
+    if (result?.ok) {
+      setHeld(result.phase);
+      router.refresh();
+    } else
+      setOutcome(result?.code === 'PHASE_LOCKED' ? { kind: 'refused' } : { kind: 'failed', to });
     setPendingTo(null);
   };
 
@@ -118,7 +123,7 @@ export function ProjectPhaseCard({
                 <p className="m-0 font-semibold">{t('refused.title')}</p>
                 <p className="m-0 mt-0.5">{t('refused.reason')}</p>
                 <Link
-                  href={RELEASE_TRAINS_SETTINGS_HREF}
+                  href={RELEASES_HREF}
                   className="mt-1.5 inline-flex items-center gap-1 font-medium text-(--el-text-strong) underline"
                 >
                   {t('refused.link')}

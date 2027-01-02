@@ -1301,6 +1301,7 @@
       "triage": "分诊",
       "requestedFeatures": "功能需求",
       "roadmap": "路线图",
+      "releases": "发布",
       "plans": "计划",
       "resumeOnboarding": "继续引导",
       "resumeOnboardingInProgress": "继续引导，进行中",
@@ -1418,6 +1419,7 @@
       "switchTo": "切换到 {name}",
       "current": "当前",
       "goToBacklog": "前往待办列表",
+      "goToReleases": "前往发布",
       "goToFilters": "前往筛选器",
       "goToCode": "前往代码库",
       "aiHeading": "AI",
@@ -4016,8 +4018,8 @@
         "live": "已上线"
       },
       "hint": {
-        "developing": "持续交付：每个合并的拉取请求就是产品的下一个状态，没有需要规划的发布、发布列车或功能开关。",
-        "live": "项目按计划交付：发布列车、发布日期和功能开关均适用，规划器会面向发布做规划。将项目标记为已上线不会创建发布列车，也完全不会改变拉取请求的合并方式。"
+        "developing": "持续交付：每个合并的拉取请求就是产品的下一个状态，没有需要规划的发布或功能开关。",
+        "live": "项目按发布交付：发布日期和功能开关均适用，规划器会面向发布做规划。将项目标记为已上线不会创建发布，也完全不会改变拉取请求的合并方式。"
       },
       "saving": "正在保存…",
       "changeFailed": "无法更改阶段。未做任何更改。",
@@ -4031,8 +4033,8 @@
       },
       "refused": {
         "title": "此项目保持已上线",
-        "reason": "此项目有发布列车，只有在没有任何发布列车时，项目才能回到开发中。",
-        "link": "打开发布列车"
+        "reason": "此项目有发布，只有在没有任何发布时，项目才能回到开发中。",
+        "link": "打开发布"
       }
     },
     "hostedAgent": {
@@ -4814,7 +4816,7 @@
         "title": "{environment}中还没有值",
         "production": "线上应用会收到这些值。请在下方添加第一个。",
         "preview": "每个拉取请求的预览都会收到这些值。请在下方添加第一个。",
-        "release": "发布列车构建的版本会收到这些值。请在下方添加第一个。"
+        "release": "每个发布都会收到这些值。请在下方添加第一个。"
       },
       "loading": "正在加载值…",
       "loadError": {
@@ -20374,6 +20376,49 @@
       "home": "前往 Motir",
       "switch": "使用其他账号登录",
       "switchHint": "登录后你会回到此应用。"
+    }
+  },
+  "releases": {
+    "title": "发布",
+    "pageDescription": "此项目接下来要交付的内容：每个发布的版本、日期和包含的功能。",
+    "create": "创建发布",
+    "version": "版本",
+    "releaseDate": "发布日期",
+    "description": "描述",
+    "noDescription": "还没有描述。",
+    "released": "已发布",
+    "edit": "编辑",
+    "empty": {
+      "title": "还没有发布",
+      "body": "发布说明交付什么，以及何时交付。"
+    },
+    "readError": {
+      "title": "无法加载发布",
+      "body": "无法读取此项目的发布。未做任何更改。",
+      "retry": "重试"
+    },
+    "form": {
+      "titleEdit": "编辑 {version}",
+      "descriptionNote": "说明此发布包含哪些功能。",
+      "create": "创建发布",
+      "save": "保存",
+      "cancel": "取消",
+      "saving": "正在保存…",
+      "saveFailed": "无法保存发布。未做任何更改。",
+      "retry": "重试",
+      "requiredVersion": "请为此发布填写版本。",
+      "requiredDate": "请选择发布日期。"
+    },
+    "delete": {
+      "action": "删除",
+      "title": "删除 {version}？",
+      "body": "此发布及其描述将从项目中移除。此操作无法撤销。",
+      "confirm": "删除发布",
+      "failed": "无法删除发布。未做任何更改。"
+    },
+    "refused": {
+      "versionTaken": "此项目已有发布 {version}。请使用其他版本。",
+      "released": "此发布已经推出，因此无法更改或删除。"
     }
   }
 }

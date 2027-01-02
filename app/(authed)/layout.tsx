@@ -1,7 +1,7 @@
 import { Suspense, type CSSProperties, type ReactNode } from 'react';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import type { ProjectKind } from '@/lib/dto/projects';
+import type { ProjectKind, ProjectPhase } from '@/lib/dto/projects';
 import { getSession } from '@/lib/auth';
 import { assertTwoFactorCompliance } from '@/lib/auth/twoFactorGate';
 import { getWorkspaceContext } from '@/lib/workspaces';
@@ -379,6 +379,9 @@ export default async function AuthedLayout({ children }: { children: ReactNode }
   // for an actor holding no keys at all. It adds no query: `activeProject` is
   // already in hand. No active project reads `'regular'`, the closed default.
   const projectKind: ProjectKind = activeProject?.kind ?? 'regular';
+  // The project's PHASE (MOTIR-13855), off the same row: the Releases page exists
+  // on a live project only.
+  const projectPhase: ProjectPhase = activeProject?.phase ?? 'developing';
   // The project's one APP (Story MOTIR-13134 · MOTIR-13453): the build record the
   // settings rail's App row and its ⌘K twin open. Read once, here, and only where
   // the row can exist at all — a build-directly project, for an actor who may
@@ -604,6 +607,7 @@ export default async function AuthedLayout({ children }: { children: ReactNode }
                             hostedRunsAvailable={hostedRunsAvailable}
                             motirRepositoriesPresent={motirRepositoriesPresent}
                             projectKind={projectKind}
+                            projectPhase={projectPhase}
                             projectAppId={projectAppId}
                             helpMenu={
                               <HelpMenu docsIndexUrl={docsIndexUrl} legalIndexUrl={legalIndexUrl} />
@@ -726,6 +730,7 @@ export default async function AuthedLayout({ children }: { children: ReactNode }
                           hostedRunsAvailable={hostedRunsAvailable}
                           motirRepositoriesPresent={motirRepositoriesPresent}
                           projectKind={projectKind}
+                          projectPhase={projectPhase}
                           projectAppId={projectAppId}
                         />
                       </SidebarDrawer>
@@ -744,6 +749,7 @@ export default async function AuthedLayout({ children }: { children: ReactNode }
                         hostedRunsAvailable={hostedRunsAvailable}
                         motirRepositoriesPresent={motirRepositoriesPresent}
                         projectKind={projectKind}
+                        projectPhase={projectPhase}
                         projectAppId={projectAppId}
                         isOrgAdmin={activeOrg ? orgCan(activeOrg.role, 'manageOrgSettings') : false}
                       />
