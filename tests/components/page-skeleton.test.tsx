@@ -276,6 +276,8 @@ describe('the primitive is token-only, and ships nothing that consumes it (MOTIR
       'app/(authed)/pages/archived/_components/ArchivedPagesFrame.tsx',
       // MOTIR-13855: the Releases list's pending frame (`design/releases` § the arriving state).
       'app/(authed)/releases/_components/ReleaseListFrame.tsx',
+      // MOTIR-13921: a release's own page while it is read.
+      'app/(authed)/releases/_components/ReleasePageFrame.tsx',
     ]);
   });
 });

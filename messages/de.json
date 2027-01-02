@@ -20419,6 +20419,7 @@
     "description": "Beschreibung",
     "noDescription": "Noch keine Beschreibung.",
     "released": "Veröffentlicht",
+    "planned": "Geplant",
     "edit": "Bearbeiten",
     "empty": {
       "title": "Noch keine Releases",
@@ -20471,6 +20472,26 @@
     "refused": {
       "versionTaken": "Dieses Projekt hat bereits ein Release {version}. Verwenden Sie eine andere Version.",
       "released": "Dieses Release ist bereits veröffentlicht und kann deshalb weder geändert noch gelöscht werden."
+    },
+    "page": {
+      "back": "Zurück zu den Releases",
+      "late": "Das Release-Datum ist verstrichen, und dieses Release ist noch nicht veröffentlicht.",
+      "progress": "Fortschritt",
+      "cards": "Elemente",
+      "points": "Punkte",
+      "done": "{done} von {total} erledigt",
+      "noPoints": "Kein Element in diesem Release hat Punkte.",
+      "withoutPoints": "{count, plural, one {# Element hat keine Punkte und ist in dieser Zahl nicht enthalten.} other {# Elemente haben keine Punkte und sind in dieser Zahl nicht enthalten.}}",
+      "cardPoints": "{count, plural, one {# Punkt} other {# Punkte}}",
+      "continued": "Fortsetzung der vorherigen Seite",
+      "reading": "Elemente werden gelesen…",
+      "emptyOpen": "Noch keine Elemente in diesem Release",
+      "emptyOpenBody": "Legen Sie dieses Release an einem Element fest, oder wählen Sie Elemente in der Elementliste oder im Backlog aus und wählen Sie „Release festlegen“.",
+      "empty": "Keine Elemente in diesem Release",
+      "cardsError": "Diese Elemente konnten nicht geladen werden",
+      "cardsErrorBody": "Diese Seite mit Elementen konnte nicht gelesen werden.",
+      "readError": "Dieses Release konnte nicht geladen werden",
+      "readErrorBody": "Das Release und seine Elemente konnten nicht gelesen werden."
     }
   },
   "cardRelease": {
@@ -20535,6 +20556,7 @@
       "added": "{count, plural, one {# Element zu {version} hinzugefügt} other {# Elemente zu {version} hinzugefügt}}",
       "cleared": "{count, plural, one {Release von # Element entfernt} other {Release von # Elementen entfernt}}",
       "skipped": "{more, plural, =0 {Übersprungen, weil erledigt: {keys}.} other {Übersprungen, weil erledigt: {keys} und # weitere.}}"
-    }
+    },
+    "notYetReleased": "In Release {version}, noch nicht veröffentlicht"
   }
 }

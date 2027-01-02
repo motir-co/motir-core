@@ -3,6 +3,7 @@
 // a `YYYY-MM-DD` calendar day, never an instant, so it carries no timezone.
 
 import type { WorkItemKindDto } from '@/lib/dto/workItems';
+import type { StatusCategoryDto } from '@/lib/dto/workflows';
 
 export type ProjectReleaseStage = 'planned' | 'released';
 
@@ -53,6 +54,46 @@ export interface ReleaseCardsReviewDto {
   unchanged: ReleaseReviewCardDto[];
   /** Cards that leave their release for none. */
   cleared: ReleaseReviewCardDto[];
+}
+
+/** One card on a release's page. */
+export interface ReleasePageCardDto {
+  id: string;
+  key: string;
+  title: string;
+  kind: WorkItemKindDto;
+  points: number | null;
+}
+
+/** The cards of one status that are on the page asked for. */
+export interface ReleasePageGroupDto {
+  status: string;
+  label: string;
+  category: StatusCategoryDto;
+  /** The status's cards in the whole release. */
+  count: number;
+  /** The group began on a page before this one. */
+  continued: boolean;
+  cards: ReleasePageCardDto[];
+}
+
+/** Always the whole release, whichever page of its cards is read. */
+export interface ReleaseProgressDto {
+  cards: number;
+  doneCards: number;
+  points: number;
+  donePoints: number;
+  cardsWithoutPoints: number;
+}
+
+/** A release with one page of its cards (MOTIR-13921). Archived cards are not in it. */
+export interface ReleasePageDto {
+  release: ProjectReleaseDto;
+  progress: ReleaseProgressDto;
+  groups: ReleasePageGroupDto[];
+  /** The page that was read: the last one when a later one was asked for. */
+  page: number;
+  pageSize: number;
 }
 
 /** What a create sends. */

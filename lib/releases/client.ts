@@ -2,6 +2,7 @@ import type {
   CreateReleaseInput,
   CreateReleaseWithCardsInput,
   ProjectReleaseDto,
+  ReleasePageDto,
   UpdateReleaseInput,
 } from '@/lib/dto/releases';
 import { cardRefusalOf, type CardReleaseRefusal } from '@/lib/releases/cardReleaseClient';
@@ -74,6 +75,9 @@ export const releasesClient = {
     if (!result.ok) return result;
     return Array.isArray(result.data?.releases) ? { ok: true, data: result.data.releases } : FAILED;
   },
+  /** A release with one page of its cards. */
+  read: (projectKey: string, releaseId: string, page: number) =>
+    call<ReleasePageDto>(projectKey, `${at(releaseId)}?page=${page}`, 'GET'),
   create: (projectKey: string, input: CreateReleaseInput | CreateReleaseWithCardsInput) =>
     call<ProjectReleaseDto>(projectKey, '', 'POST', input),
   update: (projectKey: string, releaseId: string, input: UpdateReleaseInput) =>

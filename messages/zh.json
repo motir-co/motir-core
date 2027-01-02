@@ -20410,6 +20410,7 @@
     "description": "描述",
     "noDescription": "还没有描述。",
     "released": "已发布",
+    "planned": "已计划",
     "edit": "编辑",
     "empty": {
       "title": "还没有发布",
@@ -20462,6 +20463,26 @@
     "refused": {
       "versionTaken": "此项目已有发布 {version}。请使用其他版本。",
       "released": "此发布已经推出，因此无法更改或删除。"
+    },
+    "page": {
+      "back": "返回发布",
+      "late": "发布日期已过，而此发布尚未推出。",
+      "progress": "进度",
+      "cards": "工作项",
+      "points": "点数",
+      "done": "已完成 {done}/{total}",
+      "noPoints": "此发布中没有任何工作项设有点数。",
+      "withoutPoints": "{count, plural, other {# 个工作项没有点数，未计入此数。}}",
+      "cardPoints": "{count, plural, other {# 点}}",
+      "continued": "接上一页",
+      "reading": "正在读取工作项…",
+      "emptyOpen": "此发布中还没有工作项",
+      "emptyOpenBody": "在工作项上设置此发布，或在工作项列表或待办列表中选择工作项，然后选择“设置发布”。",
+      "empty": "此发布中没有工作项",
+      "cardsError": "无法加载这些工作项",
+      "cardsErrorBody": "无法读取此页工作项。",
+      "readError": "无法加载此发布",
+      "readErrorBody": "无法读取此发布及其工作项。"
     }
   },
   "cardRelease": {
@@ -20526,6 +20547,7 @@
       "added": "{count, plural, other {已将 # 个工作项添加到 {version}}}",
       "cleared": "{count, plural, other {已清除 # 个工作项的发布}}",
       "skipped": "{more, plural, =0 {因已完成而跳过：{keys}。} other {因已完成而跳过：{keys}，以及另外 # 个。}}"
-    }
+    },
+    "notYetReleased": "在发布 {version} 中，尚未发布"
   }
 }

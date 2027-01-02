@@ -20419,6 +20419,7 @@
     "description": "Description",
     "noDescription": "Pas encore de description.",
     "released": "Publiée",
+    "planned": "Planifiée",
     "edit": "Modifier",
     "empty": {
       "title": "Aucune version pour l’instant",
@@ -20471,6 +20472,26 @@
     "refused": {
       "versionTaken": "Ce projet a déjà une version {version}. Utilisez un autre numéro.",
       "released": "Cette version est déjà publiée, elle ne peut donc être ni modifiée ni supprimée."
+    },
+    "page": {
+      "back": "Retour aux versions",
+      "late": "La date de publication est passée, et cette version n’a pas été publiée.",
+      "progress": "Avancement",
+      "cards": "Éléments",
+      "points": "Points",
+      "done": "Terminé : {done} sur {total}",
+      "noPoints": "Aucun élément de cette version n’a de points.",
+      "withoutPoints": "{count, plural, one {# élément n’a pas de points et n’est pas compté ici.} other {# éléments n’ont pas de points et ne sont pas comptés ici.}}",
+      "cardPoints": "{count, plural, one {# point} other {# points}}",
+      "continued": "Suite de la page précédente",
+      "reading": "Lecture des éléments…",
+      "emptyOpen": "Aucun élément dans cette version pour l’instant",
+      "emptyOpenBody": "Définissez cette version sur un élément, ou sélectionnez des éléments dans la liste ou dans le backlog et choisissez « Définir la version ».",
+      "empty": "Aucun élément dans cette version",
+      "cardsError": "Impossible de charger ces éléments",
+      "cardsErrorBody": "Cette page d’éléments n’a pas pu être lue.",
+      "readError": "Impossible de charger cette version",
+      "readErrorBody": "La version et ses éléments n’ont pas pu être lus."
     }
   },
   "cardRelease": {
@@ -20535,6 +20556,7 @@
       "added": "{count, plural, one {# élément ajouté à {version}} other {# éléments ajoutés à {version}}}",
       "cleared": "{count, plural, one {Version retirée de # élément} other {Version retirée de # éléments}}",
       "skipped": "{more, plural, =0 {Ignorés car terminés : {keys}.} other {Ignorés car terminés : {keys} et # de plus.}}"
-    }
+    },
+    "notYetReleased": "Dans la version {version}, pas encore publiée"
   }
 }

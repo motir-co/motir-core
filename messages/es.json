@@ -20419,6 +20419,7 @@
     "description": "Descripción",
     "noDescription": "Aún no hay descripción.",
     "released": "Publicada",
+    "planned": "Planificada",
     "edit": "Editar",
     "empty": {
       "title": "Aún no hay versiones",
@@ -20471,6 +20472,26 @@
     "refused": {
       "versionTaken": "Este proyecto ya tiene una versión {version}. Use otro número.",
       "released": "Esta versión ya se ha publicado, así que no se puede cambiar ni eliminar."
+    },
+    "page": {
+      "back": "Volver a las versiones",
+      "late": "La fecha de publicación ha pasado y esta versión no se ha publicado.",
+      "progress": "Progreso",
+      "cards": "Elementos",
+      "points": "Puntos",
+      "done": "Hecho: {done} de {total}",
+      "noPoints": "Ningún elemento de esta versión tiene puntos.",
+      "withoutPoints": "{count, plural, one {# elemento no tiene puntos y no está en esta cifra.} other {# elementos no tienen puntos y no están en esta cifra.}}",
+      "cardPoints": "{count, plural, one {# punto} other {# puntos}}",
+      "continued": "Continúa de la página anterior",
+      "reading": "Leyendo los elementos…",
+      "emptyOpen": "Aún no hay elementos en esta versión",
+      "emptyOpenBody": "Asigna esta versión en un elemento, o selecciona elementos en la lista o en el backlog y elige «Asignar versión».",
+      "empty": "No hay elementos en esta versión",
+      "cardsError": "No se pudieron cargar estos elementos",
+      "cardsErrorBody": "No se pudo leer esta página de elementos.",
+      "readError": "No se pudo cargar esta versión",
+      "readErrorBody": "No se pudieron leer la versión ni sus elementos."
     }
   },
   "cardRelease": {
@@ -20535,6 +20556,7 @@
       "added": "{count, plural, one {# elemento añadido a {version}} other {# elementos añadidos a {version}}}",
       "cleared": "{count, plural, one {Versión quitada de # elemento} other {Versión quitada de # elementos}}",
       "skipped": "{more, plural, =0 {Omitidos por estar hechos: {keys}.} other {Omitidos por estar hechos: {keys} y # más.}}"
-    }
+    },
+    "notYetReleased": "En la versión {version}, aún no publicada"
   }
 }

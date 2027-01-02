@@ -20419,6 +20419,7 @@
     "description": "Beschrijving",
     "noDescription": "Nog geen beschrijving.",
     "released": "Uitgebracht",
+    "planned": "Gepland",
     "edit": "Bewerken",
     "empty": {
       "title": "Nog geen releases",
@@ -20471,6 +20472,26 @@
     "refused": {
       "versionTaken": "Dit project heeft al een release {version}. Gebruik een andere versie.",
       "released": "Deze release is al uitgebracht en kan daarom niet worden gewijzigd of verwijderd."
+    },
+    "page": {
+      "back": "Terug naar releases",
+      "late": "De releasedatum is verstreken en deze release is nog niet uitgebracht.",
+      "progress": "Voortgang",
+      "cards": "Items",
+      "points": "Punten",
+      "done": "{done} van {total} klaar",
+      "noPoints": "Geen item in deze release heeft punten.",
+      "withoutPoints": "{count, plural, one {# item heeft geen punten en telt niet mee in dit getal.} other {# items hebben geen punten en tellen niet mee in dit getal.}}",
+      "cardPoints": "{count, plural, one {# punt} other {# punten}}",
+      "continued": "Vervolg van de vorige pagina",
+      "reading": "Items worden gelezen…",
+      "emptyOpen": "Nog geen items in deze release",
+      "emptyOpenBody": "Stel deze release in op een item, of selecteer items in de itemlijst of in de backlog en kies ‘Release instellen’.",
+      "empty": "Geen items in deze release",
+      "cardsError": "Deze items laden is mislukt",
+      "cardsErrorBody": "Deze pagina met items kon niet worden gelezen.",
+      "readError": "Deze release laden is mislukt",
+      "readErrorBody": "De release en de items ervan konden niet worden gelezen."
     }
   },
   "cardRelease": {
@@ -20535,6 +20556,7 @@
       "added": "{count, plural, one {# item toegevoegd aan {version}} other {# items toegevoegd aan {version}}}",
       "cleared": "{count, plural, one {Release gewist bij # item} other {Release gewist bij # items}}",
       "skipped": "{more, plural, =0 {Overgeslagen omdat ze klaar zijn: {keys}.} other {Overgeslagen omdat ze klaar zijn: {keys} en nog #.}}"
-    }
+    },
+    "notYetReleased": "In release {version}, nog niet uitgebracht"
   }
 }

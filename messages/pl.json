@@ -20419,6 +20419,7 @@
     "description": "Opis",
     "noDescription": "Brak opisu.",
     "released": "Wydane",
+    "planned": "Planowane",
     "edit": "Edytuj",
     "empty": {
       "title": "Brak wydań",
@@ -20471,6 +20472,26 @@
     "refused": {
       "versionTaken": "Ten projekt ma już wydanie {version}. Użyj innej wersji.",
       "released": "To wydanie zostało już opublikowane, więc nie można go zmienić ani usunąć."
+    },
+    "page": {
+      "back": "Wróć do wydań",
+      "late": "Data wydania minęła, a to wydanie nie zostało opublikowane.",
+      "progress": "Postęp",
+      "cards": "Elementy",
+      "points": "Punkty",
+      "done": "Ukończono {done} z {total}",
+      "noPoints": "Żaden element w tym wydaniu nie ma punktów.",
+      "withoutPoints": "{count, plural, one {# element nie ma punktów i nie jest wliczony do tej liczby.} few {# elementy nie mają punktów i nie są wliczone do tej liczby.} many {# elementów nie ma punktów i nie jest wliczonych do tej liczby.} other {# elementu nie ma punktów i nie jest wliczone do tej liczby.}}",
+      "cardPoints": "{count, plural, one {# punkt} few {# punkty} many {# punktów} other {# punktu}}",
+      "continued": "Ciąg dalszy z poprzedniej strony",
+      "reading": "Odczytywanie elementów…",
+      "emptyOpen": "W tym wydaniu nie ma jeszcze elementów",
+      "emptyOpenBody": "Ustaw to wydanie w elemencie albo zaznacz elementy na liście lub w backlogu i wybierz „Ustaw wydanie”.",
+      "empty": "Brak elementów w tym wydaniu",
+      "cardsError": "Nie udało się wczytać tych elementów",
+      "cardsErrorBody": "Nie udało się odczytać tej strony elementów.",
+      "readError": "Nie udało się wczytać tego wydania",
+      "readErrorBody": "Nie udało się odczytać wydania ani jego elementów."
     }
   },
   "cardRelease": {
@@ -20535,6 +20556,7 @@
       "added": "{count, plural, one {Dodano # element do {version}} few {Dodano # elementy do {version}} many {Dodano # elementów do {version}} other {Dodano # elementów do {version}}}",
       "cleared": "{count, plural, one {Usunięto wydanie z # elementu} few {Usunięto wydanie z # elementów} many {Usunięto wydanie z # elementów} other {Usunięto wydanie z # elementów}}",
       "skipped": "{more, plural, =0 {Pominięto jako ukończone: {keys}.} other {Pominięto jako ukończone: {keys} i jeszcze #.}}"
-    }
+    },
+    "notYetReleased": "W wydaniu {version}, jeszcze niewydanym"
   }
 }

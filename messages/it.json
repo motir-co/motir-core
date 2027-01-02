@@ -20419,6 +20419,7 @@
     "description": "Descrizione",
     "noDescription": "Ancora nessuna descrizione.",
     "released": "Rilasciato",
+    "planned": "Pianificato",
     "edit": "Modifica",
     "empty": {
       "title": "Ancora nessun rilascio",
@@ -20471,6 +20472,26 @@
     "refused": {
       "versionTaken": "Questo progetto ha già un rilascio {version}. Usa un’altra versione.",
       "released": "Questo rilascio è già uscito, quindi non può essere modificato né eliminato."
+    },
+    "page": {
+      "back": "Torna ai rilasci",
+      "late": "La data di rilascio è passata e questo rilascio non è uscito.",
+      "progress": "Avanzamento",
+      "cards": "Elementi",
+      "points": "Punti",
+      "done": "Completati {done} su {total}",
+      "noPoints": "Nessun elemento in questo rilascio ha punti.",
+      "withoutPoints": "{count, plural, one {# elemento non ha punti e non è incluso in questo numero.} other {# elementi non hanno punti e non sono inclusi in questo numero.}}",
+      "cardPoints": "{count, plural, one {# punto} other {# punti}}",
+      "continued": "Continua dalla pagina precedente",
+      "reading": "Lettura degli elementi…",
+      "emptyOpen": "Ancora nessun elemento in questo rilascio",
+      "emptyOpenBody": "Imposta questo rilascio su un elemento, oppure seleziona elementi nell’elenco o nel backlog e scegli «Imposta rilascio».",
+      "empty": "Nessun elemento in questo rilascio",
+      "cardsError": "Impossibile caricare questi elementi",
+      "cardsErrorBody": "Non è stato possibile leggere questa pagina di elementi.",
+      "readError": "Impossibile caricare questo rilascio",
+      "readErrorBody": "Non è stato possibile leggere il rilascio e i suoi elementi."
     }
   },
   "cardRelease": {
@@ -20535,6 +20556,7 @@
       "added": "{count, plural, one {# elemento aggiunto a {version}} other {# elementi aggiunti a {version}}}",
       "cleared": "{count, plural, one {Rilascio rimosso da # elemento} other {Rilascio rimosso da # elementi}}",
       "skipped": "{more, plural, =0 {Saltati perché completati: {keys}.} other {Saltati perché completati: {keys} e altri #.}}"
-    }
+    },
+    "notYetReleased": "Nel rilascio {version}, non ancora uscito"
   }
 }

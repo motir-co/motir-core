@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -13,7 +14,8 @@ import { formatDate } from '@/lib/utils/datetime';
 // list answered them. The row spans the page: the version and the date keep a
 // fixed column and the description takes everything left over. On a narrow screen the
 // parts stack and the column heads go. Without the write key the controls are absent, and
-// so are they on a release that has gone out.
+// so are they on a release that has gone out. The version, and nothing else in the row,
+// opens the release's page (MOTIR-13921).
 
 const COLUMNS = 'md:grid md:grid-cols-[11rem_9rem_minmax(0,1fr)] md:items-start md:gap-x-8';
 const WITH_CONTROLS = 'md:grid-cols-[11rem_9rem_minmax(0,1fr)_11rem]';
@@ -59,8 +61,13 @@ export function ReleaseList({
             className={cn('flex flex-col gap-2', ROW, columns)}
           >
             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <h2 className="m-0 min-w-0 font-sans text-sm font-semibold break-words text-(--el-text)">
-                {release.version}
+              <h2 className="m-0 min-w-0 font-sans text-sm font-semibold break-words">
+                <Link
+                  href={`/releases/${release.id}`}
+                  className="rounded-(--radius-control) text-(--el-link) hover:text-(--el-link-pressed) hover:underline focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:outline-none"
+                >
+                  {release.version}
+                </Link>
               </h2>
               {release.stage === 'released' ? (
                 <Pill className="border-transparent bg-(--el-tint-mint) text-(--el-text-strong)">

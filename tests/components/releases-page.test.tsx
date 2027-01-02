@@ -147,6 +147,11 @@ describe('the list', () => {
         .getAllByRole('heading')
         .map((h) => h.textContent),
     ).toEqual(['1.4.0', '1.3.0']);
+    // The version opens its release, one that has gone out too, and nothing else does.
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual([
+      '/releases/r1',
+      '/releases/r0',
+    ]);
     // The calendar day itself, in any timezone, and the text as it was typed.
     expect(within(planned!).getByText('Feb 1, 2027')).toBeTruthy();
     const text = within(planned!).getByText(/Export to PDF/);

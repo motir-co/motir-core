@@ -20416,6 +20416,7 @@
     "description": "Description",
     "noDescription": "No description yet.",
     "released": "Released",
+    "planned": "Planned",
     "edit": "Edit",
     "empty": {
       "title": "No releases yet",
@@ -20468,6 +20469,26 @@
     "refused": {
       "versionTaken": "This project already has a release {version}. Use another version.",
       "released": "This release has already gone out, so it can't be changed or deleted."
+    },
+    "page": {
+      "back": "Back to releases",
+      "late": "The release date has passed, and this release has not gone out.",
+      "progress": "Progress",
+      "cards": "Items",
+      "points": "Points",
+      "done": "{done} of {total} done",
+      "noPoints": "No item in this release has points.",
+      "withoutPoints": "{count, plural, one {# item has no points and is not in this number.} other {# items have no points and are not in this number.}}",
+      "cardPoints": "{count, plural, one {# point} other {# points}}",
+      "continued": "Continued from the page before",
+      "reading": "Reading the items…",
+      "emptyOpen": "No items in this release yet",
+      "emptyOpenBody": "Set this release on an item, or select items on the items list or in the backlog and choose Set release.",
+      "empty": "No items in this release",
+      "cardsError": "Couldn't load these items",
+      "cardsErrorBody": "This page of items couldn't be read.",
+      "readError": "Couldn't load this release",
+      "readErrorBody": "The release and its items couldn't be read."
     }
   },
   "cardRelease": {
@@ -20532,6 +20553,7 @@
       "added": "{count, plural, one {# item added to {version}} other {# items added to {version}}}",
       "cleared": "{count, plural, one {Release cleared on # item} other {Release cleared on # items}}",
       "skipped": "{more, plural, =0 {Skipped because done: {keys}.} other {Skipped because done: {keys} and # more.}}"
-    }
+    },
+    "notYetReleased": "In release {version}, not yet released"
   }
 }

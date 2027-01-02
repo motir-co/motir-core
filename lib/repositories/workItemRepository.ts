@@ -145,6 +145,16 @@ export interface WorkItemSubtreeRow {
   depth: number;
 }
 
+/** One card of a release's own page (MOTIR-13921). */
+export interface ReleasePageCardRow {
+  id: string;
+  identifier: string;
+  title: string;
+  kind: WorkItemKind;
+  status: string;
+  points: number | null;
+}
+
 /** One card of `findReleaseScope` (MOTIR-13913). */
 export interface WorkItemReleaseScopeRow {
   id: string;
@@ -2611,6 +2621,50 @@ export const workItemRepository = {
       select: { id: true, releaseAddedWithId: true },
       orderBy: { key: 'asc' },
     });
+  },
+
+  /**
+   * What a release holds in each status that has cards in it (MOTIR-13921): its cards, the
+   * ones with points, and their points. Archived cards are left out.
+   */
+  async countInReleaseByStatus(
+    releaseId: string,
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<Array<{ status: string; cards: number; withPoints: number; points: number }>> {
+    const rows = await tx.workItem.groupBy({
+      by: ['status'],
+      where: { releaseId, workspaceId, archivedAt: null },
+      _count: { _all: true, storyPoints: true },
+      _sum: { storyPoints: true },
+    });
+    return rows.map(({ status, _count, _sum }) => ({
+      status,
+      cards: _count._all,
+      withPoints: _count.storyPoints,
+      points: _sum.storyPoints?.toNumber() ?? 0,
+    }));
+  },
+
+  /**
+   * One page of a release's cards, in the order of `statusKeys` and by key within each, so
+   * the pages of a release that does not change neither miss nor repeat one.
+   */
+  async findPageInRelease(
+    releaseId: string,
+    workspaceId: string,
+    { statusKeys, skip, take }: { statusKeys: readonly string[]; skip: number; take: number },
+    tx: Prisma.TransactionClient,
+  ): Promise<ReleasePageCardRow[]> {
+    return tx.$queryRaw<ReleasePageCardRow[]>`
+      SELECT "id", "identifier", "title", "kind"::text AS "kind", "status",
+             "storyPoints"::float8 AS "points"
+        FROM "work_item"
+        WHERE "release_id" = ${releaseId}
+          AND "workspaceId" = ${workspaceId}
+          AND "archivedAt" IS NULL
+        ORDER BY array_position(${[...statusKeys]}::text[], "status"), "key"
+        LIMIT ${take} OFFSET ${skip}`;
   },
 
   /**

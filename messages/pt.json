@@ -20419,6 +20419,7 @@
     "description": "Descrição",
     "noDescription": "Ainda não há descrição.",
     "released": "Lançada",
+    "planned": "Planejada",
     "edit": "Editar",
     "empty": {
       "title": "Ainda não há versões",
@@ -20471,6 +20472,26 @@
     "refused": {
       "versionTaken": "Este projeto já tem uma versão {version}. Use outro número.",
       "released": "Esta versão já foi lançada, então não pode ser alterada nem excluída."
+    },
+    "page": {
+      "back": "Voltar às versões",
+      "late": "A data de lançamento passou e esta versão não foi lançada.",
+      "progress": "Progresso",
+      "cards": "Itens",
+      "points": "Pontos",
+      "done": "{done} de {total} concluídos",
+      "noPoints": "Nenhum item desta versão tem pontos.",
+      "withoutPoints": "{count, plural, one {# item não tem pontos e não está neste número.} other {# itens não têm pontos e não estão neste número.}}",
+      "cardPoints": "{count, plural, one {# ponto} other {# pontos}}",
+      "continued": "Continuação da página anterior",
+      "reading": "Lendo os itens…",
+      "emptyOpen": "Ainda não há itens nesta versão",
+      "emptyOpenBody": "Defina esta versão em um item, ou selecione itens na lista ou no backlog e escolha “Definir versão”.",
+      "empty": "Não há itens nesta versão",
+      "cardsError": "Não foi possível carregar estes itens",
+      "cardsErrorBody": "Não foi possível ler esta página de itens.",
+      "readError": "Não foi possível carregar esta versão",
+      "readErrorBody": "Não foi possível ler a versão e seus itens."
     }
   },
   "cardRelease": {
@@ -20535,6 +20556,7 @@
       "added": "{count, plural, one {# item adicionado a {version}} other {# itens adicionados a {version}}}",
       "cleared": "{count, plural, one {Versão removida de # item} other {Versão removida de # itens}}",
       "skipped": "{more, plural, =0 {Ignorados por estarem concluídos: {keys}.} other {Ignorados por estarem concluídos: {keys} e mais #.}}"
-    }
+    },
+    "notYetReleased": "Na versão {version}, ainda não lançada"
   }
 }

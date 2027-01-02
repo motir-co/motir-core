@@ -20416,6 +20416,7 @@
     "description": "説明",
     "noDescription": "説明はまだありません。",
     "released": "リリース済み",
+    "planned": "予定",
     "edit": "編集",
     "empty": {
       "title": "リリースはまだありません",
@@ -20468,6 +20469,26 @@
     "refused": {
       "versionTaken": "このプロジェクトにはすでにリリース {version} があります。別のバージョンを使用してください。",
       "released": "このリリースはすでに公開されているため、変更も削除もできません。"
+    },
+    "page": {
+      "back": "リリースに戻る",
+      "late": "リリース日を過ぎましたが、このリリースはまだ公開されていません。",
+      "progress": "進捗",
+      "cards": "項目",
+      "points": "ポイント",
+      "done": "{total} 中 {done} が完了",
+      "noPoints": "このリリースにはポイントのある項目がありません。",
+      "withoutPoints": "{count, plural, other {# 件の項目にはポイントがなく、この数に含まれていません。}}",
+      "cardPoints": "{count, plural, other {# ポイント}}",
+      "continued": "前のページからの続き",
+      "reading": "項目を読み取り中…",
+      "emptyOpen": "このリリースにはまだ項目がありません",
+      "emptyOpenBody": "項目でこのリリースを設定するか、項目一覧またはバックログで項目を選択して「リリースを設定」を選んでください。",
+      "empty": "このリリースには項目がありません",
+      "cardsError": "これらの項目を読み込めませんでした",
+      "cardsErrorBody": "項目のこのページを読み取れませんでした。",
+      "readError": "このリリースを読み込めませんでした",
+      "readErrorBody": "リリースとその項目を読み取れませんでした。"
     }
   },
   "cardRelease": {
@@ -20532,6 +20553,7 @@
       "added": "{count, plural, other {# 件の項目を {version} に追加しました}}",
       "cleared": "{count, plural, other {# 件の項目のリリースを解除しました}}",
       "skipped": "{more, plural, =0 {完了しているためスキップ: {keys}。} other {完了しているためスキップ: {keys}、ほか # 件。}}"
-    }
+    },
+    "notYetReleased": "リリース {version} に含まれ、まだリリースされていません"
   }
 }
