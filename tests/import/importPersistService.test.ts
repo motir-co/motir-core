@@ -507,6 +507,39 @@ describe('importPersistService.runImport', () => {
     expect(await readImport(importId)).toMatchObject({ status: 'failed', createdCount: 1 });
   });
 
+  it('stops between issues, and between edges, once its caller has gone', async () => {
+    const fx = await makeWorkItemFixture();
+    const importId = await makeDraftImport(fx);
+    const ctx = await resolveCtx(fx);
+    const issues = [
+      makeSourceIssue({ externalId: 'ACME-1', parentExternalId: 'NOPE-1' }),
+      makeSourceIssue({ externalId: 'ACME-2', parentExternalId: 'NOPE-2' }),
+      makeSourceIssue({ externalId: 'ACME-3', parentExternalId: 'NOPE-3' }),
+    ];
+    const stopAfter = async (events: number) => {
+      const caller = new AbortController();
+      const gen = importPersistService.runImport({
+        importId,
+        connector: fakeConnector('jira', issues),
+        mapping: MAPPING,
+        ctx,
+        signal: caller.signal,
+      });
+      for (let i = 0; i < events; i++) await gen.next();
+      caller.abort();
+      await expect(gen.next()).rejects.toMatchObject({ name: 'AbortError' });
+      return readImport(importId);
+    };
+
+    expect(await stopAfter(1)).toMatchObject({ status: 'failed', createdCount: 1 });
+    // All three issues, then the warning of the first of two edges.
+    expect(await stopAfter(4)).toMatchObject({
+      status: 'failed',
+      createdCount: 2,
+      skippedCount: 1,
+    });
+  });
+
   it('still reports the source error when the import cannot be closed', async () => {
     const fx = await makeWorkItemFixture();
     const importId = await makeDraftImport(fx);

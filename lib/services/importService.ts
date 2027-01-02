@@ -259,11 +259,12 @@ export const importService = {
    * Execute the import (POST /api/import/:id/run) — the SLICE-A engine with
    * writes ON. Loads + gates + builds the connector up front (so a 4xx is thrown
    * before streaming), then returns the persist engine's streamed progress
-   * generator; the route serialises it to the HTTP response.
+   * generator; the route serialises it to the HTTP response. `signal` ends the run
+   * when its caller has gone.
    */
   async run(
     importId: string,
-    args: { mapping?: ImportMapping; connection: ImportConnectionConfig },
+    args: { mapping?: ImportMapping; connection: ImportConnectionConfig; signal?: AbortSignal },
     ctx: ServiceContext,
   ): Promise<AsyncGenerator<ImportRunProgress>> {
     const imp = await this.requireImport(importId, ctx);
@@ -281,7 +282,13 @@ export const importService = {
       ctx.userId,
     );
 
-    return importPersistService.runImport({ importId, connector, mapping, ctx: resolveCtx });
+    return importPersistService.runImport({
+      importId,
+      connector,
+      mapping,
+      ctx: resolveCtx,
+      signal: args.signal,
+    });
   },
 
   /** Load an import in the acting workspace or throw a 404. */

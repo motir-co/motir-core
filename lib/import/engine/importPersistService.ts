@@ -116,6 +116,9 @@ export interface RunImportParams {
   mapping: ImportMapping;
   /** The per-run resolve context (built by `importEngineService.buildResolveContext`). */
   ctx: ImportResolveContext;
+  /** Aborted when nobody waits for the run any more. The run then ends at once if
+   *  it is waiting for the source, and after the issue in hand if it is writing. */
+  signal?: AbortSignal;
 }
 
 export const importPersistService = {
@@ -181,7 +184,7 @@ async function* persistAllIssues(
   engineDeps: ImportEngineDeps,
   counts: ImportRunCounts,
 ): AsyncGenerator<ImportRunProgress> {
-  const { importId, connector, mapping, ctx } = params;
+  const { importId, connector, mapping, ctx, signal } = params;
   const source = connector.source as ImportSource;
   const svcCtx: ServiceContext = { userId: ctx.importingUserId, workspaceId: ctx.workspaceId };
   const heartbeat = startHeartbeat(importId, ctx.workspaceId, counts);
@@ -194,9 +197,10 @@ async function* persistAllIssues(
   let cursor: string | null = null;
   const seenCursors = new Set<string>();
   for (;;) {
-    const page: SourceIssuePage = await heartbeat.during(connector.listIssues(cursor));
+    const page: SourceIssuePage = await heartbeat.during(connector.listIssues(cursor), signal);
     const { unread, notes } = splitPageErrors(page);
     for (const issue of page.issues) {
+      signal?.throwIfAborted();
       const progress = await persistOnePass1(
         issue,
         { source, mapping, ctx, svcCtx, importId },
@@ -230,6 +234,7 @@ async function* persistAllIssues(
 
   // ── Pass 2 — wire parents + relationship links now every item exists ──
   for (const edge of pending) {
+    signal?.throwIfAborted();
     const warnings = await wireEdges(edge, { source, ctx, svcCtx }, resolved);
     await heartbeat.beatIfDue();
     if (warnings.length > 0) {
@@ -610,6 +615,14 @@ async function closeUnfinishedRun(
   }
 }
 
+/** Rejects with the signal's reason once it is aborted. */
+function aborted(signal: AbortSignal): Promise<never> {
+  return new Promise((_, reject) => {
+    if (signal.aborted) reject(signal.reason);
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+  });
+}
+
 /** Renews a live run's row and flushes its counts (mid-run progress for
  *  `GET /:id`). A beat that cannot be written never ends the run. */
 function startHeartbeat(importId: string, workspaceId: string, counts: ImportRunCounts) {
@@ -628,12 +641,13 @@ function startHeartbeat(importId: string, workspaceId: string, counts: ImportRun
     beatIfDue: async (): Promise<void> => {
       if (Date.now() - lastBeatAt >= IMPORT_RUN_HEARTBEAT_MS) await beat();
     },
-    /** While the source is asked for a page, which its retries can make long. */
-    during: async <T>(work: Promise<T>): Promise<T> => {
+    /** While the source is asked for a page, which its retries can make long. An
+     *  abort ends the wait: a page still on its way has written nothing. */
+    during: async <T>(work: Promise<T>, signal?: AbortSignal): Promise<T> => {
       let beating = Promise.resolve();
       const timer = setInterval(() => (beating = beat()), IMPORT_RUN_HEARTBEAT_MS);
       try {
-        return await work;
+        return await (signal ? Promise.race([work, aborted(signal)]) : work);
       } finally {
         clearInterval(timer);
         // A late beat must not write its older counts over newer ones.

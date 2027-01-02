@@ -32,20 +32,34 @@ const CONNECTION: ImportConnectionConfig = {
   content: ['Issue key,Summary', 'ACME-1,One', 'ACME-2,Two', 'ACME-3,Three'].join('\n'),
 };
 
-async function startRun(): Promise<{ importId: string; run: () => Promise<Response> }> {
+async function startRun() {
   const fx = await makeWorkItemFixture();
   const ctx: ServiceContext = fx.ctx;
   gate.ctx = ctx;
   const draft = await importService.createDraft({ projectId: fx.projectId, source: 'csv' }, ctx);
-  const run = () =>
+  const run = (signal?: AbortSignal) =>
     POST(
       new Request(`http://localhost/api/import/${draft.id}/run`, {
         method: 'POST',
+        signal,
         body: JSON.stringify({ mapping: { defaultKind: 'task' }, connection: CONNECTION }),
       }),
       { params: Promise.resolve({ id: draft.id }) },
     );
   return { importId: draft.id, run };
+}
+
+/** A source that never answers: on the first page, or on the one after the file. */
+function holdPage(which: 'first' | 'second') {
+  const wholeFile = CsvConnector.prototype.listIssues;
+  const spy = vi.spyOn(CsvConnector.prototype, 'listIssues');
+  if (which === 'second') {
+    spy.mockImplementationOnce(async function (this: CsvConnector, cursor) {
+      return { ...(await wholeFile.call(this, cursor)), nextCursor: 'page-2' };
+    });
+  }
+  spy.mockImplementationOnce(() => new Promise(() => {}));
+  return spy;
 }
 
 const statusOf = async (id: string) =>
@@ -96,6 +110,31 @@ describe('POST /api/import/:id/run — a run that does not finish', () => {
     await reader.cancel();
 
     await vi.waitFor(async () => expect(await statusOf(importId)).toBe('failed'), 10_000);
+    expect((await events(await run())).at(-1)).toMatchObject({ status: 'succeeded' });
+  });
+
+  it('closes the import at once when the reader goes away while the source is still answering', async () => {
+    const { importId, run } = await startRun();
+    const listIssues = holdPage('second');
+    const reader = (await run()).body!.getReader();
+    for (let i = 0; i < 3; i++) await reader.read();
+    await vi.waitFor(() => expect(listIssues).toHaveBeenCalledTimes(2));
+    await reader.cancel();
+
+    await vi.waitFor(async () => expect(await statusOf(importId)).toBe('failed'), 5_000);
+    expect((await events(await run())).at(-1)).toMatchObject({ status: 'succeeded' });
+  });
+
+  it('closes the import when the request is dropped before the first page arrives', async () => {
+    const { importId, run } = await startRun();
+    const listIssues = holdPage('first');
+    const request = new AbortController();
+    const answer = run(request.signal);
+    await vi.waitFor(() => expect(listIssues).toHaveBeenCalledTimes(1));
+    request.abort();
+
+    expect((await answer).status).toBe(499);
+    expect(await statusOf(importId)).toBe('failed');
     expect((await events(await run())).at(-1)).toMatchObject({ status: 'succeeded' });
   });
 });
