@@ -48,8 +48,9 @@ export function ReleasesPageView({
   const pageRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
 
-  const open = (next: NonNullable<Dialog>) => {
-    openerRef.current = document.activeElement as HTMLElement | null;
+  // The control itself, not `document.activeElement`: Safari leaves a clicked button unfocused.
+  const open = (next: NonNullable<Dialog>, opener: HTMLElement) => {
+    openerRef.current = opener;
     setDialog(next);
   };
   // No dialog here has a Radix trigger, so the room returns the focus itself: to the
@@ -89,7 +90,7 @@ export function ReleasesPageView({
         {canChange ? (
           <Button
             leftIcon={<Plus className="size-4" aria-hidden />}
-            onClick={() => open({ kind: 'form', release: null })}
+            onClick={(event) => open({ kind: 'form', release: null }, event.currentTarget)}
           >
             {t('create')}
           </Button>
@@ -121,8 +122,8 @@ export function ReleasesPageView({
         <ReleaseList
           releases={load.releases}
           canChange={canChange}
-          onEdit={(release) => open({ kind: 'form', release })}
-          onDelete={(release) => open({ kind: 'delete', release })}
+          onEdit={(release, opener) => open({ kind: 'form', release }, opener)}
+          onDelete={(release, opener) => open({ kind: 'delete', release }, opener)}
         />
       )}
 

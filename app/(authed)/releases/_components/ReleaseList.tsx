@@ -27,8 +27,8 @@ export function ReleaseList({
 }: {
   releases: ProjectReleaseDto[];
   canChange: boolean;
-  onEdit: (release: ProjectReleaseDto) => void;
-  onDelete: (release: ProjectReleaseDto) => void;
+  onEdit: (release: ProjectReleaseDto, opener: HTMLElement) => void;
+  onDelete: (release: ProjectReleaseDto, opener: HTMLElement) => void;
 }) {
   const t = useTranslations('releases');
   const locale = useLocale() as Locale;
@@ -89,7 +89,7 @@ export function ReleaseList({
                   variant="secondary"
                   size="sm"
                   leftIcon={<Pencil className="size-[13px]" aria-hidden />}
-                  onClick={() => onEdit(release)}
+                  onClick={(event) => onEdit(release, event.currentTarget)}
                 >
                   {t('edit')}
                 </Button>
@@ -97,7 +97,7 @@ export function ReleaseList({
                   variant="ghost"
                   size="sm"
                   leftIcon={<Trash2 className="size-[13px]" aria-hidden />}
-                  onClick={() => onDelete(release)}
+                  onClick={(event) => onDelete(release, event.currentTarget)}
                 >
                   {t('delete.action')}
                 </Button>

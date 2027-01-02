@@ -10,7 +10,7 @@ import { Pill } from '@/components/ui/Pill';
 import { Segmented } from '@/components/ui/Segmented';
 import { SettingsCard } from '@/components/settings/SettingsCard';
 import { PROJECT_PHASE_VALUES, type ProjectPhase } from '@/lib/dto/projects';
-import { RELEASE_TRAINS_SETTINGS_HREF } from '@/lib/settings/releaseTrainsHref';
+import { RELEASES_HREF } from '@/lib/settings/releasesHref';
 import { setProjectPhaseAction } from '@/app/(authed)/settings/project/actions';
 
 // The Phase room's card (Story MOTIR-7137 · MOTIR-13810), per
@@ -123,7 +123,7 @@ export function ProjectPhaseCard({
                 <p className="m-0 font-semibold">{t('refused.title')}</p>
                 <p className="m-0 mt-0.5">{t('refused.reason')}</p>
                 <Link
-                  href={RELEASE_TRAINS_SETTINGS_HREF}
+                  href={RELEASES_HREF}
                   className="mt-1.5 inline-flex items-center gap-1 font-medium text-(--el-text-strong) underline"
                 >
                   {t('refused.link')}

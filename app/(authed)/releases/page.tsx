@@ -36,6 +36,8 @@ export default async function ReleasesPage() {
 
   return (
     <ReleasesPageView
+      // Keyed, so a change of the active project never leaves the last one's releases up.
+      key={ctx.project.id}
       projectKey={ctx.project.identifier}
       canChange={held.has('project:administer')}
     />

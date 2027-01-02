@@ -1301,6 +1301,7 @@
       "triage": "Selekcja",
       "requestedFeatures": "Proponowane funkcje",
       "roadmap": "Mapa drogowa",
+      "releases": "Wydania",
       "plans": "Plany",
       "resumeOnboarding": "Wznów wdrażanie",
       "resumeOnboardingInProgress": "Wznów wdrażanie, w toku",
@@ -1418,6 +1419,7 @@
       "switchTo": "Przełącz na {name}",
       "current": "Bieżący",
       "goToBacklog": "Przejdź do Backlogu",
+      "goToReleases": "Przejdź do wydań",
       "goToFilters": "Przejdź do filtrów",
       "goToCode": "Przejdź do bazy kodu",
       "aiHeading": "AI",
@@ -4016,8 +4018,8 @@
         "live": "Produkcyjny"
       },
       "hint": {
-        "developing": "Dostarczanie jest ciągłe: każdy scalony pull request to kolejny stan produktu, więc nie ma wydań, pociągów wydań ani flag funkcji do zaplanowania.",
-        "live": "Projekt jest wydawany według harmonogramu: obowiązują pociągi wydań, daty wydań i flagi funkcji, a planista planuje pod wydania. Oznaczenie projektu jako produkcyjny nie tworzy pociągu wydań i w żaden sposób nie zmienia scalania pull requestów."
+        "developing": "Dostarczanie jest ciągłe: każdy scalony pull request to kolejny stan produktu, więc nie ma wydań ani flag funkcji do zaplanowania.",
+        "live": "Projekt jest dostarczany w wydaniach: obowiązują daty wydań i flagi funkcji, a planista planuje pod wydania. Oznaczenie projektu jako produkcyjny nie tworzy wydania i w żaden sposób nie zmienia scalania pull requestów."
       },
       "saving": "Zapisywanie…",
       "changeFailed": "Nie udało się zmienić fazy. Nic nie zostało zmienione.",
@@ -4031,8 +4033,8 @@
       },
       "refused": {
         "title": "Ten projekt pozostaje produkcyjny",
-        "reason": "Ten projekt ma pociąg wydań, a projekt może wrócić do fazy „W rozwoju” tylko wtedy, gdy nie ma żadnego.",
-        "link": "Otwórz pociągi wydań"
+        "reason": "Ten projekt ma wydanie, a projekt może wrócić do fazy „W rozwoju” tylko wtedy, gdy nie ma żadnego.",
+        "link": "Otwórz wydania"
       }
     },
     "hostedAgent": {
@@ -4814,7 +4816,7 @@
         "title": "Brak wartości w środowisku {environment}",
         "production": "Otrzymuje je działająca aplikacja. Dodaj pierwszą poniżej.",
         "preview": "Otrzymuje je podgląd każdego pull requesta. Dodaj pierwszą poniżej.",
-        "release": "Otrzymuje je wydanie budowane przez twój pociąg. Dodaj pierwszą poniżej."
+        "release": "Otrzymuje je każde wydanie. Dodaj pierwszą poniżej."
       },
       "loading": "Wczytywanie wartości…",
       "loadError": {
@@ -20377,6 +20379,49 @@
       "home": "Przejdź do Motir",
       "switch": "Zaloguj się na inne konto",
       "switchHint": "Po zalogowaniu wrócisz do tej aplikacji."
+    }
+  },
+  "releases": {
+    "title": "Wydania",
+    "pageDescription": "Co ten projekt dostarczy w następnej kolejności: wersja każdego wydania, jego data i zawarte w nim funkcje.",
+    "create": "Utwórz wydanie",
+    "version": "Wersja",
+    "releaseDate": "Data wydania",
+    "description": "Opis",
+    "noDescription": "Brak opisu.",
+    "released": "Wydane",
+    "edit": "Edytuj",
+    "empty": {
+      "title": "Brak wydań",
+      "body": "Wydanie określa, co zostanie dostarczone i kiedy."
+    },
+    "readError": {
+      "title": "Nie udało się wczytać wydań",
+      "body": "Nie udało się odczytać wydań projektu. Nic nie zostało zmienione.",
+      "retry": "Spróbuj ponownie"
+    },
+    "form": {
+      "titleEdit": "Edytuj {version}",
+      "descriptionNote": "Opisz, jakie funkcje zawiera to wydanie.",
+      "create": "Utwórz wydanie",
+      "save": "Zapisz",
+      "cancel": "Anuluj",
+      "saving": "Zapisywanie…",
+      "saveFailed": "Nie udało się zapisać wydania. Nic nie zostało zmienione.",
+      "retry": "Spróbuj ponownie",
+      "requiredVersion": "Podaj wersję tego wydania.",
+      "requiredDate": "Wybierz datę wydania."
+    },
+    "delete": {
+      "action": "Usuń",
+      "title": "Usunąć {version}?",
+      "body": "Wydanie i jego opis zostaną usunięte z tego projektu. Tej operacji nie można cofnąć.",
+      "confirm": "Usuń wydanie",
+      "failed": "Nie udało się usunąć wydania. Nic nie zostało zmienione."
+    },
+    "refused": {
+      "versionTaken": "Ten projekt ma już wydanie {version}. Użyj innej wersji.",
+      "released": "To wydanie zostało już opublikowane, więc nie można go zmienić ani usunąć."
     }
   }
 }

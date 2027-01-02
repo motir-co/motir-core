@@ -1301,6 +1301,7 @@
       "triage": "Triage",
       "requestedFeatures": "Gevraagde functies",
       "roadmap": "Roadmap",
+      "releases": "Releases",
       "plans": "Plannen",
       "resumeOnboarding": "Onboarding hervatten",
       "resumeOnboardingInProgress": "Onboarding hervatten, bezig",
@@ -1418,6 +1419,7 @@
       "switchTo": "Wisselen naar {name}",
       "current": "Huidig",
       "goToBacklog": "Naar Backlog",
+      "goToReleases": "Naar Releases",
       "goToFilters": "Naar Filters",
       "goToCode": "Naar Codebase",
       "aiHeading": "AI",
@@ -4016,8 +4018,8 @@
         "live": "Live"
       },
       "hint": {
-        "developing": "Opleveren gaat doorlopend: elke gemergede pull request is de volgende stand van het product, en er zijn geen releases, releasetrains of featureflags om te plannen.",
-        "live": "Het project brengt uit volgens een planning: releasetrains, releasedatums en featureflags zijn van toepassing, en de planner plant voor releases. Een project op live zetten maakt geen releasetrain aan en verandert niets aan hoe een pull request wordt gemerged."
+        "developing": "Opleveren gaat doorlopend: elke gemergede pull request is de volgende stand van het product, en er zijn geen releases of featureflags om te plannen.",
+        "live": "Het project brengt uit in releases: releasedatums en featureflags zijn van toepassing, en de planner plant voor releases. Een project op live zetten maakt geen release aan en verandert niets aan hoe een pull request wordt gemerged."
       },
       "saving": "Opslaan…",
       "changeFailed": "Kon de fase niet wijzigen. Er is niets gewijzigd.",
@@ -4031,8 +4033,8 @@
       },
       "refused": {
         "title": "Dit project blijft live",
-        "reason": "Dit project heeft een releasetrain, en een project kan alleen terug naar In ontwikkeling zolang het er geen heeft.",
-        "link": "Releasetrains openen"
+        "reason": "Dit project heeft een release, en een project kan alleen terug naar In ontwikkeling zolang het er geen heeft.",
+        "link": "Releases openen"
       }
     },
     "hostedAgent": {
@@ -4814,7 +4816,7 @@
         "title": "Nog geen waarden in {environment}",
         "production": "Je live app krijgt deze. Voeg hieronder de eerste toe.",
         "preview": "De preview van elke pull request krijgt deze. Voeg hieronder de eerste toe.",
-        "release": "De release die je train bouwt, krijgt deze. Voeg hieronder de eerste toe."
+        "release": "Elke release krijgt deze. Voeg hieronder de eerste toe."
       },
       "loading": "Waarden laden…",
       "loadError": {
@@ -20377,6 +20379,49 @@
       "home": "Naar Motir",
       "switch": "Inloggen met een ander account",
       "switchHint": "Na het inloggen kom je terug bij deze app."
+    }
+  },
+  "releases": {
+    "title": "Releases",
+    "pageDescription": "Wat dit project hierna uitbrengt: de versie van elke release, de datum en de functies erin.",
+    "create": "Release aanmaken",
+    "version": "Versie",
+    "releaseDate": "Releasedatum",
+    "description": "Beschrijving",
+    "noDescription": "Nog geen beschrijving.",
+    "released": "Uitgebracht",
+    "edit": "Bewerken",
+    "empty": {
+      "title": "Nog geen releases",
+      "body": "Een release geeft aan wat er uitkomt, en wanneer."
+    },
+    "readError": {
+      "title": "Releases laden is mislukt",
+      "body": "De releases van het project konden niet worden gelezen. Er is niets gewijzigd.",
+      "retry": "Opnieuw proberen"
+    },
+    "form": {
+      "titleEdit": "{version} bewerken",
+      "descriptionNote": "Beschrijf welke functies in deze release zitten.",
+      "create": "Release aanmaken",
+      "save": "Opslaan",
+      "cancel": "Annuleren",
+      "saving": "Opslaan…",
+      "saveFailed": "De release opslaan is mislukt. Er is niets gewijzigd.",
+      "retry": "Opnieuw proberen",
+      "requiredVersion": "Geef deze release een versie.",
+      "requiredDate": "Kies de releasedatum."
+    },
+    "delete": {
+      "action": "Verwijderen",
+      "title": "{version} verwijderen?",
+      "body": "De release en de beschrijving worden uit dit project verwijderd. Dit kan niet ongedaan worden gemaakt.",
+      "confirm": "Release verwijderen",
+      "failed": "De release verwijderen is mislukt. Er is niets gewijzigd."
+    },
+    "refused": {
+      "versionTaken": "Dit project heeft al een release {version}. Gebruik een andere versie.",
+      "released": "Deze release is al uitgebracht en kan daarom niet worden gewijzigd of verwijderd."
     }
   }
 }

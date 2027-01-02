@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { renderWithIntl } from '../helpers/renderWithIntl';
-import { RELEASE_TRAINS_SETTINGS_HREF } from '@/lib/settings/releaseTrainsHref';
+import { RELEASES_HREF } from '@/lib/settings/releasesHref';
 import type { ProjectPhase } from '@/lib/dto/projects';
 
 // The Phase room's card and its failed read (Story MOTIR-7137 · MOTIR-13810), per
@@ -28,7 +28,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const HINT = { developing: /Shipping is continuous/, live: /ships on a schedule/ } as const;
+const HINT = { developing: /Shipping is continuous/, live: /ships in releases/ } as const;
 const NAME = { developing: 'Developing', live: 'Live' } as const;
 
 const control = () => screen.getByRole('group', { name: 'Project phase' });
@@ -81,17 +81,17 @@ describe('an administrator', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
-  it('PHASE_LOCKED stays Live, says why, links to the release trains and offers no retry', async () => {
+  it('PHASE_LOCKED stays Live, says why, links to the releases and offers no retry', async () => {
     setProjectPhaseAction.mockResolvedValue({ ok: false, code: 'PHASE_LOCKED' });
     renderWithIntl(<ProjectPhaseCard phase="live" canChange />);
     await press(option('developing'));
 
     const refused = screen.getByRole('alert');
     expect(refused.textContent).toContain('This project stays Live');
-    expect(refused.textContent).toContain('This project has a release train');
-    expect(
-      within(refused).getByRole('link', { name: 'Open release trains' }).getAttribute('href'),
-    ).toBe(RELEASE_TRAINS_SETTINGS_HREF);
+    expect(refused.textContent).toContain('This project has a release, and');
+    expect(within(refused).getByRole('link', { name: 'Open releases' }).getAttribute('href')).toBe(
+      RELEASES_HREF,
+    );
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(chosen('live')).toBe(true);
     expect(option('developing').disabled).toBe(false);

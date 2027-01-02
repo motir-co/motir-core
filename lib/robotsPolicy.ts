@@ -107,6 +107,7 @@ export const SIGNED_IN_SEGMENTS = [
   'planning',
   'plans',
   'ready',
+  'releases',
   'reports',
   'roadmap',
   // MOTIR-3923 — the runs index, and the eighteenth segment.

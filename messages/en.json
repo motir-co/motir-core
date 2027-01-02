@@ -4018,8 +4018,8 @@
         "live": "Live"
       },
       "hint": {
-        "developing": "Shipping is continuous: every merged pull request is the product's next state, and there are no releases, no release trains and no feature flags to plan.",
-        "live": "The project ships on a schedule: release trains, release dates and feature flags apply, and the planner plans for releases. Marking a project live creates no train and changes how a pull request merges in no way."
+        "developing": "Shipping is continuous: every merged pull request is the product's next state, and there are no releases and no feature flags to plan.",
+        "live": "The project ships in releases: release dates and feature flags apply, and the planner plans for releases. Marking a project live creates no release and changes how a pull request merges in no way."
       },
       "saving": "Saving…",
       "changeFailed": "Couldn't change the phase. Nothing was changed.",
@@ -4033,8 +4033,8 @@
       },
       "refused": {
         "title": "This project stays Live",
-        "reason": "This project has a release train, and a project can only go back to Developing while it has none.",
-        "link": "Open release trains"
+        "reason": "This project has a release, and a project can only go back to Developing while it has none.",
+        "link": "Open releases"
       }
     },
     "hostedAgent": {
@@ -4816,7 +4816,7 @@
         "title": "No values in {environment} yet",
         "production": "Your live app gets these. Add the first one below.",
         "preview": "Every pull request’s preview gets these. Add the first one below.",
-        "release": "The release your train builds gets these. Add the first one below."
+        "release": "Each release gets these. Add the first one below."
       },
       "loading": "Loading values…",
       "loadError": {

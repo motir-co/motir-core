@@ -9,9 +9,8 @@
 //   administrator sets Developing again, and that survives a reload too.
 //
 // ── NOT WALKED ──────────────────────────────────────────────────────────────
-// The refused way back to Developing needs a project with a release train, and none can
-// exist until the release-trains story lands. `tests/components/project-phase-card.test.tsx`
-// renders it and `tests/settings/project-phase-settings.test.ts` decides it.
+// The refused way back to Developing needs a project with a release, so it is walked with
+// releases, in `acceptance-releases.spec.ts` (MOTIR-7138).
 //
 // ── THE WAITS ───────────────────────────────────────────────────────────────
 // Every write waits on its own server action's response, then on the committed row. Every

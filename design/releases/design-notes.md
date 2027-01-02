@@ -143,7 +143,7 @@ The page's build adds these keys with their ten other languages. A dotted name i
 | releases.refused.versionTaken     | This project already has a release {version}. Use another version.                     |
 | releases.refused.released         | This release has already gone out, so it can't be changed or deleted.                  |
 
-**The Phase room speaks of trains today.** The page's build changes these shipped strings in the same change, so the product names one thing.
+**The Phase room's words.** The page's build changes these shipped strings in the same change, so the product names one thing.
 
 | key                            | new string                                                                                                                                                                                           |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

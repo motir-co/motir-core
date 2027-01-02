@@ -1301,6 +1301,7 @@
       "triage": "Tri",
       "requestedFeatures": "Fonctionnalités souhaitées",
       "roadmap": "Feuille de route",
+      "releases": "Versions",
       "plans": "Plans",
       "resumeOnboarding": "Reprendre la prise en main",
       "resumeOnboardingInProgress": "Reprendre la prise en main, en cours",
@@ -1418,6 +1419,7 @@
       "switchTo": "Passer à {name}",
       "current": "Actuel",
       "goToBacklog": "Accéder au Backlog",
+      "goToReleases": "Accéder aux Versions",
       "goToFilters": "Accéder aux Filtres",
       "goToCode": "Accéder à la Base de code",
       "aiHeading": "IA",
@@ -4016,8 +4018,8 @@
         "live": "En production"
       },
       "hint": {
-        "developing": "La livraison est continue : chaque pull request fusionnée est le prochain état du produit, et il n’y a ni version, ni train de versions, ni feature flag à planifier.",
-        "live": "Le projet livre selon un calendrier : les trains de versions, les dates de version et les feature flags s’appliquent, et le planificateur planifie pour des versions. Passer un projet en production ne crée aucun train et ne change en rien la façon dont une pull request est fusionnée."
+        "developing": "La livraison est continue : chaque pull request fusionnée est le prochain état du produit, et il n’y a ni version ni feature flag à planifier.",
+        "live": "Le projet livre par versions : les dates de version et les feature flags s’appliquent, et le planificateur planifie pour des versions. Passer un projet en production ne crée aucune version et ne change en rien la façon dont une pull request est fusionnée."
       },
       "saving": "Enregistrement…",
       "changeFailed": "Impossible de changer la phase. Rien n’a été modifié.",
@@ -4031,8 +4033,8 @@
       },
       "refused": {
         "title": "Ce projet reste en production",
-        "reason": "Ce projet a un train de versions, et un projet ne peut revenir en développement que s’il n’en a aucun.",
-        "link": "Ouvrir les trains de versions"
+        "reason": "Ce projet a une version, et un projet ne peut revenir en développement que s’il n’en a aucune.",
+        "link": "Ouvrir les versions"
       }
     },
     "hostedAgent": {
@@ -4814,7 +4816,7 @@
         "title": "Aucune valeur dans {environment} pour l’instant",
         "production": "Votre application en production les reçoit. Ajoutez la première ci-dessous.",
         "preview": "L’aperçu de chaque pull request les reçoit. Ajoutez la première ci-dessous.",
-        "release": "La version construite par votre train les reçoit. Ajoutez la première ci-dessous."
+        "release": "Chaque version les reçoit. Ajoutez la première ci-dessous."
       },
       "loading": "Chargement des valeurs…",
       "loadError": {
@@ -20377,6 +20379,49 @@
       "home": "Aller sur Motir",
       "switch": "Se connecter avec un autre compte",
       "switchHint": "Vous reviendrez à cette application après vous être connecté."
+    }
+  },
+  "releases": {
+    "title": "Versions",
+    "pageDescription": "Ce que ce projet livre ensuite : le numéro de chaque version, sa date et les fonctionnalités qu’elle contient.",
+    "create": "Créer une version",
+    "version": "Numéro de version",
+    "releaseDate": "Date de la version",
+    "description": "Description",
+    "noDescription": "Pas encore de description.",
+    "released": "Publiée",
+    "edit": "Modifier",
+    "empty": {
+      "title": "Aucune version pour l’instant",
+      "body": "Une version indique ce qui est livré, et quand."
+    },
+    "readError": {
+      "title": "Impossible de charger les versions",
+      "body": "Les versions du projet n’ont pas pu être lues. Rien n’a été modifié.",
+      "retry": "Réessayer"
+    },
+    "form": {
+      "titleEdit": "Modifier {version}",
+      "descriptionNote": "Indiquez quelles fonctionnalités cette version contient.",
+      "create": "Créer la version",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "saving": "Enregistrement…",
+      "saveFailed": "Impossible d’enregistrer la version. Rien n’a été modifié.",
+      "retry": "Réessayer",
+      "requiredVersion": "Donnez un numéro à cette version.",
+      "requiredDate": "Choisissez la date de la version."
+    },
+    "delete": {
+      "action": "Supprimer",
+      "title": "Supprimer {version} ?",
+      "body": "La version et sa description sont retirées de ce projet. Cette action est irréversible.",
+      "confirm": "Supprimer la version",
+      "failed": "Impossible de supprimer la version. Rien n’a été modifié."
+    },
+    "refused": {
+      "versionTaken": "Ce projet a déjà une version {version}. Utilisez un autre numéro.",
+      "released": "Cette version est déjà publiée, elle ne peut donc être ni modifiée ni supprimée."
     }
   }
 }

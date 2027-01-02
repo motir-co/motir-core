@@ -50,7 +50,7 @@ The selected repository and tab are in the address so a link reopens the same vi
 - **Repository selector** — a labelled single-select trigger listing the project's repositories that
   Motir hosts, by name with their role beneath. **A customer repository is never offered** (panel 1).
 - **Environment tabs** — `Production`, `Preview`, and `Release`. Release is drawn **only** when the
-  project is live and the selected repository is in a train; otherwise it is absent — not disabled,
+  project is live and its releases are built; otherwise it is absent — not disabled,
   not hidden behind a menu (panel 4).
 - **Entry list** — one row per entry: the name (monospace), the value, and the actions. A column head
   (`Name`, `Value`) sits above it.
@@ -150,7 +150,7 @@ holds its value again (the field is cleared on success, on failure it keeps it s
 | `empty.title`                              | No values in {environment} yet                                                                                                                                                         |
 | `empty.production`                         | Your live app gets these. Add the first one below.                                                                                                                                     |
 | `empty.preview`                            | Every pull request’s preview gets these. Add the first one below.                                                                                                                      |
-| `empty.release`                            | The release your train builds gets these. Add the first one below.                                                                                                                     |
+| `empty.release`                            | Each release gets these. Add the first one below.                                                                                                                                      |
 | `loading`                                  | Loading values…                                                                                                                                                                        |
 | `loadError.title`                          | Couldn’t load the values                                                                                                                                                               |
 | `loadError.body`                           | Nothing was changed. Try again in a moment.                                                                                                                                            |

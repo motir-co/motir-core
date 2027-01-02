@@ -253,7 +253,10 @@ describe('the surfaces after it', () => {
 const BUILD_DESTINATIONS = PROJECT_NAV_ACCESS.filter((e) =>
   e.projectKinds?.includes('build_directly'),
 ).map((e) => e.href);
-const REGULAR_DESTINATIONS = PROJECT_NAV_ACCESS.filter((e) => !e.projectKinds).map((e) => e.href);
+/** A converted project is Developing, so a live project's pages are not among them. */
+const REGULAR_DESTINATIONS = PROJECT_NAV_ACCESS.filter(
+  (e) => !e.projectKinds && !e.liveProjectsOnly,
+).map((e) => e.href);
 
 /** What the shell offers the administrator, read from the stored project. */
 async function surfaces() {

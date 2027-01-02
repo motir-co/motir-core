@@ -136,7 +136,7 @@ describe('proxy config.matcher', () => {
     expect(source).toContain('404-not-403');
   });
 
-  it('the twenty-four (authed) segments are the ones measured, not a copied list', async () => {
+  it('the twenty-five (authed) segments are the ones measured, not a copied list', async () => {
     // A regression guard on the ENUMERATION, not on the matcher: if this number
     // moves, a segment was added or removed and the first test above is the one
     // that should have failed. Kept because the card's own measurement is the
@@ -171,6 +171,8 @@ describe('proxy config.matcher', () => {
       'planning',
       'plans',
       'ready',
+      // MOTIR-13855 — the project's releases, and the TWENTY-FIFTH segment.
+      'releases',
       'reports',
       'roadmap',
       // MOTIR-3923 — the runs index, the segment that made this list seventeen.
