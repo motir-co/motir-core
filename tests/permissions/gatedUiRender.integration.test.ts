@@ -141,11 +141,12 @@ describe('a seeded role renders exactly what it holds', () => {
     expect(shell.settingsEntries).toContain('bugs');
     expect(shell.settingsGroups).toEqual(['general', 'access', 'work', 'automation']);
     expect(shell.areaDoor).toBe(true);
-    // The build-directly-only App destination is not offered in a regular project (MOTIR-13166).
+    // The build-directly-only App destination is not offered in a regular project
+    // (MOTIR-13166), nor the live-only Releases in a Developing one (MOTIR-13855).
     expect(shell.navRows).toEqual(
-      PROJECT_NAV_ACCESS.filter((e) => isProjectKindInScope(e.projectKinds, 'regular')).map(
-        (e) => e.href,
-      ),
+      PROJECT_NAV_ACCESS.filter(
+        (e) => isProjectKindInScope(e.projectKinds, 'regular') && !e.liveProjectsOnly,
+      ).map((e) => e.href),
     );
     // …and a build-directly project is offered Build and Build history alone.
     expect(

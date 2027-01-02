@@ -166,3 +166,16 @@ describe('locale', () => {
     expect(document.body.textContent).not.toMatch(/Prototype|原型/);
   });
 });
+
+describe('Go to Releases by phase (MOTIR-13855)', () => {
+  it.each([['admin'], ['viewer']] as const)('a live project offers it to a %s', (role) => {
+    renderPalette('regular', [...BUILTIN_ROLE_PERMISSIONS[role]], { projectPhase: 'live' });
+    fireEvent.click(screen.getByText('Go to Releases'));
+    expect(push).toHaveBeenLastCalledWith('/releases');
+  });
+
+  it('a developing project offers it to nobody', () => {
+    renderPalette('regular', ADMIN, { projectPhase: 'developing' });
+    expect(has('Go to Releases')).toBe(false);
+  });
+});

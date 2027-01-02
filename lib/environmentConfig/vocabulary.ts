@@ -4,7 +4,7 @@
 // `EnvironmentConfigAction` carry the same values — a test pins the lists together.
 
 /** The three environments an entry belongs to: the long-lived production app,
- *  every pull request's preview, and the release a live project's train builds. */
+ *  every pull request's preview, and each release of a live project. */
 export const ENVIRONMENTS = ['production', 'preview', 'release'] as const;
 export type EnvironmentName = (typeof ENVIRONMENTS)[number];
 

@@ -1301,6 +1301,7 @@
       "triage": "Triage",
       "requestedFeatures": "Requested features",
       "roadmap": "Roadmap",
+      "releases": "Releases",
       "plans": "Plans",
       "resumeOnboarding": "Resume onboarding",
       "resumeOnboardingInProgress": "Resume onboarding, in progress",
@@ -1418,6 +1419,7 @@
       "switchTo": "Switch to {name}",
       "current": "Current",
       "goToBacklog": "Go to Backlog",
+      "goToReleases": "Go to Releases",
       "goToFilters": "Go to Filters",
       "goToCode": "Go to Codebase",
       "aiHeading": "AI",
@@ -4016,8 +4018,8 @@
         "live": "Live"
       },
       "hint": {
-        "developing": "Shipping is continuous: every merged pull request is the product's next state, and there are no releases, no release trains and no feature flags to plan.",
-        "live": "The project ships on a schedule: release trains, release dates and feature flags apply, and the planner plans for releases. Marking a project live creates no train and changes how a pull request merges in no way."
+        "developing": "Shipping is continuous: every merged pull request is the product's next state, and there are no releases and no feature flags to plan.",
+        "live": "The project ships in releases: release dates and feature flags apply, and the planner plans for releases. Marking a project live creates no release and changes how a pull request merges in no way."
       },
       "saving": "Saving…",
       "changeFailed": "Couldn't change the phase. Nothing was changed.",
@@ -4031,8 +4033,8 @@
       },
       "refused": {
         "title": "This project stays Live",
-        "reason": "This project has a release train, and a project can only go back to Developing while it has none.",
-        "link": "Open release trains"
+        "reason": "This project has a release, and a project can only go back to Developing while it has none.",
+        "link": "Open releases"
       }
     },
     "hostedAgent": {
@@ -4814,7 +4816,7 @@
         "title": "No values in {environment} yet",
         "production": "Your live app gets these. Add the first one below.",
         "preview": "Every pull request’s preview gets these. Add the first one below.",
-        "release": "The release your train builds gets these. Add the first one below."
+        "release": "Each release gets these. Add the first one below."
       },
       "loading": "Loading values…",
       "loadError": {
@@ -20380,6 +20382,49 @@
       "home": "Go to Motir",
       "switch": "Sign in with a different account",
       "switchHint": "You’ll come back to this app after you sign in."
+    }
+  },
+  "releases": {
+    "title": "Releases",
+    "pageDescription": "What this project ships next: each release's version, its date and the features in it.",
+    "create": "Create a release",
+    "version": "Version",
+    "releaseDate": "Release date",
+    "description": "Description",
+    "noDescription": "No description yet.",
+    "released": "Released",
+    "edit": "Edit",
+    "empty": {
+      "title": "No releases yet",
+      "body": "A release says what ships, and when."
+    },
+    "readError": {
+      "title": "Couldn't load releases",
+      "body": "The project's releases couldn't be read. Nothing was changed.",
+      "retry": "Try again"
+    },
+    "form": {
+      "titleEdit": "Edit {version}",
+      "descriptionNote": "Say which features are in this release.",
+      "create": "Create release",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saving": "Saving…",
+      "saveFailed": "Couldn't save the release. Nothing was changed.",
+      "retry": "Try again",
+      "requiredVersion": "Give this release a version.",
+      "requiredDate": "Choose the release date."
+    },
+    "delete": {
+      "action": "Delete",
+      "title": "Delete {version}?",
+      "body": "The release and its description are removed from this project. This can't be undone.",
+      "confirm": "Delete release",
+      "failed": "Couldn't delete the release. Nothing was changed."
+    },
+    "refused": {
+      "versionTaken": "This project already has a release {version}. Use another version.",
+      "released": "This release has already gone out, so it can't be changed or deleted."
     }
   }
 }

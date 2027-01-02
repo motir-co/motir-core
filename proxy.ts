@@ -470,6 +470,8 @@ export const config = {
     '/planning/:path*',
     '/plans/:path*',
     '/ready/:path*',
+    // The project's releases (MOTIR-7138).
+    '/releases/:path*',
     '/reports/:path*',
     '/roadmap/:path*',
     '/runs/:path*',
