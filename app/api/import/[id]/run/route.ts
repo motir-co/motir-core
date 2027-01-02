@@ -36,31 +36,40 @@ export async function POST(
     return NextResponse.json({ code: 'INVALID_BODY' }, { status: 400 });
   }
 
+  // Aborted once the reader has gone (the tab closed, the person pressed Stop):
+  // by the request while the first issue is on its way, by the stream after that.
+  const reader = new AbortController();
+  const signal = AbortSignal.any([req.signal, reader.signal]);
+
   let gen: AsyncGenerator<ImportRunProgress>;
   let first: IteratorResult<ImportRunProgress>;
   try {
-    gen = await importService.run(id, { mapping: body.mapping, connection: body.connection }, ctx);
+    gen = await importService.run(
+      id,
+      { mapping: body.mapping, connection: body.connection, signal },
+      ctx,
+    );
     // Prime — runs the run-status guard + the first issue, so 4xx lands here.
     first = await gen.next();
   } catch (err) {
+    // Nobody is left to read an answer; 499 is "client closed request".
+    if (signal.aborted) return new Response(null, { status: 499 });
     return importErrorResponse(err);
   }
 
   const encoder = new TextEncoder();
   const line = (p: ImportRunProgress) => encoder.encode(`${JSON.stringify(p)}\n`);
-  // Set once the reader has gone (the tab closed, the person pressed Stop).
-  let abandoned = false;
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
         if (!first.done) controller.enqueue(line(first.value));
         for (;;) {
           const next = await gen.next();
-          if (next.done || abandoned) break;
+          if (next.done || signal.aborted) break;
           controller.enqueue(line(next.value));
         }
       } catch (err) {
-        if (abandoned) return;
+        if (signal.aborted) return;
         // A failure AFTER streaming began — the status is already 200; surface it
         // as a terminal error event rather than dropping the connection silently.
         // No `summary` follows it, which is how the client knows the run failed.
@@ -78,11 +87,11 @@ export async function POST(
         // Ends the run where it stands, so the import is not left `running`; a run
         // that already ended ignores it.
         await gen.return(undefined);
-        if (!abandoned) controller.close();
+        if (!reader.signal.aborted) controller.close();
       }
     },
     cancel() {
-      abandoned = true;
+      reader.abort();
     },
   });
 
