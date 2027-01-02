@@ -317,7 +317,7 @@ Resources:
       # unchanged function, so a new FrontDoorVersion needs the function to
       # change with it (MOTIR-12786).
       Description: !Sub front door ${FrontDoorRevision}
-      Runtime: nodejs22.x
+      Runtime: nodejs24.x
       Handler: index.handler
       Architectures: [arm64]
       MemorySize: 512

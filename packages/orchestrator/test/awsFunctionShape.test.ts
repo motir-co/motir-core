@@ -782,6 +782,42 @@ describe('the front door revision', () => {
     expect(fn.frontDoorVersions).toHaveLength(2);
   });
 
+  // MOTIR-13949: Lambda's `nodejs22.x` is retired in 2027. A release carries the
+  // template's runtime to an app whose front door was created on the old one.
+  it('the next release moves a Node.js 22 front door to Node.js 24, whatever the release changes', async () => {
+    const a = account();
+    await deployFunctionRelease(input(a));
+    const fn = a.lambda.functions.get('mh-cmrepo1')!;
+    // The stack as the earlier template left it.
+    const stack = a.cloudformation.stacks.get(STACK)!;
+    const earlier = stack.templateBody.replace('Runtime: nodejs24.x', 'Runtime: nodejs22.x');
+    expect(earlier).not.toBe(stack.templateBody);
+    const secret = deriveOriginSecret(KEY, 'mh-cmrepo1');
+    const revision = frontDoorRevision(secret, earlier, 'motir_edge');
+    stack.templateBody = earlier;
+    stack.parameters = { ...stack.parameters, FrontDoorRevision: revision };
+    fn.frontDoorRevision = revision;
+    fn.frontDoorVersions.splice(
+      0,
+      1,
+      JSON.stringify([
+        frontDoorDefinition(earlier).replaceAll('${FrontDoorRevision}', revision),
+        secret,
+        'motir_edge',
+      ]),
+    );
+
+    // Only the image changes, as on any push to the app.
+    await deployFunctionRelease(input(a, { imageUri: IMAGE_B }));
+    const after = a.cloudformation.stacks.get(STACK)!;
+    expect(after.status).toBe('UPDATE_COMPLETE');
+    expect(frontDoorDefinition(after.templateBody)).toContain('Runtime: nodejs24.x');
+    // A new revision, so `live` moves to a version published on the new runtime.
+    expect(after.parameters['FrontDoorRevision']).not.toBe(revision);
+    expect(fn.frontDoorVersions).toHaveLength(2);
+    expect(fn.frontDoorVersions[1]).toContain('Runtime: nodejs24.x');
+  });
+
   it('the fake refuses a front door version of an unchanged function, as Lambda does', () => {
     const a = account();
     const parameters = (revision: string) => ({
