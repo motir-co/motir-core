@@ -85,7 +85,7 @@ export function EnvironmentRoom({
   initialEnvironment: EnvironmentName;
   /** The actor holds the room's write key (`repository:manage`). */
   canEdit: boolean;
-  /** The project is live and the repository is in a train. */
+  /** The project is live and its releases are built. */
   showReleaseTab: boolean;
 }) {
   const t = useTranslations('settings.environment');

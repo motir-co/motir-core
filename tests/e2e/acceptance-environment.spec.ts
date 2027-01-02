@@ -175,7 +175,7 @@ test('an administrator sets a production secret and a preview value; the secret 
     );
     const tabs = page.getByRole('tablist', { name: t.tablistLabel }).getByRole('tab');
     await expect(tabs).toHaveText([t.tab.production, t.tab.preview]);
-    // No Release tab for a project that is not live, in a train (MOTIR-7137 · MOTIR-7136).
+    // No Release tab: it needs a live project whose releases are built, and nothing builds a release yet.
     await expect(page.getByRole('tab', { name: t.tab.release })).toHaveCount(0);
     await expect(page.getByRole('note')).toHaveCount(0);
   });

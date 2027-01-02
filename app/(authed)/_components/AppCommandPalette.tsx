@@ -15,6 +15,7 @@ import {
   LayoutList,
   LogOut,
   NotebookText,
+  PackageCheck,
   Plus,
   ShieldCheck,
   Sparkles,
@@ -42,7 +43,7 @@ import {
   satisfiesRequirement,
 } from '@/lib/settings/projectNavAccess';
 import { ACCOUNT_SETTINGS_ROUTES } from '@/lib/settings/accountSettingsNav';
-import type { ProjectDTO, ProjectKind } from '@/lib/dto/projects';
+import type { ProjectDTO, ProjectKind, ProjectPhase } from '@/lib/dto/projects';
 import type { WorkspaceSummaryDTO } from '@/lib/dto/workspaces';
 import type { ThemePattern } from '@/lib/theme/types';
 import { afterContextSwitchTarget } from '@/lib/navigation/afterContextSwitch';
@@ -122,6 +123,8 @@ export interface AppCommandPaletteProps {
    * by default, like the flags above.
    */
   projectKind?: ProjectKind;
+  /** The active project's phase: a developing project has no Releases page. */
+  projectPhase?: ProjectPhase;
   /**
    * The build record of the active project's one app (Story MOTIR-13134 ·
    * MOTIR-13453), resolved by the layout. The **App** deep link opens its surface;
@@ -147,6 +150,7 @@ export function AppCommandPalette({
   hostedRunsAvailable = false,
   motirRepositoriesPresent = false,
   projectKind = 'regular',
+  projectPhase = 'developing',
   projectAppId = null,
   isOrgAdmin = false,
 }: AppCommandPaletteProps) {
@@ -308,7 +312,7 @@ export function AppCommandPalette({
   // project's palette drops every destination its rail drops. The palette holds
   // no kind list of its own: the map decides, `projectKind` is only passed on.
   const offerNav = <T extends { id: string }>(href: string, action: T): T[] =>
-    canOfferNavDestination(href, held, projectKind) ? [action] : [];
+    canOfferNavDestination(href, held, projectKind, projectPhase) ? [action] : [];
   const navActions = [];
   {
     navActions.push(
@@ -385,6 +389,12 @@ export function AppCommandPalette({
         label: t('commandPalette.goToApprovalRecords'),
         icon: <Stamp />,
         onSelect: () => go('/approvals'),
+      }),
+      ...offerNav('/releases', {
+        id: 'nav-releases',
+        label: t('commandPalette.goToReleases'),
+        icon: <PackageCheck />,
+        onSelect: () => go('/releases'),
       }),
       ...offerNav('/filters', {
         id: 'nav-filters',

@@ -28,9 +28,8 @@ import { EnvironmentRoom, type EnvironmentRepositoryOption } from './_components
 //   3. may they CHANGE anything — the entry's WRITE key, read off the registry
 //      through `settingsEntryKeys`, never typed here, and handed to the island.
 //
-// ⚠️ THE RELEASE TAB IS NEVER SHOWN YET. It needs two facts — the project is live
-// (MOTIR-7137) and the repository is in a release train (MOTIR-7136) — and neither
-// has a source on main. `showReleaseTab` is therefore false, and the island's tab
+// ⚠️ THE RELEASE TAB IS NEVER SHOWN YET. It needs a live project whose releases
+// are built and deployed somewhere of their own, and nothing builds a release yet. `showReleaseTab` is therefore false, and the island's tab
 // code takes it as a prop, so wiring it is a change to this one line.
 const SHOW_RELEASE_TAB = false;
 

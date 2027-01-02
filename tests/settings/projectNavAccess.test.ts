@@ -141,9 +141,10 @@ describe('the map is TOTAL over both surfaces', () => {
 
   it('neither surface holds a SECOND gating list', () => {
     // Both resolve through the shared map; nothing else decides a nav row.
-    // A surface may pass the active project's kind as a third argument (MOTIR-13166).
-    expect(SIDEBAR).toMatch(/canOfferNavDestination\(item\.href, held(, [A-Za-z.]+)?\)/);
-    expect(PALETTE).toMatch(/canOfferNavDestination\(href, held(, [A-Za-z.]+)?\)/);
+    // A surface may pass the active project's kind (MOTIR-13166) and
+    // phase (MOTIR-13855) as further arguments.
+    expect(SIDEBAR).toMatch(/canOfferNavDestination\(item\.href, held(, [A-Za-z.]+)*\)/);
+    expect(PALETTE).toMatch(/canOfferNavDestination\(href, held(, [A-Za-z.]+)*\)/);
   });
 });
 
@@ -157,9 +158,17 @@ describe('what each built-in role is offered', () => {
   const offered = (
     held: ReadonlySet<(typeof PROJECT_NAV_ACCESS)[number]['requires']> | Set<never>,
   ) =>
-    PROJECT_NAV_ACCESS.filter((e) => canOfferNavDestination(e.href, held as never)).map(
-      (e) => e.href,
+    PROJECT_NAV_ACCESS.filter((e) =>
+      canOfferNavDestination(e.href, held as never, 'regular', 'live'),
+    ).map((e) => e.href);
+
+  it('Releases is offered on a live project only (MOTIR-13855)', () => {
+    expect(canOfferNavDestination('/releases', MEMBER as never, 'regular', 'live')).toBe(true);
+    expect(canOfferNavDestination('/releases', ADMIN as never, 'regular', 'developing')).toBe(
+      false,
     );
+    expect(canOfferNavDestination('/releases', ADMIN as never)).toBe(false);
+  });
 
   it('an ADMIN is offered every destination — nothing was taken away', () => {
     expect(offered(ADMIN as never)).toEqual(REGULAR_NAV.map((e) => e.href));
@@ -300,7 +309,10 @@ describe('the project-kind axis (MOTIR-13166)', () => {
   const BUILD_DIRECTLY = 'build_directly' as const;
 
   it('an entry with no kind scope is offered in a regular project only — default closed', () => {
-    const unscoped = PROJECT_NAV_ACCESS.filter((e) => e.projectKinds === undefined);
+    // Releases is left out: its phase axis has a test of its own.
+    const unscoped = PROJECT_NAV_ACCESS.filter(
+      (e) => e.projectKinds === undefined && !e.liveProjectsOnly,
+    );
     expect(unscoped.length).toBeGreaterThan(10);
     for (const e of unscoped) {
       expect(canOfferNavDestination(e.href, ADMIN), `${e.href} regular`).toBe(true);

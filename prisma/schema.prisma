@@ -1970,6 +1970,7 @@ model Workspace {
   // MOTIR-9795 · MOTIR-9960). Workspace-scoped tenant data — cascade with the workspace.
   environmentConfigEntries         EnvironmentConfigEntry[]
   environmentConfigChanges         EnvironmentConfigChange[]
+  releases                         Release[]
   workItemRepos                    WorkItemRepo[]
   workItemDeliveries               WorkItemDelivery[]
   /// The per-member collaborator records on this workspace's repositories
@@ -2611,6 +2612,7 @@ model Project {
   reviewBotPosts       ReviewBotPost[]
   onboardingChoices    OnboardingChoice[]
   buildRecords         BuildRecord[]
+  releases             Release[]
 
   @@unique([workspaceId, slug])
   @@unique([workspaceId, identifier])
@@ -2981,7 +2983,7 @@ enum ProjectKind {
 
 /// Whether a project's product has launched (Story MOTIR-7137 · MOTIR-13807).
 /// `developing`: still being built, planned and shipped continuously. `live`: launched,
-/// and eligible for release trains.
+/// and shipped in releases.
 enum ProjectPhase {
   developing
   live
@@ -18454,4 +18456,41 @@ enum DirectDeployFailureCode {
   unknown
 
   @@map("direct_deploy_failure_code")
+}
+
+/// Whether a release has gone out (Story MOTIR-7138 · MOTIR-13850).
+enum ReleaseStage {
+  planned
+  released
+
+  @@map("release_stage")
+}
+
+/// ONE RELEASE of a live project (Story MOTIR-7138 · MOTIR-13850): a version, the day it
+/// ships and, once somebody has written it, what is in it. It belongs to the project, and
+/// its version is used once there.
+///
+/// The database refuses a blank version and a second use of one. Everything a person is
+/// told a reason for, a released release that may not change included, is the service's.
+/// Workspace-scoped under row-level security (`release_active_workspace`).
+model Release {
+  id          String       @id @default(cuid())
+  workspaceId String       @map("workspace_id")
+  projectId   String       @map("project_id")
+  /// As typed: capitals count, so `Beta` and `beta` are two versions.
+  version     String
+  /// A calendar day, never an instant: it carries no time and no timezone.
+  releaseDate DateTime     @map("release_date") @db.Date
+  /// Plain text with its line breaks; null while nobody has written it.
+  description String?
+  stage       ReleaseStage @default(planned)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, version])
+  @@index([workspaceId])
+  @@map("release")
 }

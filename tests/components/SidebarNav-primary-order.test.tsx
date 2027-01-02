@@ -112,6 +112,27 @@ describe('SidebarNav — the primary section renders in the decided order', () =
     expect(links.slice(0, EXPECTED_PRIMARY_ORDER.length)).toEqual(EXPECTED_PRIMARY_ORDER);
   });
 
+  it('puts Releases directly after Roadmap, on a live project only (MOTIR-13855)', () => {
+    renderWithIntl(
+      <SidebarNav
+        activeProject={PROJECT}
+        user={USER}
+        settingsPermissions={ALL_PRIMARY_KEYS}
+        projectPhase="live"
+      />,
+    );
+    const live = screen.getAllByRole('link').map((a) => a.getAttribute('href'));
+    expect(live.indexOf('/releases')).toBe(live.indexOf('/roadmap') + 1);
+    expect(live.indexOf('/plans')).toBe(live.indexOf('/releases') + 1);
+    cleanup();
+
+    renderWithIntl(
+      <SidebarNav activeProject={PROJECT} user={USER} settingsPermissions={ALL_PRIMARY_KEYS} />,
+    );
+    const developing = screen.getAllByRole('link').map((a) => a.getAttribute('href'));
+    expect(developing).not.toContain('/releases');
+  });
+
   it('puts Dashboard AFTER Backlog and BEFORE Triage — the change itself', () => {
     // Stated on its own as well as inside the whole-list equality above, so a
     // future reader who breaks it is told WHICH property they broke rather than

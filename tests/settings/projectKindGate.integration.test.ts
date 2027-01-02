@@ -216,7 +216,10 @@ describe('one answer per kind across the four consumers', () => {
     const regular = scoped('regular');
     for (const href of build) expect(regular).not.toContain(href);
     for (const href of regular) expect(build).not.toContain(href);
-    expect(regular).toEqual(PROJECT_NAV_ACCESS.filter((e) => !e.projectKinds).map((e) => e.href));
+    // No phase is named, so the map answers as it does for a Developing project.
+    expect(regular).toEqual(
+      PROJECT_NAV_ACCESS.filter((e) => !e.projectKinds && !e.liveProjectsOnly).map((e) => e.href),
+    );
   });
 
   it('a room opened by address in a project of the other kind is refused as not-found', () => {

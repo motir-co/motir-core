@@ -1301,6 +1301,7 @@
       "triage": "Triage",
       "requestedFeatures": "Gewünschte Funktionen",
       "roadmap": "Roadmap",
+      "releases": "Releases",
       "plans": "Pläne",
       "resumeOnboarding": "Onboarding fortsetzen",
       "resumeOnboardingInProgress": "Onboarding fortsetzen, in Bearbeitung",
@@ -1418,6 +1419,7 @@
       "switchTo": "Zu {name} wechseln",
       "current": "Aktuell",
       "goToBacklog": "Zum Backlog",
+      "goToReleases": "Zu Releases",
       "goToFilters": "Zu den Filtern",
       "goToCode": "Zur Codebasis",
       "aiHeading": "KI",
@@ -4016,8 +4018,8 @@
         "live": "Live"
       },
       "hint": {
-        "developing": "Die Auslieferung ist fortlaufend: Jeder gemergte Pull Request ist der nächste Stand des Produkts. Es gibt keine Releases, keine Release-Trains und keine Feature-Flags zu planen.",
-        "live": "Das Projekt liefert nach einem Zeitplan aus: Release-Trains, Release-Termine und Feature-Flags gelten, und der Planer plant für Releases. Ein Projekt auf „Live“ zu setzen legt keinen Release-Train an und ändert nichts daran, wie ein Pull Request gemergt wird."
+        "developing": "Die Auslieferung ist fortlaufend: Jeder gemergte Pull Request ist der nächste Stand des Produkts. Es gibt keine Releases und keine Feature-Flags zu planen.",
+        "live": "Das Projekt liefert in Releases aus: Release-Termine und Feature-Flags gelten, und der Planer plant für Releases. Ein Projekt auf „Live“ zu setzen legt kein Release an und ändert nichts daran, wie ein Pull Request gemergt wird."
       },
       "saving": "Wird gespeichert…",
       "changeFailed": "Die Phase konnte nicht geändert werden. Es wurde nichts geändert.",
@@ -4031,8 +4033,8 @@
       },
       "refused": {
         "title": "Dieses Projekt bleibt live",
-        "reason": "Dieses Projekt hat einen Release-Train. Ein Projekt kann nur zu „In Entwicklung“ zurückkehren, solange es keinen hat.",
-        "link": "Release-Trains öffnen"
+        "reason": "Dieses Projekt hat ein Release. Ein Projekt kann nur zu „In Entwicklung“ zurückkehren, solange es keines hat.",
+        "link": "Releases öffnen"
       }
     },
     "hostedAgent": {
@@ -4814,7 +4816,7 @@
         "title": "Noch keine Werte in {environment}",
         "production": "Ihre Live-App erhält diese Werte. Fügen Sie unten den ersten hinzu.",
         "preview": "Die Vorschau jedes Pull Requests erhält diese Werte. Fügen Sie unten den ersten hinzu.",
-        "release": "Das Release, das Ihr Train baut, erhält diese Werte. Fügen Sie unten den ersten hinzu."
+        "release": "Jedes Release erhält diese Werte. Fügen Sie unten den ersten hinzu."
       },
       "loading": "Werte werden geladen…",
       "loadError": {
@@ -20388,6 +20390,49 @@
       "home": "Zu Motir",
       "switch": "Mit einem anderen Konto anmelden",
       "switchHint": "Nach der Anmeldung kommen Sie zu dieser App zurück."
+    }
+  },
+  "releases": {
+    "title": "Releases",
+    "pageDescription": "Was dieses Projekt als Nächstes ausliefert: die Version jedes Releases, sein Datum und die enthaltenen Funktionen.",
+    "create": "Release erstellen",
+    "version": "Version",
+    "releaseDate": "Release-Datum",
+    "description": "Beschreibung",
+    "noDescription": "Noch keine Beschreibung.",
+    "released": "Veröffentlicht",
+    "edit": "Bearbeiten",
+    "empty": {
+      "title": "Noch keine Releases",
+      "body": "Ein Release legt fest, was ausgeliefert wird und wann."
+    },
+    "readError": {
+      "title": "Releases konnten nicht geladen werden",
+      "body": "Die Releases des Projekts konnten nicht gelesen werden. Es wurde nichts geändert.",
+      "retry": "Erneut versuchen"
+    },
+    "form": {
+      "titleEdit": "{version} bearbeiten",
+      "descriptionNote": "Beschreiben Sie, welche Funktionen dieses Release enthält.",
+      "create": "Release erstellen",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "saving": "Wird gespeichert…",
+      "saveFailed": "Das Release konnte nicht gespeichert werden. Es wurde nichts geändert.",
+      "retry": "Erneut versuchen",
+      "requiredVersion": "Geben Sie diesem Release eine Version.",
+      "requiredDate": "Wählen Sie das Release-Datum."
+    },
+    "delete": {
+      "action": "Löschen",
+      "title": "{version} löschen?",
+      "body": "Das Release und seine Beschreibung werden aus diesem Projekt entfernt. Das kann nicht rückgängig gemacht werden.",
+      "confirm": "Release löschen",
+      "failed": "Das Release konnte nicht gelöscht werden. Es wurde nichts geändert."
+    },
+    "refused": {
+      "versionTaken": "Dieses Projekt hat bereits ein Release {version}. Verwenden Sie eine andere Version.",
+      "released": "Dieses Release ist bereits veröffentlicht und kann deshalb weder geändert noch gelöscht werden."
     }
   }
 }

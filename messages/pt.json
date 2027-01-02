@@ -1301,6 +1301,7 @@
       "triage": "Triagem",
       "requestedFeatures": "Recursos solicitados",
       "roadmap": "Roadmap",
+      "releases": "Versões",
       "plans": "Planos",
       "resumeOnboarding": "Retomar a integração",
       "resumeOnboardingInProgress": "Retomar a integração, em andamento",
@@ -1418,6 +1419,7 @@
       "switchTo": "Mudar para {name}",
       "current": "Atual",
       "goToBacklog": "Ir para o Backlog",
+      "goToReleases": "Ir para Versões",
       "goToFilters": "Ir para Filtros",
       "goToCode": "Ir para Base de código",
       "aiHeading": "IA",
@@ -4016,8 +4018,8 @@
         "live": "Em produção"
       },
       "hint": {
-        "developing": "A entrega é contínua: cada merge de um pull request é o próximo estado do produto, e não há versões, trens de versões nem feature flags para planejar.",
-        "live": "O projeto lança seguindo um cronograma: trens de versões, datas de versão e feature flags se aplicam, e o planejador planeja para versões. Marcar um projeto como em produção não cria nenhum trem e não muda em nada como é feito o merge de um pull request."
+        "developing": "A entrega é contínua: cada merge de um pull request é o próximo estado do produto, e não há versões nem feature flags para planejar.",
+        "live": "O projeto lança em versões: datas de versão e feature flags se aplicam, e o planejador planeja para versões. Marcar um projeto como em produção não cria nenhuma versão e não muda em nada como é feito o merge de um pull request."
       },
       "saving": "Salvando…",
       "changeFailed": "Não foi possível alterar a fase. Nada foi alterado.",
@@ -4031,8 +4033,8 @@
       },
       "refused": {
         "title": "Este projeto continua em produção",
-        "reason": "Este projeto tem um trem de versões, e um projeto só pode voltar a ficar em desenvolvimento enquanto não tiver nenhum.",
-        "link": "Abrir trens de versões"
+        "reason": "Este projeto tem uma versão, e um projeto só pode voltar a ficar em desenvolvimento enquanto não tiver nenhuma.",
+        "link": "Abrir versões"
       }
     },
     "hostedAgent": {
@@ -4814,7 +4816,7 @@
         "title": "Ainda não há valores em {environment}",
         "production": "Seu app em produção recebe estes valores. Adicione o primeiro abaixo.",
         "preview": "A prévia de cada pull request recebe estes valores. Adicione o primeiro abaixo.",
-        "release": "A release que seu trem gera recebe estes valores. Adicione o primeiro abaixo."
+        "release": "Cada versão recebe estes valores. Adicione o primeiro abaixo."
       },
       "loading": "Carregando valores…",
       "loadError": {
@@ -20388,6 +20390,49 @@
       "home": "Ir para o Motir",
       "switch": "Entrar com outra conta",
       "switchHint": "Você voltará a este app depois de fazer login."
+    }
+  },
+  "releases": {
+    "title": "Versões",
+    "pageDescription": "O que este projeto lança a seguir: o número de cada versão, a data e os recursos incluídos.",
+    "create": "Criar uma versão",
+    "version": "Número da versão",
+    "releaseDate": "Data da versão",
+    "description": "Descrição",
+    "noDescription": "Ainda não há descrição.",
+    "released": "Lançada",
+    "edit": "Editar",
+    "empty": {
+      "title": "Ainda não há versões",
+      "body": "Uma versão diz o que será lançado, e quando."
+    },
+    "readError": {
+      "title": "Não foi possível carregar as versões",
+      "body": "Não foi possível ler as versões do projeto. Nada foi alterado.",
+      "retry": "Tentar novamente"
+    },
+    "form": {
+      "titleEdit": "Editar {version}",
+      "descriptionNote": "Diga quais recursos estão nesta versão.",
+      "create": "Criar versão",
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "saving": "Salvando…",
+      "saveFailed": "Não foi possível salvar a versão. Nada foi alterado.",
+      "retry": "Tentar novamente",
+      "requiredVersion": "Dê um número a esta versão.",
+      "requiredDate": "Escolha a data da versão."
+    },
+    "delete": {
+      "action": "Excluir",
+      "title": "Excluir {version}?",
+      "body": "A versão e a descrição dela são removidas deste projeto. Isso não pode ser desfeito.",
+      "confirm": "Excluir versão",
+      "failed": "Não foi possível excluir a versão. Nada foi alterado."
+    },
+    "refused": {
+      "versionTaken": "Este projeto já tem uma versão {version}. Use outro número.",
+      "released": "Esta versão já foi lançada, então não pode ser alterada nem excluída."
     }
   }
 }

@@ -9,7 +9,7 @@ import {
   projectPhaseService as service,
 } from '@/lib/services/projectPhaseService';
 import { projectRepository } from '@/lib/repositories/projectRepository';
-import * as trainPresence from '@/lib/releaseTrains/releaseTrainPresence';
+import * as releasePresence from '@/lib/releases/releasePresence';
 import {
   NotProjectAdminError,
   ProjectNotFoundError,
@@ -24,8 +24,7 @@ import { addToProjectAs } from '../helpers/workspaceRoleFixtures';
 
 // Subtask MOTIR-13808 — the project's phase over the REAL stack: the READ takes
 // `project:browse`, the WRITE takes `project:administer`, and one change is refused:
-// a live project with a release train going back to developing. No release train
-// model exists yet, so that branch is reached through the service's injectable reader.
+// a live project with a release going back to developing.
 //
 // `getSession` + `getActiveProject` are the only mocks (the no-cookie test env).
 
@@ -117,7 +116,15 @@ const row = (s: Seeded) => adminDb.project.findUniqueOrThrow({ where: { id: s.pr
 const stored = async (s: Seeded) => (await row(s)).phase;
 const store = (s: Seeded, phase: ProjectPhase) =>
   adminDb.project.update({ where: { id: s.project.id }, data: { phase } });
-const withTrain = async () => true;
+const addRelease = (s: Seeded) =>
+  adminDb.release.create({
+    data: {
+      workspaceId: s.admin.workspaceId,
+      projectId: s.project.id,
+      version: '1.0',
+      releaseDate: new Date('2027-03-01T00:00:00.000Z'),
+    },
+  });
 
 const rejection = (run: Promise<unknown>) =>
   run.then(
@@ -129,7 +136,7 @@ const rejection = (run: Promise<unknown>) =>
 
 describe('decideProjectPhaseChange', () => {
   const allowed = { allowed: true };
-  const refused = { allowed: false, reason: 'PROJECT_HAS_RELEASE_TRAIN' };
+  const refused = { allowed: false, reason: 'PROJECT_HAS_RELEASE' };
 
   it.each([
     ['developing', 'developing', false, allowed],
@@ -140,8 +147,8 @@ describe('decideProjectPhaseChange', () => {
     ['live', 'live', true, allowed],
     ['live', 'developing', false, allowed],
     ['live', 'developing', true, refused],
-  ] as const)('%s → %s with a train: %s', (current, next, hasTrain, answer) => {
-    expect(decideProjectPhaseChange(current, next, hasTrain)).toEqual(answer);
+  ] as const)('%s → %s with a release: %s', (current, next, hasRelease, answer) => {
+    expect(decideProjectPhaseChange(current, next, hasRelease)).toEqual(answer);
   });
 });
 
@@ -208,14 +215,13 @@ describe('setProjectPhase', () => {
     expect(await service.getProjectPhase({ key: s.key, ctx: s.member })).toBe('live');
   });
 
-  it('writing the value already held leaves the row unchanged, even with a train', async () => {
+  it('writing the value already held leaves the row unchanged, even with a release', async () => {
     const s = await seed('noop');
     await store(s, 'live');
+    await addRelease(s);
     const before = await row(s);
     const write = vi.spyOn(projectRepository, 'updatePhase');
-    expect(
-      await service.setProjectPhase({ key: s.key, ctx: s.admin, phase: 'live' }, withTrain),
-    ).toBe('live');
+    expect(await service.setProjectPhase({ key: s.key, ctx: s.admin, phase: 'live' })).toBe('live');
     expect(write).not.toHaveBeenCalled();
     expect(await row(s)).toEqual(before);
   });
@@ -238,18 +244,19 @@ describe('setProjectPhase', () => {
     expect(await stored(s)).toBe('developing');
   });
 
-  it('refuses a live project with a train going back to developing, and keeps it live', async () => {
+  it('refuses a live project with a release going back to developing, and keeps it live', async () => {
     const s = await seed('locked');
     await store(s, 'live');
+    await addRelease(s);
     const err = await rejection(
-      service.setProjectPhase({ key: s.key, ctx: s.admin, phase: 'developing' }, withTrain),
+      service.setProjectPhase({ key: s.key, ctx: s.admin, phase: 'developing' }),
     );
     expect(err).toBeInstanceOf(ProjectPhaseLockedError);
     expect(err).toMatchObject({ code: 'PROJECT_PHASE_LOCKED', projectId: s.project.id });
     expect(await stored(s)).toBe('live');
   });
 
-  it('asks the default seam, which has no train today, so the same change is stored', async () => {
+  it('stores the same change for a project with no release', async () => {
     const s = await seed('unlocked');
     await store(s, 'live');
     const answered = await service.setProjectPhase({
@@ -259,16 +266,15 @@ describe('setProjectPhase', () => {
     });
     expect(answered).toBe('developing');
     expect(await stored(s)).toBe('developing');
-    await expect(
-      db.$transaction((tx) => trainPresence.projectHasReleaseTrain(s.project.id, tx)),
-    ).resolves.toBe(false);
   });
 
-  it('asks the train question about this project, once', async () => {
+  it('asks the release question about this project in its workspace, once', async () => {
     const s = await seed('asked');
-    const reader = vi.fn(async (_projectId: string) => false);
-    await service.setProjectPhase({ key: s.key, ctx: s.admin, phase: 'live' }, reader);
-    expect(reader.mock.calls.map(([id]) => id)).toEqual([s.project.id]);
+    const question = vi.spyOn(releasePresence, 'projectHasRelease');
+    await service.setProjectPhase({ key: s.key, ctx: s.admin, phase: 'live' });
+    expect(question.mock.calls.map(([id, workspaceId]) => [id, workspaceId])).toEqual([
+      [s.project.id, s.admin.workspaceId],
+    ]);
   });
 
   it('two writes at once leave one whole phase, and each answers the value it asked for', async () => {
