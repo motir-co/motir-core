@@ -10659,7 +10659,7 @@
       "importRest": "Importer le reste",
       "newImport": "Lancer un nouvel import",
       "incompleteTitle": "{count, plural, one {# élément est arrivé incomplet} other {# éléments sont arrivés incomplets}}",
-      "incompleteHint": "La source n'a pas pu tout fournir. Comparez ces éléments avec la source et ajoutez dans Motir ce qui manque.",
+      "incompleteHint": "La source n'a pas pu tout fournir. Une nouvelle importation ajoute les commentaires qui étaient indisponibles. Ajoutez dans Motir ce qui manque encore.",
       "logLabel": "Progression de l'import"
     },
     "errors": {

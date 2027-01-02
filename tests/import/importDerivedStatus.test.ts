@@ -45,6 +45,7 @@ function row(
     warnings: overrides.warnings ?? [],
     sourceHash: `h-${externalId}`,
     existingWorkItemId: overrides.existingWorkItemId ?? null,
+    commentsMissing: false,
   };
 }
 

@@ -117,8 +117,9 @@ export function RunStep({
     );
   }
 
-  // Issues that came in without everything the source holds: not failures, but a
-  // re-run does not bring the missing part back, so the person has to hear of it.
+  // Issues that came in without everything the source holds: not failures, so
+  // nothing else names them. Every run reports every issue, and one still
+  // incomplete is reported again, so this run's list is the whole list.
   const { incomplete } = run.progress;
   const incompleteIssues =
     incomplete.length > 0 ? (

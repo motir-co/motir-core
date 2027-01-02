@@ -166,6 +166,8 @@ owned by the **`Import` model + external-id map (MOTIR-939)**. A re-run resolves
 | **Source-owned** — re-synced from the source | overwrite with the current value | title, description, status, priority, assignee/reporter (re-resolved), source labels, source comments (append new; do not delete)  |
 | **Motir-local** — never clobbered            | preserved as-is                  | comments authored in Motir, links / re-parenting done in Motir, custom-field values set in Motir, local sprint/estimate assignment |
 
+As built, source comments are imported once, when the issue is created; a re-run does not append new ones. The one exception is an issue whose comments the source could not give at that time: `ImportedIssue.commentsMissing` records it, and the next re-run that has the comments adds them (MOTIR-13886).
+
 Default rule, stated once: **re-sync source-owned fields; do not clobber Motir-local-only changes.** A field edited in both is source-owned → the source wins (import is a sync of source-owned state); Motir-only additions are additive and survive.
 
 ### 4 · The dry-run — preview is the run minus the writes

@@ -30,6 +30,9 @@ export interface UpsertImportedIssueInput {
   runPlan?: 'create' | 'update' | null;
   /** It has a parent or links still to be wired. */
   edgesPending?: boolean;
+  /** The source could not give this issue's comments and no import has added them
+   *  since. Omitted → false. */
+  commentsMissing?: boolean;
 }
 
 export const importedIssueRepository = {
@@ -92,6 +95,7 @@ export const importedIssueRepository = {
       runId: input.runId ?? null,
       runPlan: input.runPlan ?? null,
       edgesPending: input.edgesPending ?? false,
+      commentsMissing: input.commentsMissing ?? false,
     };
     return tx.importedIssue.upsert({
       where: { projectId_source_externalId: { projectId, source, externalId } },

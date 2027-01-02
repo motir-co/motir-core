@@ -455,6 +455,17 @@ table Panel 5D already draws for failed rows.
   these issues with the source and add what is missing in Motir." One row an issue; several reasons are
   joined with "; ". An issue that failed is not listed here.
 
+## 2027-01-02 — Finished run: importing again adds missing comments (MOTIR-13886)
+
+Amends the **MOTIR-13865** section above and panel C of
+`design/import/import-wizard--unread-issues.mock.html`. Only the sentence under the notice's title
+changes; the layout, colours and table do not, so there is no new mock.
+
+A later import now adds the comments the source could not give the first time, so telling the person to
+copy them by hand would leave them twice. `import.run.incompleteHint` reads "The source could not give
+everything. Importing again adds comments that were unavailable. Add anything else that is missing in
+Motir."
+
 ## 2027-01-02 — Import run: stopped, and followed from a page opened later (MOTIR-13898)
 
 Amends **Panel 4** above and Panel 4 of `design/import/import-wizard.mock.html`. Drawn in

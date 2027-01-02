@@ -47,6 +47,7 @@ import type { Import, ImportedIssue, ImportSource } from '@/generated/prisma/cli
 import { workItemsService } from '@/lib/services/workItemsService';
 import { labelsService } from '@/lib/services/labelsService';
 import { commentsService } from '@/lib/services/commentsService';
+import { commentRepository } from '@/lib/repositories/commentRepository';
 import { importRepository, type ImportRunFence } from '@/lib/repositories/importRepository';
 import { importedIssueRepository } from '@/lib/repositories/importedIssueRepository';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
@@ -231,7 +232,8 @@ async function* persistAllIssues(
   for (;;) {
     const atPage = await report.interruption();
     if (atPage) return atPage;
-    const page: SourceIssuePage = await report.during(connector.listIssues(cursor));
+    const page = await report.awaitPage(connector.listIssues(cursor));
+    if (typeof page === 'string') return page;
     const { unread, notes } = splitPageErrors(page);
     for (const issue of page.issues) {
       const interrupted = await report.interruption();
@@ -431,18 +433,7 @@ async function persistOnePass1(
       await labelsService.setLabels(workItemId, payload.labels, svcCtx);
     }
 
-    // Comments — only on CREATE (append-new-on-re-run needs comment provenance
-    // not modelled yet; re-importing on every run would duplicate). Author +
-    // timestamp preserved via an in-body attribution line (ADR §Consequences #3
-    // degraded fallback — `addComment` forces the importing user + now()).
-    const commentWarnings: string[] = [];
-    if (plan === 'create' && payload.comments.length > 0) {
-      for (const c of payload.comments) {
-        await commentsService.addComment(workItemId, { bodyMd: commentWithAttribution(c) }, svcCtx);
-      }
-    } else if (plan === 'update' && payload.comments.length > 0) {
-      commentWarnings.push('source comments are imported once, on first import — not re-synced');
-    }
+    const commentWarnings = await importComments(workItemId, row, svcCtx);
 
     // Attachments — recorded as a warning: fetching source bytes needs the
     // connector's per-source auth scope (MOTIR-943), out of this slice's scope.
@@ -470,6 +461,12 @@ async function persistOnePass1(
       runId,
       runPlan: plan === 'create' ? 'create' : 'update',
       edgesPending: hasEdges,
+      // Stays set until a run brings comments: an empty list on a later run does
+      // not prove the source has none.
+      commentsMissing:
+        plan === 'create'
+          ? (issue.commentsUnavailable ?? false)
+          : row.commentsMissing && payload.comments.length === 0,
     });
     index(workItemId, hasEdges);
 
@@ -602,6 +599,7 @@ async function upsertMappingSafely(input: {
   runId: string;
   runPlan: 'create' | 'update';
   edgesPending: boolean;
+  commentsMissing: boolean;
 }): Promise<void> {
   const write = () =>
     withWorkspaceServiceContext(input.workspaceId, async (tx) => {
@@ -636,6 +634,37 @@ function sourceLinkToRelationship(type: string): RelationshipKind {
   if (t === 'duplicates' || t === 'duplicate') return 'duplicates';
   if (t === 'clones' || t === 'clone') return 'clones';
   return 'relates_to';
+}
+
+/** Import an issue's source comments ONCE — on CREATE, or on the first re-run that
+ *  has them when the source could not give them then (MOTIR-13886). Any other
+ *  re-run leaves them alone: re-importing would duplicate, and appending new ones
+ *  needs comment provenance not modelled yet. Author + timestamp are preserved via
+ *  an in-body attribution line (ADR §Consequences #3 degraded fallback —
+ *  `addComment` forces the importing user + now()). Returns the warnings. */
+async function importComments(
+  workItemId: string,
+  row: ImportPlanRow,
+  svcCtx: ServiceContext,
+): Promise<string[]> {
+  const bodies = row.payload.comments.map(commentWithAttribution);
+  if (bodies.length === 0) return [];
+  if (row.plan !== 'create' && !row.commentsMissing) {
+    return ['source comments are imported once, on first import — not re-synced'];
+  }
+  // A re-run that stopped half way through these comments left some behind and the
+  // issue still marked, so add only the ones that are not there.
+  const present = new Set(
+    row.plan === 'create'
+      ? []
+      : await withWorkspaceServiceContext(svcCtx.workspaceId, (tx) =>
+          commentRepository.listBodiesByWorkItem(workItemId, tx),
+        ),
+  );
+  for (const bodyMd of bodies) {
+    if (!present.has(bodyMd)) await commentsService.addComment(workItemId, { bodyMd }, svcCtx);
+  }
+  return [];
 }
 
 /** Prefix an imported comment with a source-author/timestamp attribution line —
@@ -708,6 +737,15 @@ function startReport(importId: string, workspaceId: string, run: ImportRunPass) 
     }
   };
 
+  /** Asked before each issue, so a stop takes effect at the next one. */
+  const interruption = async (): Promise<Interruption | null> => {
+    const row = await withWorkspaceServiceContext(workspaceId, (tx) =>
+      importRepository.findRunControl(importId, tx),
+    );
+    if (row?.runId !== run.runId || row.runOwner !== run.owner) return 'superseded';
+    return row.stopRequestedAt ? 'stopped' : null;
+  };
+
   return {
     counts,
     /** Keep an issue's outcome for the screen's log and its incomplete list. */
@@ -721,26 +759,25 @@ function startReport(importId: string, workspaceId: string, run: ImportRunPass) 
     writeIfDue: async (): Promise<void> => {
       if (Date.now() - lastWriteAt >= IMPORT_RUN_PROGRESS_MS) await writeProgress();
     },
-    /** While the source is asked for a page, which its retries can make long. */
-    during: async <T>(work: Promise<T>): Promise<T> => {
-      let writing = Promise.resolve();
-      const timer = setInterval(() => (writing = writeProgress()), IMPORT_RUN_HEARTBEAT_MS);
-      try {
-        return await work;
-      } finally {
-        clearInterval(timer);
-        // A late write must not put its older counts over newer ones.
-        await writing;
+    /** Wait for the source's next page, which its retries can make long. The run
+     *  stays claimed meanwhile, and a stop ends the wait: a page still on its way
+     *  has written nothing. */
+    awaitPage: async (work: Promise<SourceIssuePage>): Promise<SourceIssuePage | Interruption> => {
+      // A page nobody waits for any more may still fail.
+      work.catch(() => {});
+      for (;;) {
+        let timer: NodeJS.Timeout | undefined;
+        const tick = new Promise<null>((resolve) => {
+          timer = setTimeout(() => resolve(null), IMPORT_RUN_PROGRESS_MS);
+        });
+        const page = await Promise.race([work, tick]).finally(() => clearTimeout(timer));
+        if (page) return page;
+        const interrupted = await interruption();
+        if (interrupted) return interrupted;
+        if (Date.now() - lastWriteAt >= IMPORT_RUN_HEARTBEAT_MS) await writeProgress();
       }
     },
-    /** Asked before each issue, so a stop takes effect at the next one. */
-    interruption: async (): Promise<Interruption | null> => {
-      const row = await withWorkspaceServiceContext(workspaceId, (tx) =>
-        importRepository.findRunControl(importId, tx),
-      );
-      if (row?.runId !== run.runId || row.runOwner !== run.owner) return 'superseded';
-      return row.stopRequestedAt ? 'stopped' : null;
-    },
+    interruption,
     /** End the run, and let go of the connection config it was reading with. */
     close: async (status: Import['status'], errorCode: string | null): Promise<void> => {
       await write({
