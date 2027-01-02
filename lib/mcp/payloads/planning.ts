@@ -3,6 +3,7 @@ import { projectSchema, presentProject } from '@/lib/api/v1/projects/schema';
 import { sprintSchema, presentSprint } from '@/lib/api/v1/sprints/schema';
 import { membershipMoveResultSchema, presentMembershipMove } from '@/lib/api/v1/sprints/membership';
 import { meSchema, workspaceSummarySchema } from '@/lib/api/v1/identity/schema';
+import type { CardReleaseDto } from '@/lib/dto/releases';
 import type { ProjectDTO } from '@/lib/dto/projects';
 import type { SprintDto } from '@/lib/dto/sprints';
 import type { WorkItemDto } from '@/lib/dto/workItems';
@@ -131,10 +132,13 @@ export const mcpMembershipMoveSchema = membershipMoveResultSchema.extend({
 export type McpMembershipMove = z.infer<typeof mcpMembershipMoveSchema>;
 
 /** Map a bulk move — the shared half through v1's own presenter. */
-export function presentMcpMembershipMove(moved: WorkItemDto[]): McpMembershipMove {
+export function presentMcpMembershipMove(
+  moved: WorkItemDto[],
+  releases: ReadonlyMap<string, CardReleaseDto>,
+): McpMembershipMove {
   return {
     ...presentMembershipMove(moved),
-    items: moved.map(presentMcpWorkItem),
+    items: moved.map((item) => presentMcpWorkItem(item, releases.get(item.id) ?? null)),
   };
 }
 

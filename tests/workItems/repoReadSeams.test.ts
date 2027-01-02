@@ -192,7 +192,7 @@ describe('ALL THREE published surfaces agree — one card, one test', () => {
       targetRepos: string[];
       targetRepo: string | null;
     };
-    const mcp = presentMcpWorkItem(detail.item) as {
+    const mcp = presentMcpWorkItem(detail.item, null) as {
       targetRepositories?: { ref: string; name: string }[];
     };
 

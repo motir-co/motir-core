@@ -22,6 +22,7 @@ import { toFilterDecodeToolError, toToolError, toolOk } from '../toolResult';
 import { derived } from '../payloads/define';
 import { presentMcpWorkItemRow, searchWorkItemsPayload } from '../payloads/workItems';
 import { decodeSearchCursor, encodeSearchCursor } from '../searchCursor';
+import { CARD_RELEASE_DESCRIPTION } from '../cardRelease';
 import { edgeMarker, EDGE_BLOCK_DESCRIPTION } from '../dependencyEdges';
 import { commentCountMarker, COMMENT_COUNT_DESCRIPTION } from '../commentCounts';
 import { obsolescenceLines } from '../obsolescence';
@@ -342,6 +343,8 @@ export function registerSearchWorkItems(
         'Omit `filter` to page the whole project. Returns the matching items, the total count, ' +
         'and a nextCursor. Honors the same access checks as the UI. ' +
         EDGE_BLOCK_DESCRIPTION +
+        ' ' +
+        CARD_RELEASE_DESCRIPTION +
         ' ' +
         COMMENT_COUNT_DESCRIPTION +
         ' Each row also carries the OBSOLESCENCE mark — `obsolescence` (`outdated` · ' +

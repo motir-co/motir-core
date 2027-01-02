@@ -148,7 +148,7 @@ describe('1 — the write→read SEAM: one card, real Postgres, three consumers'
     const dto = toWorkItemDto(row!);
     const detail = await workItemsService.getIssueDetail(fx.project.id, created.identifier, fx.ctx);
     const publicBody = workItemDetailSchema.parse(presentWorkItemDetail(detail, 0, {}, []));
-    const mcp = presentMcpWorkItem(dto);
+    const mcp = presentMcpWorkItem(dto, null);
 
     for (const shape of [dto, publicBody, mcp]) {
       expect(shape.targetRepos).toEqual(['motir-ai', 'motir-core']);

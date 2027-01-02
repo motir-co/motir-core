@@ -6,8 +6,9 @@ import type { ServiceContext } from '@/lib/workItems/serviceContext';
 import type { WorkItemDto } from '@/lib/dto/workItems';
 import type { McpContextResolver } from '../context';
 import { toToolError, toolOk } from '../toolResult';
+import { presentWrittenCard } from '../cardRelease';
 import { derived } from '../payloads/define';
-import { presentMcpWorkItem, workItemWritePayload } from '../payloads/workItems';
+import { workItemWritePayload } from '../payloads/workItems';
 import { normalizeIdentifier, projectKeyOf, workItemKeyField } from './workItemRef';
 
 // `archive_work_item` / `unarchive_work_item` (Story 7.8 · Subtask 7.8.14) — the
@@ -53,7 +54,7 @@ export async function runArchiveWorkItem(
     const dto: WorkItemDto = await workItemsService.archiveWorkItem(id, ctx);
     return toolOk(
       `Archived ${dto.identifier} — ${dto.title} (removed from the ready set; children left intact).`,
-      derived(workItemWritePayload, presentMcpWorkItem(dto)),
+      derived(workItemWritePayload, await presentWrittenCard(dto, ctx)),
     );
   } catch (err) {
     return toToolError(err);
@@ -70,7 +71,7 @@ export async function runUnarchiveWorkItem(
     const dto: WorkItemDto = await workItemsService.unarchiveWorkItem(id, ctx);
     return toolOk(
       `Restored ${dto.identifier} — ${dto.title} (back in active views).`,
-      derived(workItemWritePayload, presentMcpWorkItem(dto)),
+      derived(workItemWritePayload, await presentWrittenCard(dto, ctx)),
     );
   } catch (err) {
     return toToolError(err);

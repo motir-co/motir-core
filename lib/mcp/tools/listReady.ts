@@ -17,6 +17,7 @@ import {
   presentMcpReadyContainer,
   presentMcpReadyRow,
 } from '../payloads/workItems';
+import { CARD_RELEASE_DESCRIPTION } from '../cardRelease';
 import { edgeMarker, EDGE_BLOCK_DESCRIPTION } from '../dependencyEdges';
 import { commentCountMarker, COMMENT_COUNT_DESCRIPTION } from '../commentCounts';
 import {
@@ -173,6 +174,8 @@ export function registerListReady(server: McpServer, resolveContext: McpContextR
         'group ranked by its best member; the lanes are the same ones the project’s Ready view ' +
         'shows. Optional filters: kinds (leaf/bug lanes), priority, assigneeId. ' +
         EDGE_BLOCK_DESCRIPTION +
+        ' ' +
+        CARD_RELEASE_DESCRIPTION +
         ' ' +
         COMMENT_COUNT_DESCRIPTION,
       inputSchema,

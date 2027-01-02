@@ -29,8 +29,9 @@ import {
   workItemSectionsInputSchema,
 } from '../sectionsInput';
 import { obsolescenceNoteWriteField, obsolescenceWriteField } from '../obsolescence';
+import { presentWrittenCard } from '../cardRelease';
 import { derived } from '../payloads/define';
-import { presentMcpWorkItem, workItemPlacementWritePayload } from '../payloads/workItems';
+import { workItemPlacementWritePayload } from '../payloads/workItems';
 import type { WorkItemPlacement } from '../payloads/workItems';
 import { describePlacement, readPlacement } from './placement';
 import { normalizeIdentifier } from './workItemRef';
@@ -373,7 +374,10 @@ export async function runCreateWorkItem(
     const placement = await readPlacement(dto.id, parentKey, ctx);
     return toolOk(
       summarize(dto, placement),
-      derived(workItemPlacementWritePayload, { ...presentMcpWorkItem(dto), placement }),
+      derived(workItemPlacementWritePayload, {
+        ...(await presentWrittenCard(dto, ctx)),
+        placement,
+      }),
     );
   } catch (err) {
     return toToolError(err);

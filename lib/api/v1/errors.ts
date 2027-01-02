@@ -15,6 +15,12 @@
 // (there is no stable contract for it), no stack, and no driver text. See
 // `INTERNAL_ERROR_BODY`.
 
+import {
+  releaseRefusalFields,
+  type PublicCardRelease,
+  type PublicReleaseCard,
+  type PublicReleaseChange,
+} from '@/lib/releases/publicRelease';
 import type { V1ErrorStatus } from '@/lib/api/v1/openapi/statuses';
 
 /** The wire body of a v1 failure. */
@@ -29,6 +35,12 @@ export interface ApiV1ErrorBody {
   mark?: { key: string; obsolescence: string; toStatusKey: string | null };
   /** `RELEASE_HELD` (MOTIR-13914): the held card — `releaseHeldSchema`. */
   hold?: { itemKey: string };
+  /** `RELEASE_MOVE_UNCONFIRMED` (MOTIR-13919): what the change would do. */
+  releaseChange?: PublicReleaseChange;
+  /** `RELEASE_NOT_OPEN`: the project's next open release, or null. */
+  nextOpenRelease?: PublicCardRelease | null;
+  /** `RELEASE_CARD_DONE`: the done card. */
+  card?: PublicReleaseCard;
   /** `RATE_LIMIT_EXCEEDED` (MOTIR-8600): whole seconds to wait before retrying —
    *  the same number as the `Retry-After` header. */
   retryAfterSeconds?: number;
@@ -432,6 +444,13 @@ export const DOMAIN_ERROR_STATUS: Readonly<Record<string, V1ErrorStatus>> = Obje
   // old work on it or comes from a run already under way. The same status as the plan hold:
   // starting a run is the fix. Its payload rides as `hold`.
   RELEASE_HELD: 422,
+  // MOTIR-13919 — the release on a card update, at the statuses the Releases page's own
+  // address answers: 404 for what is not there, 409 for a clash with what is stored.
+  PROJECT_NOT_LIVE: 404,
+  RELEASE_NOT_FOUND: 404,
+  RELEASE_NOT_OPEN: 409,
+  RELEASE_CARD_DONE: 409,
+  RELEASE_MOVE_UNCONFIRMED: 409,
   // MOTIR-11339 — a card still in TRIAGE takes no place in the planned tree: it is
   // not filed into a folder or moved under a card (`parentKey`), and no item is
   // created or moved under it. 409, the status the triage doors give their own
@@ -815,6 +834,7 @@ export function classifyApiV1Error(
           error: err.message,
           ...obsolescencePayload(err),
           ...sectionsPayload(err),
+          ...releaseRefusalFields(err),
         },
       };
     }

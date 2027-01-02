@@ -107,7 +107,7 @@ describe('the write→read SEAM — one card, three consumers, real Postgres', (
     expect(body.targetRepos).toEqual(['motir-ai', 'motir-core']);
 
     // 3. The MCP ITEM payload.
-    expect(presentMcpWorkItem(dto).targetRepos).toEqual(['motir-ai', 'motir-core']);
+    expect(presentMcpWorkItem(dto, null).targetRepos).toEqual(['motir-ai', 'motir-core']);
   });
 
   it('keeps `targetRepo` equal to the set’s FIRST element on every surface', async () => {
@@ -127,7 +127,7 @@ describe('the write→read SEAM — one card, three consumers, real Postgres', (
     // 'motir-ai' three times would pass while the two drifted together.
     expect(dto.targetRepo).toBe(dto.targetRepos[0]);
     expect(body.targetRepo).toBe(body.targetRepos[0]);
-    const mcp = presentMcpWorkItem(dto);
+    const mcp = presentMcpWorkItem(dto, null);
     expect(mcp.targetRepo).toBe(mcp.targetRepos[0]);
   });
 
@@ -148,7 +148,7 @@ describe('the write→read SEAM — one card, three consumers, real Postgres', (
 
     expect(dto).toMatchObject({ targetRepo: null, targetRepos: [] });
     expect(body).toMatchObject({ targetRepo: null, targetRepos: [] });
-    expect(presentMcpWorkItem(dto)).toMatchObject({ targetRepo: null, targetRepos: [] });
+    expect(presentMcpWorkItem(dto, null)).toMatchObject({ targetRepo: null, targetRepos: [] });
   });
 });
 

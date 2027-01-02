@@ -1420,5 +1420,17 @@
  *
  *   ⚠️ RE-READ ON `origin/main` BEFORE MERGE: this claims `1.99.0` after `1.98.0` above. If
  *   a sibling has taken it since, RENUMBER this entry — it names the ERROR CODE.
+ *
+ * - `1.100.0` — MOTIR-13919 puts a card's RELEASE on the wire. `release` (`{ version,
+ *   releaseDate, stage }`, or null) is on the work-item detail, its children, every collection
+ *   row and the ready lanes' rows; `updateWorkItem` takes `releaseVersion` and
+ *   `confirmToDoKeys`, answers `releaseChange` when a release was sent, and refuses one with
+ *   `RELEASE_MOVE_UNCONFIRMED`, `RELEASE_NOT_OPEN`, `RELEASE_CARD_DONE` (409),
+ *   `RELEASE_NOT_FOUND` or `PROJECT_NOT_LIVE` (404).
+ *
+ *   Additive: new fields, new optional request fields, and new error codes.
+ *
+ *   ⚠️ RE-READ ON `origin/main` BEFORE MERGE: this claims `1.100.0` after `1.99.0` above. If a
+ *   sibling has taken it since, RENUMBER this entry.
  */
-export const V1_CONTRACT_VERSION = '1.99.0';
+export const V1_CONTRACT_VERSION = '1.100.0';

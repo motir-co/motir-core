@@ -17,6 +17,7 @@
 // DTO-local string-literal unions (so this module stays Prisma-free); the
 // mapper owns any Prisma→wire conversion.
 
+import type { CardReleaseDto } from '@/lib/dto/releases';
 import type {
   ExecutorDto,
   WorkItemDifficultyDto,
@@ -41,6 +42,9 @@ import type {
  * numeric `key`.
  */
 export interface ReadyItemDto {
+  /** The card's release, or null for none (MOTIR-13919). Absent when the read did not ask for
+   *  it, and for a Visitor. */
+  release?: CardReleaseDto | null;
   id: string;
   /** The `PROD-<n>` identifier (NOT the numeric key — see the interface doc). */
   key: string;
@@ -144,6 +148,9 @@ export interface ReadyContainerRefDto {
  * "{ready} of {children} ready".
  */
 export interface ReadyContainerDto extends ReadyContainerRefDto {
+  /** The card's release, or null for none (MOTIR-13919). Absent when the read did not ask for
+   *  it, and for a Visitor. */
+  release?: CardReleaseDto | null;
   assignee: ReadyItemDto['assignee'];
   readyLeafCount: number;
   childCount: number;

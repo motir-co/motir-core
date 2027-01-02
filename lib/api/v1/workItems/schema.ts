@@ -4,6 +4,8 @@ import { InvalidRequestError } from '@/lib/api/v1/errors';
 import { WORK_ITEM_DIFFICULTIES } from '@/lib/issues/difficulty';
 import { WORK_ITEM_OBSOLESCENCES } from '@/lib/issues/obsolescence';
 import { locales } from '@/lib/i18n/locales';
+import type { CardReleaseDto } from '@/lib/dto/releases';
+import { presentCardRelease } from '@/lib/releases/publicRelease';
 import type {
   ExecutorDto,
   IssueDetailDto,
@@ -206,6 +208,44 @@ const difficultySchema = z.enum(WORK_ITEM_DIFFICULTIES);
  * enum, because the emitter recognises the component by schema identity.
  */
 export const obsolescenceSchema = z.enum(WORK_ITEM_OBSOLESCENCES);
+
+/**
+ * The RELEASE a card is in (Story MOTIR-7139 · MOTIR-13919), on every card that is read or
+ * listed and never on one that is only named. Named by its version, which is unique in the
+ * project. One component, `CardRelease`, that every carrier refers to.
+ */
+export const cardReleaseSchema = z.object({
+  version: z.string(),
+  /** A calendar day, `YYYY-MM-DD`. */
+  releaseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  stage: z.enum(['planned', 'released']),
+});
+
+const releaseCardSchema = z.object({ key: z.string(), title: z.string() });
+
+/**
+ * What a write that carried `releaseVersion` did, or, on `RELEASE_MOVE_UNCONFIRMED`, would
+ * do. Every list is always there. `leaving`, `keepsStatus` and `movesToToDo` are also in
+ * `added`.
+ */
+export const releaseChangeSchema = z.object({
+  /** Every card that gets the release, children included. */
+  added: z.array(releaseCardSchema),
+  /** Children left as they are because they are done. */
+  skippedDone: z.array(releaseCardSchema),
+  /** Cards that leave another release, each with that release. */
+  leaving: z.array(releaseCardSchema.extend({ release: cardReleaseSchema })),
+  /** Cards at Planning or To plan. */
+  keepsStatus: z.array(releaseCardSchema),
+  /** Started cards that go back to To Do and have to be run again. */
+  movesToToDo: z.array(releaseCardSchema),
+  /** Parents whose own status follows their children to To Do. */
+  parentsToToDo: z.array(releaseCardSchema),
+  /** Cards that are already as asked. */
+  unchanged: z.array(releaseCardSchema),
+  /** Cards that leave their release for none. */
+  cleared: z.array(releaseCardSchema),
+});
 const planningSourceSchema = z.enum(PLANNING_SOURCES);
 const implementationSourceSchema = z.enum(IMPLEMENTATION_SOURCES);
 
@@ -322,6 +362,8 @@ const workItemFieldsSchema = z.object({
   /** Why the card is marked, in Markdown — `null` when there is no note. Stored
    *  independently of `obsolescence`: clearing the mark does not erase the note. */
   obsolescenceNoteMd: z.string().nullable(),
+  /** The release the card is in, or `null` (MOTIR-13919). */
+  release: cardReleaseSchema.nullable(),
 });
 
 /**
@@ -420,6 +462,8 @@ const componentSchema = z.object({ name: z.string() });
  * and it is exactly where `lib/mcp/tools/getWorkItem.ts` attaches it too.
  */
 export const workItemChildSchema = workItemRefSchema.extend({
+  /** The release the child is in, or `null` (MOTIR-13919). */
+  release: cardReleaseSchema.nullable(),
   dependencies: dependencyEdgesSchema,
 });
 export type WorkItemChild = z.infer<typeof workItemChildSchema>;
@@ -672,6 +716,12 @@ export const workItemDetailSchema = workItemFieldsSchema.extend({
 });
 export type WorkItemDetail = z.infer<typeof workItemDetailSchema>;
 
+/** What `updateWorkItem` answers: the card as it is now, and, when the body carried
+ *  `releaseVersion`, what that did to it and the cards it brings (MOTIR-13919). */
+export const updatedWorkItemSchema = workItemDetailSchema.extend({
+  releaseChange: releaseChangeSchema.optional(),
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 // The mappers — field by field, never a spread
 // ─────────────────────────────────────────────────────────────────────────────
@@ -695,6 +745,7 @@ export interface WorkItemSummarySource {
   updatedAt: string;
   obsolescence: WorkItemObsolescenceDto | null;
   obsolescenceNoteMd: string | null;
+  release: CardReleaseDto | null | undefined;
 }
 
 /**
@@ -748,6 +799,7 @@ function presentWorkItemFields(
     updatedAt: source.updatedAt,
     obsolescence: source.obsolescence,
     obsolescenceNoteMd: source.obsolescenceNoteMd,
+    release: presentCardRelease(source.release),
   };
 }
 
@@ -868,6 +920,7 @@ export function presentWorkItemDetail(
       updatedAt: item.updatedAt,
       obsolescence: item.obsolescence,
       obsolescenceNoteMd: item.obsolescenceNoteMd,
+      release: item.release,
     }),
     descriptionMd: item.descriptionMd,
     languages: {
@@ -881,6 +934,7 @@ export function presentWorkItemDetail(
     ancestorKeys: detail.ancestors.map((a) => a.identifier),
     children: detail.children.map((child) => ({
       ...ref(child),
+      release: presentCardRelease(child.release),
       dependencies: presentDependencyEdges(childEdges[child.id]),
     })),
     links: {
@@ -1188,6 +1242,12 @@ export const updateWorkItemBodySchema = z
     targetRepositories: z.array(z.string()).optional(),
     assigneeId: z.string().nullish(),
     dueDate: z.string().datetime().nullish(),
+    /** The card's release, by its version, or `null` to clear it (MOTIR-13919). Saved
+     *  together with every other field in the body, or nothing is saved. */
+    releaseVersion: z.string().nullish(),
+    /** The cards the caller accepts will move to To Do: the keys a refusal with
+     *  `RELEASE_MOVE_UNCONFIRMED` named. Changes nothing by itself. */
+    confirmToDoKeys: z.array(z.string()).optional(),
   })
   .strict();
 export type UpdateWorkItemBody = z.infer<typeof updateWorkItemBodySchema>;
@@ -1370,6 +1430,25 @@ export const markedCardCannotReopenSchema = z.object({
     obsolescence: z.enum(['outdated', 'deprecated']),
     toStatusKey: z.string().nullable(),
   }),
+});
+
+/** The bodies `updateWorkItem` refuses a release with (MOTIR-13919), all 409. */
+export const releaseMoveUnconfirmedSchema = z.object({
+  code: z.literal('RELEASE_MOVE_UNCONFIRMED'),
+  error: z.string(),
+  releaseChange: releaseChangeSchema,
+});
+
+export const releaseNotOpenSchema = z.object({
+  code: z.literal('RELEASE_NOT_OPEN'),
+  error: z.string(),
+  nextOpenRelease: cardReleaseSchema.nullable(),
+});
+
+export const releaseCardDoneSchema = z.object({
+  code: z.literal('RELEASE_CARD_DONE'),
+  error: z.string(),
+  card: releaseCardSchema,
 });
 
 /**

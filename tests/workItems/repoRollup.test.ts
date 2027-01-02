@@ -369,7 +369,7 @@ describe('the boundary this card must not cross', () => {
     const { story } = await threeLevelTree(fx, core, ai);
 
     const row = await adminDb.workItem.findUniqueOrThrow({ where: { id: story.id } });
-    const payload = presentMcpWorkItem(toWorkItemDto(row)) as { targetRepos?: string[] };
+    const payload = presentMcpWorkItem(toWorkItemDto(row), null) as { targetRepos?: string[] };
     // The derived NAMES are what every surface publishes (§A4), so the payload
     // and the join table can never describe different repositories.
     expect(await repoNames(story.id)).toEqual(['motir-core', 'motir-ai']);

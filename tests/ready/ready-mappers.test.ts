@@ -73,6 +73,11 @@ function makeWorkItem(overrides: Partial<WorkItem> = {}): WorkItem {
     // stamped only on entry to a done-category status, and a done item is not
     // in the ready set.
     completedAt: null,
+    releaseId: null,
+    releaseAddedByPerson: false,
+    releaseAddedWithId: null,
+    releaseHeldSince: null,
+    releaseOldHeads: [],
     // No language recorded (Story MOTIR-7731 · MOTIR-8092).
     titleLanguage: null,
     descriptionLanguage: null,

@@ -7,8 +7,9 @@ import type { ServiceContext } from '@/lib/workItems/serviceContext';
 import type { WorkItemDto } from '@/lib/dto/workItems';
 import type { McpContextResolver } from '../context';
 import { toToolError, toolError, toolOk } from '../toolResult';
+import { presentWrittenCard } from '../cardRelease';
 import { derived } from '../payloads/define';
-import { presentMcpWorkItem, workItemPlacementWritePayload } from '../payloads/workItems';
+import { workItemPlacementWritePayload } from '../payloads/workItems';
 import type { WorkItemPlacement } from '../payloads/workItems';
 import { describePlacement, readPlacement } from './placement';
 import { normalizeIdentifier, projectKeyOf, workItemKeyField } from './workItemRef';
@@ -111,7 +112,10 @@ export async function runMoveToParent(
       const placement = await readPlacement(item.id, null, ctx);
       return toolOk(
         summarize(filed, placement),
-        derived(workItemPlacementWritePayload, { ...presentMcpWorkItem(filed), placement }),
+        derived(workItemPlacementWritePayload, {
+          ...(await presentWrittenCard(filed, ctx)),
+          placement,
+        }),
       );
     }
 
@@ -137,7 +141,10 @@ export async function runMoveToParent(
     const placement = await readPlacement(item.id, parentKey, ctx);
     return toolOk(
       summarize(dto, placement),
-      derived(workItemPlacementWritePayload, { ...presentMcpWorkItem(dto), placement }),
+      derived(workItemPlacementWritePayload, {
+        ...(await presentWrittenCard(dto, ctx)),
+        placement,
+      }),
     );
   } catch (err) {
     return toToolError(err);

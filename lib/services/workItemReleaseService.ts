@@ -1,5 +1,6 @@
 import type { Prisma, Release } from '@/generated/prisma/client';
 import type { ReleaseCardsReviewDto, ReleaseReviewCardDto } from '@/lib/dto/releases';
+import type { UpdateWorkItemInput, WorkItemDto } from '@/lib/dto/workItems';
 import type { WorkflowStatusDto } from '@/lib/dto/workflows';
 import { sendEvent } from '@/lib/jobs/sendEvent';
 import { toCardReleaseDto } from '@/lib/mappers/releaseMappers';
@@ -34,6 +35,7 @@ import { assertLive, browsableProjectId, type Keyed } from '@/lib/services/relea
 import { workflowsService } from '@/lib/services/workflowsService';
 import { workItemsService } from '@/lib/services/workItemsService';
 import { WorkItemNotFoundError } from '@/lib/workItems/errors';
+import type { ServiceContext } from '@/lib/workItems/serviceContext';
 import { deferUntilCommit } from '@/lib/workspaces/afterCommit';
 import { withWorkspaceContext, type WorkspaceContext } from '@/lib/workspaces/context';
 
@@ -69,6 +71,20 @@ interface SaveInput extends Keyed {
   skipDone?: boolean;
   /** The cards the person was told would go back to To Do. */
   confirmedCardIds?: readonly string[];
+  /** The same by key, as an agent or a script names them. */
+  confirmedCardKeys?: readonly string[];
+}
+
+/** One card's release, sent together with its other fields (MOTIR-13919). */
+interface UpdateCardInput {
+  workItemId: string;
+  /** The version of a release of the card's project, or null to clear the card's. */
+  releaseVersion: string | null;
+  confirmToDoKeys?: readonly string[];
+  /** The other fields, as `workItemsService.updateWorkItem` takes them. */
+  patch: UpdateWorkItemInput;
+  expectedUpdatedAt?: string;
+  ctx: ServiceContext;
 }
 
 const byVersion = new Intl.Collator('en', { numeric: true });
@@ -85,9 +101,7 @@ function nextOpenRelease(releases: readonly Release[]): Release | null {
 
 function notOpen(releases: readonly Release[]): ReleaseNotOpenError {
   const next = nextOpenRelease(releases);
-  if (!next) return new ReleaseNotOpenError(null);
-  const { id, version, releaseDate } = toCardReleaseDto(next);
-  return new ReleaseNotOpenError({ id, version, releaseDate });
+  return new ReleaseNotOpenError(next && toCardReleaseDto(next));
 }
 
 type Target = Release | 'new' | null;
@@ -387,6 +401,18 @@ async function assertMayEdit(at: Keyed, projectId: string, tx: Prisma.Transactio
   await projectAccessService.assertCanEdit(projectId, at.ctx, tx);
 }
 
+async function releaseIdOf(
+  version: string,
+  projectId: string,
+  workspaceId: string,
+  tx: Prisma.TransactionClient,
+): Promise<string> {
+  const releases = await releaseRepository.listByProject(projectId, workspaceId, tx);
+  const release = releases.find((r) => r.version === version.trim());
+  if (!release) throw new ReleaseNotFoundError(version.trim());
+  return release.id;
+}
+
 export const workItemReleaseService = {
   /** What the change would do. It saves nothing, and picked done cards do not stop it. */
   async reviewCards({ cardIds, release, ...at }: ReviewInput): Promise<ReleaseCardsReviewDto> {
@@ -403,11 +429,19 @@ export const workItemReleaseService = {
    *
    * ⚠️ With a caller's `tx`, that transaction must come from `withWorkspaceContext` with the
    * same `ctx`, and must be given {@link RELEASE_SAVE_BUDGET}: the moves are announced once
-   * it commits.
+   * it commits. `beforeStoring` then runs once every lock is held and nothing is refused.
    */
   async saveCards(
-    { cardIds, releaseId, skipDone = false, confirmedCardIds = [], ...keyed }: SaveInput,
+    {
+      cardIds,
+      releaseId,
+      skipDone = false,
+      confirmedCardIds = [],
+      confirmedCardKeys = [],
+      ...keyed
+    }: SaveInput,
     tx?: Prisma.TransactionClient,
+    beforeStoring?: () => Promise<void>,
   ): Promise<ReleaseCardsReviewDto> {
     const save = async (tx: Prisma.TransactionClient) => {
       const projectId = await browsableProjectId(keyed, tx);
@@ -422,14 +456,53 @@ export const workItemReleaseService = {
           pickedDone.map(({ id, identifier, title }) => ({ id, key: identifier, title })),
         );
       }
-      const confirmed = new Set(confirmedCardIds);
-      if (plan.review.movesToToDo.some((card) => !confirmed.has(card.id))) {
+      const confirmed = new Set([
+        ...confirmedCardIds,
+        ...confirmedCardKeys.map((key) => key.trim().toUpperCase()),
+      ]);
+      if (plan.review.movesToToDo.some(({ id, key }) => !confirmed.has(id) && !confirmed.has(key)))
         throw new ReleaseMoveUnconfirmedError(plan.review);
-      }
+      await beforeStoring?.();
       await storeRelease(plan, at);
       await moveToToDo(plan, at);
       return plan.review;
     };
     return tx ? save(tx) : withWorkspaceContext(keyed.ctx, save, RELEASE_SAVE_BUDGET);
+  },
+
+  /**
+   * Set or clear one card's release together with its other fields: what an agent and a
+   * script do through the card update. Saved together, or nothing is.
+   */
+  async updateCard({
+    workItemId,
+    releaseVersion,
+    confirmToDoKeys = [],
+    patch,
+    expectedUpdatedAt,
+    ctx,
+  }: UpdateCardInput): Promise<{ card: WorkItemDto; change: ReleaseCardsReviewDto }> {
+    let change: ReleaseCardsReviewDto | undefined;
+    const card = await workItemsService.updateWorkItem(workItemId, patch, ctx, {
+      ...(expectedUpdatedAt === undefined ? {} : { expectedUpdatedAt }),
+      saveFirst: {
+        budget: RELEASE_SAVE_BUDGET,
+        run: async ({ projectId, projectKey: key }, assertStillAsRead, tx) => {
+          // Before the version is looked up, so that it still names that release below.
+          await projectRepository.lockById(projectId, tx);
+          await assertLive(projectId, key, tx);
+          const releaseId =
+            releaseVersion === null
+              ? null
+              : await releaseIdOf(releaseVersion, projectId, ctx.workspaceId, tx);
+          change = await workItemReleaseService.saveCards(
+            { key, ctx, cardIds: [workItemId], releaseId, confirmedCardKeys: confirmToDoKeys },
+            tx,
+            assertStillAsRead,
+          );
+        },
+      },
+    });
+    return { card, change: change! };
   },
 };

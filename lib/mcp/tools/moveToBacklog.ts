@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { backlogService } from '@/lib/services/backlogService';
+import { workItemsService } from '@/lib/services/workItemsService';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
 import type { McpContextResolver } from '../context';
 import { toToolError, toolOk } from '../toolResult';
@@ -36,7 +37,16 @@ export async function runMoveToBacklog(
     const moved = await backlogService.bulkMoveToBacklog(ids, ctx);
     return toolOk(
       summarizeMovedItems(moved, 'the backlog'),
-      derived(membershipMovePayload, presentMcpMembershipMove(moved)),
+      derived(
+        membershipMovePayload,
+        presentMcpMembershipMove(
+          moved,
+          await workItemsService.getReleasesForItems(
+            moved.map((item) => item.id),
+            ctx,
+          ),
+        ),
+      ),
     );
   } catch (err) {
     return toToolError(err);

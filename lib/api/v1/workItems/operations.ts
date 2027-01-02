@@ -17,7 +17,10 @@ import {
   linkedPullRequestSchema,
   obsolescenceSchema,
   relationshipSchema,
+  cardReleaseSchema,
+  releaseChangeSchema,
   transitionListSchema,
+  updatedWorkItemSchema,
   updateWorkItemBodySchema,
   workItemCountSchema,
   workItemDetailSchema,
@@ -196,7 +199,8 @@ export const WORK_ITEM_OPERATIONS: readonly V1Operation[] = [
     operationId: 'updateWorkItem',
     summary: 'Update a work item',
     description:
-      'Patch any subset of a work item’s fields. A field that is ABSENT is untouched; a field explicitly set to `null` CLEARS it. Send `If-Match` to make the update conditional on the item not having moved. `folderId` files the item into a folder (or `null` takes it out), in the same write as every other field; setting `parentKey` on a filed item takes it out of its folder, and sending both is refused with `PLACEMENT_CONFLICT`. `obsolescence` and `obsolescenceNoteMd` mark the item as no longer true of the code on ANY kind, and `null` clears either; a value outside the enum is refused with `INVALID_OBSOLESCENCE`. A MARK is a FINISHED card’s state: setting `outdated` or `deprecated` on an item whose status is outside the done category is refused with `OBSOLESCENCE_REQUIRES_FINISHED` (422, `item`: the key, the status and its category) — archive an item nobody will finish instead. Clearing is always legal, and a patch that omits the mark never meets it. Re-parenting under a marked item (`parentKey`) is refused with `MARKED_CARD_CANNOT_REOPEN` (422, `mark`). An item still in Triage is not filed (`folderId`) or re-parented (`parentKey`), and nothing is re-parented under one: `WORK_ITEM_IN_TRIAGE` (409) until it is accepted in Triage; taking a triaged item out of a folder stays open. `sections` merges SPARSELY over the stored description (an omitted section is kept, `null` clears one, a list replaces the list), is checked for the item’s kind and type AFTER this PATCH, and is refused as on create (`INVALID_SECTIONS`, `SECTIONS_AND_DESCRIPTION_CONFLICT`); a PATCH with `descriptionMd` and no `sections` is stored as sent.',
+      'Patch any subset of a work item’s fields. A field that is ABSENT is untouched; a field explicitly set to `null` CLEARS it. Send `If-Match` to make the update conditional on the item not having moved. `folderId` files the item into a folder (or `null` takes it out), in the same write as every other field; setting `parentKey` on a filed item takes it out of its folder, and sending both is refused with `PLACEMENT_CONFLICT`. `obsolescence` and `obsolescenceNoteMd` mark the item as no longer true of the code on ANY kind, and `null` clears either; a value outside the enum is refused with `INVALID_OBSOLESCENCE`. A MARK is a FINISHED card’s state: setting `outdated` or `deprecated` on an item whose status is outside the done category is refused with `OBSOLESCENCE_REQUIRES_FINISHED` (422, `item`: the key, the status and its category) — archive an item nobody will finish instead. Clearing is always legal, and a patch that omits the mark never meets it. Re-parenting under a marked item (`parentKey`) is refused with `MARKED_CARD_CANNOT_REOPEN` (422, `mark`). An item still in Triage is not filed (`folderId`) or re-parented (`parentKey`), and nothing is re-parented under one: `WORK_ITEM_IN_TRIAGE` (409) until it is accepted in Triage; taking a triaged item out of a folder stays open. `sections` merges SPARSELY over the stored description (an omitted section is kept, `null` clears one, a list replaces the list), is checked for the item’s kind and type AFTER this PATCH, and is refused as on create (`INVALID_SECTIONS`, `SECTIONS_AND_DESCRIPTION_CONFLICT`); a PATCH with `descriptionMd` and no `sections` is stored as sent. ' +
+      '`releaseVersion` puts the item and its unfinished children into a release of its project, named by its version, moves them from another one, or with `null` clears it. Every field of the PATCH is saved together, or none is. Started work goes back to To Do and has to be run again, so a PATCH that would do that is refused with `RELEASE_MOVE_UNCONFIRMED` (409, `releaseChange`: the items that would move, the parents that follow, and the other lists of the answer): send it again with the keys of those items in `confirmToDoKeys`, which changes nothing by itself. Also refused: `RELEASE_NOT_OPEN` (409, `nextOpenRelease`: the next open release, or `null`) for a release that is released or whose date has passed, `RELEASE_CARD_DONE` (409, `card`) for an item that is done, `RELEASE_NOT_FOUND` (404) for a version no release of the project has, and `PROJECT_NOT_LIVE` (404) on a developing project. The answer to a PATCH that carried `releaseVersion` adds `releaseChange`.',
     permission: 'work_item:edit',
     parameters: [keyParameter, ifMatchParameter],
     requestBody: {
@@ -205,10 +209,11 @@ export const WORK_ITEM_OPERATIONS: readonly V1Operation[] = [
     },
     response: {
       status: 200,
-      body: { kind: 'object', schema: workItemDetailSchema },
-      description: 'The updated work item.',
+      body: { kind: 'object', schema: updatedWorkItemSchema },
+      description:
+        'The updated work item, with `releaseChange` when the request carried `releaseVersion`.',
     },
-    errorStatuses: [404, 412, 422],
+    errorStatuses: [404, 409, 412, 422],
   }),
   defineOperation({
     method: 'GET',
@@ -604,4 +609,6 @@ export const WORK_ITEM_COMPONENTS: Readonly<Record<string, z.ZodType>> = {
  */
 export const WORK_ITEM_SHARED_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
   WorkItemObsolescence: obsolescenceSchema,
+  CardRelease: cardReleaseSchema,
+  ReleaseChange: releaseChangeSchema,
 };

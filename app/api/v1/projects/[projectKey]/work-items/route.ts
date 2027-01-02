@@ -60,6 +60,11 @@ export const GET = withV1Route<{ projectKey: string }>(
       ctx.service,
     );
 
+    const releases = await workItemsService.getReleasesForItems(
+      items.map((item) => item.id),
+      ctx.service,
+    );
+
     const last = items[items.length - 1];
     return NextResponse.json({
       items: items.map((item) =>
@@ -80,6 +85,7 @@ export const GET = withV1Route<{ projectKey: string }>(
             updatedAt: item.updatedAt,
             obsolescence: item.obsolescence,
             obsolescenceNoteMd: item.obsolescenceNoteMd,
+            release: releases.get(item.id),
           },
           edges[item.id],
         ),

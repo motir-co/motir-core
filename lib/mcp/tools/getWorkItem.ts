@@ -5,6 +5,7 @@ import { commentsService } from '@/lib/services/commentsService';
 import { monitorIssueService } from '@/lib/services/monitorIssueService';
 import { approvalGatesService } from '@/lib/services/approvalGatesService';
 import { projectsService } from '@/lib/services/projectsService';
+import { presentCardRelease } from '@/lib/releases/publicRelease';
 import { workItemsService } from '@/lib/services/workItemsService';
 import { inFlightCodeService } from '@/lib/services/inFlightCodeService';
 import { pageLinksService } from '@/lib/services/pageLinksService';
@@ -17,6 +18,7 @@ import type { AiInFlightCodeFields, AiPlanProposalOverlay } from '@/lib/dto/ai';
 import { aiPlanOverlayService } from '@/lib/services/aiPlanOverlayService';
 import type { McpContextResolver } from '../context';
 import { toToolError, toolOk } from '../toolResult';
+import { CARD_RELEASE_DESCRIPTION } from '../cardRelease';
 import { CHILD_EDGE_BLOCK_DESCRIPTION } from '../dependencyEdges';
 import { obsolescenceLines } from '../obsolescence';
 import { renderInFlightCode } from '../inFlightCode';
@@ -121,6 +123,9 @@ function summarize(
   ];
   if (detail.parent) lines.push(`Parent: ${detail.parent.identifier} ${detail.parent.title}`);
   if (folderPath !== null) lines.push(`Folder: ${renderFolderPath(folderPath)}`);
+  if (it.release) {
+    lines.push(`Release: ${it.release.version} (${it.release.stage}, ${it.release.releaseDate})`);
+  }
   lines.push(
     detail.readiness.ready
       ? 'Readiness: ready'
@@ -399,7 +404,7 @@ async function committedAnswer(
     ...publishedDetail,
     folderId: detail.folderId,
     folderPath,
-    item,
+    item: { ...item, release: presentCardRelease(detail.item.release) },
     children: detail.children.map((child) =>
       presentMcpWorkItemChild(child, edges[child.id], (id) => keyById.get(id)),
     ),
@@ -469,6 +474,8 @@ export function registerGetWorkItem(server: McpServer, resolveContext: McpContex
         "item's OWN folder placement as `folderId` + `folderPath` (names root-first) — both null " +
         'for an unfiled item, and for a child of a filed item, whose ancestry travels as keys. ' +
         CHILD_EDGE_BLOCK_DESCRIPTION +
+        ' The item and every CHILD row also say their release: ' +
+        CARD_RELEASE_DESCRIPTION +
         ' ' +
         COMMENT_COUNT_DESCRIPTION +
         ' ' +

@@ -13,6 +13,7 @@ import { projectRepositorySchema } from '@/lib/api/v1/projects/repositories';
 import { projectSchema } from '@/lib/api/v1/projects/schema';
 import {
   ALLOW_SOFT_BLOCK_VALUES,
+  readyContainerRowSchema,
   readyContainerSchema,
   readyItemSchema,
   readyLaneItemSchema,
@@ -374,7 +375,7 @@ export const PLANNING_OPERATIONS: readonly V1Operation[] = [
     parameters: readyContainerFacetParameters(),
     response: {
       status: 200,
-      body: { kind: 'page', item: readyContainerSchema },
+      body: { kind: 'page', item: readyContainerRowSchema },
       description: 'A page of runnable containers holding ready leaves.',
     },
     errorStatuses: [404, 422],
@@ -515,6 +516,7 @@ export const PLANNING_COMPONENTS: Readonly<Record<string, ZodType>> = {
   // MCP `list_ready` / `next_ready` payloads can be probed against them.
   ReadyLaneItem: readyLaneItemSchema,
   ReadyContainer: readyContainerSchema,
+  ReadyContainerRow: readyContainerRowSchema,
   MembershipMoveResult: membershipMoveResultSchema,
   WorkItemRef: workItemRefSchema,
 };

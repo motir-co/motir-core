@@ -171,6 +171,14 @@ import type { FilterDecodeResult } from '@/lib/filters/ast';
 import { McpMissingContextError } from './context';
 import { InvalidSearchCursorError } from './searchCursor';
 import type { McpPayload } from './payloads/brand';
+import {
+  ProjectNotLiveError,
+  ReleaseCardDoneError,
+  ReleaseMoveUnconfirmedError,
+  ReleaseNotFoundError,
+  ReleaseNotOpenError,
+} from '@/lib/releases/errors';
+import { releaseRefusalFields } from '@/lib/releases/publicRelease';
 import { RATE_LIMITED_CODE } from '@/lib/rateLimit/guard';
 
 // Tool-result helpers (Story 7.8 · Subtask 7.8.4, extended by 7.8.5) — the MCP
@@ -318,6 +326,20 @@ export function toToolError(err: unknown): CallToolResult {
   // A per-org kill-switch (MOTIR-750) — the message names the switch, so an
   // agent reports "planning is paused for this organization" rather than retrying.
   if (err instanceof OrgFeatureDisabledError) return toolError(err.code, err.message);
+  // A release on a card update (MOTIR-13919): the refusal's data beside its sentence, the
+  // same fields that the REST door answers.
+  if (
+    err instanceof ProjectNotLiveError ||
+    err instanceof ReleaseNotFoundError ||
+    err instanceof ReleaseNotOpenError ||
+    err instanceof ReleaseCardDoneError ||
+    err instanceof ReleaseMoveUnconfirmedError
+  ) {
+    return {
+      ...toolError(err.code, err.message),
+      structuredContent: { code: err.code, ...releaseRefusalFields(err) },
+    };
+  }
   // 404-not-403: identical message whether the row is absent or cross-tenant.
   if (err instanceof WorkItemNotFoundError || err instanceof ProjectNotFoundError) {
     return toolError(err.code, err.message);

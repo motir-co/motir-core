@@ -18,8 +18,9 @@ import type { WorkItemDto } from '@/lib/dto/workItems';
 import type { WorkflowDto, WorkflowStatusDto } from '@/lib/dto/workflows';
 import type { McpContextResolver } from '../context';
 import { toToolError, toolError, toolOk } from '../toolResult';
+import { presentWrittenCard } from '../cardRelease';
 import { derived } from '../payloads/define';
-import { presentMcpWorkItem, workItemWritePayload } from '../payloads/workItems';
+import { workItemWritePayload } from '../payloads/workItems';
 import { normalizeIdentifier, projectKeyOf, workItemKeyField } from './workItemRef';
 
 // `transition_status` (Story 7.8 · Subtask 7.8.5) — move a work item to a target
@@ -173,7 +174,7 @@ export async function runTransitionStatus(
       return toolOk(
         `${item.identifier}: already past "implemented" — CI promoted it to "${fromStatus}" ` +
           'and its pull requests are still green, so this report changes nothing (no-op)',
-        derived(workItemWritePayload, presentMcpWorkItem(item)),
+        derived(workItemWritePayload, await presentWrittenCard(item, ctx)),
       );
     }
     const dto: WorkItemDto = await workItemsService.updateStatus(item.id, toKey, ctx, {
@@ -185,7 +186,7 @@ export async function runTransitionStatus(
         : `${fromStatus} → ${dto.status}`;
     return toolOk(
       `${dto.identifier}: ${moved}`,
-      derived(workItemWritePayload, presentMcpWorkItem(dto)),
+      derived(workItemWritePayload, await presentWrittenCard(dto, ctx)),
     );
   } catch (err) {
     // Enrich an illegal move with the legal targets so the agent self-corrects.

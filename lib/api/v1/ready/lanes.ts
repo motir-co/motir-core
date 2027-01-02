@@ -11,7 +11,7 @@ import {
 import {
   parseReadyContainerFilters,
   parseReadyFilters,
-  presentReadyContainer,
+  presentReadyContainerRow,
   presentReadyLaneItem,
 } from '@/lib/api/v1/ready/schema';
 import { InvalidReadyCursorError, InvalidReadyFilterError } from '@/lib/workItems/readyFilter';
@@ -122,7 +122,7 @@ export async function serveReadyContainerLane(ctx: Ctx): Promise<Response> {
     mapReadyError(err);
   }
   return NextResponse.json({
-    items: result.items.map(presentReadyContainer),
+    items: result.items.map(presentReadyContainerRow),
     nextCursor:
       result.nextCursor === null
         ? null

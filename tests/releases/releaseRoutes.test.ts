@@ -287,9 +287,14 @@ describe('the refusals', () => {
     expect(raised).toHaveLength(7);
     for (const err of raised) expect(releaseErrorResponse(err)?.status).toBeLessThan(500);
 
-    const nextOpenRelease = { id: 'r1', version: '1.0', releaseDate: '2999-01-01' };
+    const nextOpenRelease = {
+      id: 'r1',
+      version: '1.0',
+      releaseDate: '2999-01-01',
+      stage: 'planned',
+    } as const;
     const cards = [{ id: 'w1', key: 'ACME-1', title: 'Card' }];
-    const review = { movesToToDo: cards } as unknown as ReleaseCardsReviewDto;
+    const review = { movesToToDo: cards, parentsToToDo: [] } as unknown as ReleaseCardsReviewDto;
     for (const [err, carried] of [
       [new ReleaseNotOpenError(nextOpenRelease), { nextOpenRelease }],
       [new ReleaseCardDoneError(cards), { cards }],

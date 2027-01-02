@@ -5648,6 +5648,17 @@ export const MCP_TOOL_INPUT_SCHEMAS: Record<keyof typeof TOOL_PERMISSIONS, McpTo
         type: ['string', 'null'],
         description: 'Due date as an ISO-8601 string; null clears it.',
       },
+      releaseVersion: {
+        type: ['string', 'null'],
+        description:
+          "The release this item ships in, by the VERSION of one of the project's releases; null clears it. Its unfinished children come along. Saved together with the other fields, or nothing is saved.",
+      },
+      confirmToDoKeys: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          'The keys of the items you accept will move back to To Do and be run again: send the ones that RELEASE_MOVE_UNCONFIRMED named. Changes nothing by itself.',
+      },
     },
     required: ['key'],
     additionalProperties: false,

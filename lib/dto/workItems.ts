@@ -306,6 +306,9 @@ export interface WorkItemDto {
  * list query doesn't ship two `@db.Text` blobs per row.
  */
 export interface WorkItemSummaryDto {
+  /** The card's release, or null for none (MOTIR-13919). Absent when the read did not ask for
+   *  it, as for a card that is only named, and for a Visitor. */
+  release?: CardReleaseDto | null;
   id: string;
   parentId: string | null;
   kind: WorkItemKindDto;

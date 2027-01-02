@@ -603,7 +603,8 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
     // same question ("one item in full"), over the plan's tree.
     // Re-pinned for MOTIR-13711, summary UNCHANGED: each `dependencies` entry also
     // carries the far end's `type` and `executor` — row fields, not a new question.
-    descriptionFingerprint: '56c7429d4bed',
+    // Re-pinned for MOTIR-13919, summary UNCHANGED: each item carries its release.
+    descriptionFingerprint: 'e30c27fc4273',
   },
   get_design: {
     // Story MOTIR-5553 · MOTIR-5561.
@@ -636,7 +637,8 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
       'One ready LANE of a project, paginated — leaves (default, never a bug, each naming its container), runnable containers, or bugs — in the order the Ready view shows.',
     // Re-pinned for MOTIR-13711, summary UNCHANGED: each `dependencies` entry also
     // carries the far end's `type` and `executor` — row fields, not a new question.
-    descriptionFingerprint: '213e92f8b7a8',
+    // Re-pinned for MOTIR-13919, summary UNCHANGED: each row carries its release.
+    descriptionFingerprint: '6423f12644bf',
   },
   next_ready: {
     summary:
@@ -658,7 +660,8 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
       "Search a project's items with the same filter grammar the advanced filter builder writes.",
     // Re-pinned for MOTIR-13711, summary UNCHANGED: each `dependencies` entry also
     // carries the far end's `type` and `executor` — row fields, not a new question.
-    descriptionFingerprint: '86c016c05b27',
+    // Re-pinned for MOTIR-13919, summary UNCHANGED: each row carries its release.
+    descriptionFingerprint: 'dedaf581223c',
   },
   whoami: {
     summary:
@@ -1321,7 +1324,8 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
     // Re-pinned for MOTIR-9031, summary UNCHANGED: the description names the optional
     // `sections` input merged over the stored body; "any subset of an item's fields"
     // covers it, and the translated summaries keep matching their source.
-    descriptionFingerprint: '9dc87a265b74',
+    // Re-pinned for MOTIR-13919, summary UNCHANGED: the description names the `release` input; "any subset of an item's fields" covers it.
+    descriptionFingerprint: '74bedfe64070',
   },
   transition_status: {
     summary:

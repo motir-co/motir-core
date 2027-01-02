@@ -12,6 +12,8 @@ import {
 } from '@/lib/api/v1/workItems/schema';
 import { readChildDependencyEdges } from '@/lib/api/v1/workItems/childEdges';
 import { commentsService } from '@/lib/services/commentsService';
+import { presentReleaseChange } from '@/lib/releases/publicRelease';
+import { workItemReleaseService } from '@/lib/services/workItemReleaseService';
 import { workItemsService } from '@/lib/services/workItemsService';
 
 // GET /api/v1/work-items/{key} (Story 11.2 · Subtask 11.2.2 — MOTIR-2040) — the
@@ -103,46 +105,56 @@ export const PATCH = withV1Route<{ key: string }>({ permission: 'work_item:edit'
                 ).id,
         };
 
-  await workItemsService.updateWorkItem(
-    target.id,
-    {
-      ...pickSupplied(body, [
-        'kind',
-        'title',
-        'descriptionMd',
-        'explanationMd',
-        // Metadata about the text fields above (MOTIR-8098): the service re-records
-        // only the fields this PATCH edits, so a language alone changes nothing.
-        'language',
-        'languages',
-        'priority',
-        'type',
-        'executor',
-        'difficulty',
-        'obsolescence',
-        'obsolescenceNoteMd',
-        'storyPoints',
-        'estimateMinutes',
-        'targetRepo',
-        'targetRepos',
-        'targetRepositories',
-        'assigneeId',
-        'dueDate',
-      ]),
-      ...parentPatch,
-      // The sections input (MOTIR-9031): the service merges it over the stored body,
-      // checks it for the item's kind × type after this PATCH, and renders it.
-      ...(body.sections === undefined
-        ? {}
-        : { sections: body.sections as NonNullable<UpdateWorkItemInput['sections']> }),
-      // `folderId` files the item (a string) or unfiles it (`null`); absent leaves
-      // the placement alone. Beside `parentKey` the service raises
-      // `PLACEMENT_CONFLICT` (422) before the row lock (MOTIR-5412).
-      ...(body.folderId === undefined ? {} : { folderId: body.folderId }),
-    },
-    ctx.service,
-    ...(expected ? [{ expectedUpdatedAt: expected }] : []),
-  );
+  const patch: UpdateWorkItemInput = {
+    ...pickSupplied(body, [
+      'kind',
+      'title',
+      'descriptionMd',
+      'explanationMd',
+      // Metadata about the text fields above (MOTIR-8098): the service re-records
+      // only the fields this PATCH edits, so a language alone changes nothing.
+      'language',
+      'languages',
+      'priority',
+      'type',
+      'executor',
+      'difficulty',
+      'obsolescence',
+      'obsolescenceNoteMd',
+      'storyPoints',
+      'estimateMinutes',
+      'targetRepo',
+      'targetRepos',
+      'targetRepositories',
+      'assigneeId',
+      'dueDate',
+    ]),
+    ...parentPatch,
+    // The sections input (MOTIR-9031): the service merges it over the stored body,
+    // checks it for the item's kind × type after this PATCH, and renders it.
+    ...(body.sections === undefined
+      ? {}
+      : { sections: body.sections as NonNullable<UpdateWorkItemInput['sections']> }),
+    // `folderId` files the item (a string) or unfiles it (`null`); absent leaves
+    // the placement alone. Beside `parentKey` the service raises
+    // `PLACEMENT_CONFLICT` (422) before the row lock (MOTIR-5412).
+    ...(body.folderId === undefined ? {} : { folderId: body.folderId }),
+  };
+  const guard = expected ? { expectedUpdatedAt: expected } : {};
+  // `releaseVersion` is saved in the same save as the fields above, or nothing is
+  // (MOTIR-13919). `confirmToDoKeys` without it changes nothing.
+  const released =
+    body.releaseVersion === undefined
+      ? null
+      : await workItemReleaseService.updateCard({
+          workItemId: target.id,
+          releaseVersion: body.releaseVersion,
+          confirmToDoKeys: body.confirmToDoKeys ?? [],
+          patch,
+          ...guard,
+          ctx: ctx.service,
+        });
+  if (!released) await workItemsService.updateWorkItem(target.id, patch, ctx.service, guard);
 
   const detail = await workItemsService.getIssueDetail(projectId, identifier, ctx.service);
   const counts = await commentsService.getCommentCountsForItems([detail.item.id], ctx.service);
@@ -150,15 +162,16 @@ export const PATCH = withV1Route<{ key: string }>({ permission: 'work_item:edit'
   const childEdges = await readChildDependencyEdges(detail, ctx.service);
   const deliveries = await workItemsService.listDeliverySet(detail.item.id, ctx.service);
   const folderPath = await workItemsService.getFolderPath(detail.folderId, ctx.service);
-  return NextResponse.json(
-    presentWorkItemDetail(
+  return NextResponse.json({
+    ...presentWorkItemDetail(
       detail,
       commentCountFor(counts, detail.item.id),
       childEdges,
       deliveries,
       folderPath,
     ),
-  );
+    ...(released ? { releaseChange: presentReleaseChange(released.change) } : {}),
+  });
 });
 
 /**

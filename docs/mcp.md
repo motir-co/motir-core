@@ -3188,6 +3188,8 @@ the UI; the same Story-6.4 edit gate gates the call.
 | `targetRepositories` | string[]                                           | no       | Replace the set as REFERENCES — the project's repository row ids, ORDERED; `[]` clears it. Mutually exclusive with BOTH fields above.                                                                                                                            |
 | `assigneeId`         | string \| null                                     | no       | Assignee user id (must be a workspace member); `null` unassigns.                                                                                                                                                                                                 |
 | `dueDate`            | string (ISO-8601) \| null                          | no       | Due date; `null` clears it.                                                                                                                                                                                                                                      |
+| `releaseVersion`     | string \| null                                     | no       | The [release](#a-work-items-release) the item ships in, by the version of one of the project's releases; `null` clears it. Saved together with the other fields, or nothing is.                                                                                  |
+| `confirmToDoKeys`    | string[]                                           | no       | The keys of the items you accept will move back to To Do and be run again: the ones `RELEASE_MOVE_UNCONFIRMED` named. Changes nothing by itself.                                                                                                                 |
 
 **Output** — `structuredContent`: the updated `WorkItemDto`. A non-member
 assignee, a `type`/`executor` on a non-leaf, a `difficulty` on a non-leaf
@@ -3203,6 +3205,52 @@ done category (`OBSOLESCENCE_REQUIRES_FINISHED`), or a parent that carries a mar
 
 `change_kind` needs no obsolescence rule: the mark has no kind constraint, so a
 marked card is reclassified exactly like an unmarked one.
+
+##### A work item's release
+
+Every work item that is read by itself or listed carries `release`: the release it is in, as
+`{ "version": "2.1", "releaseDate": "2027-03-01", "stage": "planned" }`, or `null`. So do the
+children of `get_work_item`, and every row of `search_work_items`, `list_ready` and the other
+ready tools. A work item that is only named (an ancestor, a link, a blocker, a `skeleton` row)
+carries none. In a project that is not live it is always `null`.
+
+`releaseVersion` puts the item into a release, moves it from another one, or with `null` clears
+it. Its unfinished children, at every level, come along; children that are done are skipped.
+Left out, nothing about the release changes. Sent with other fields, everything is saved
+together or nothing is.
+
+Work that has started (a status such as In Progress, Implemented or In Review) goes back to To
+Do when its item gets a release, and **has to be run again**. A write that would do that is
+refused with `RELEASE_MOVE_UNCONFIRMED`, which names those items. Send the same write again with
+their keys in `confirmToDoKeys`. The parents that follow are named too, and their keys are not
+needed. If another item would by then move as well, the write is refused again and names it.
+
+The answer to a write that carried `releaseVersion` adds `releaseChange`. Each list is always
+there, and each entry has a `key` and a `title`:
+
+| List            | The items that                                                           |
+| --------------- | ------------------------------------------------------------------------ |
+| `added`         | got the release, children included                                       |
+| `skippedDone`   | were left out because they are done                                      |
+| `leaving`       | left another release, each with that `release`. They are in `added` too  |
+| `keepsStatus`   | are at Planning or To plan and keep that status. They are in `added` too |
+| `movesToToDo`   | went back to To Do. They are in `added` too                              |
+| `parentsToToDo` | are parents that follow them to To Do                                    |
+| `unchanged`     | already were as asked                                                    |
+| `cleared`       | left their release for none                                              |
+
+A refused release saves nothing, and carries its data as fields beside the text. The v1 API
+(`PATCH /api/v1/work-items/{key}`, same two fields) answers the same codes and fields:
+
+| Code                       | REST | Means                                                        | Carries           |
+| -------------------------- | ---- | ------------------------------------------------------------ | ----------------- |
+| `RELEASE_MOVE_UNCONFIRMED` | 409  | started work would go back to To Do and is not all confirmed | `releaseChange`   |
+| `RELEASE_NOT_OPEN`         | 409  | the release is released, or its date has passed              | `nextOpenRelease` |
+| `RELEASE_CARD_DONE`        | 409  | the item is done; its release can only be cleared            | `card`            |
+| `RELEASE_NOT_FOUND`        | 404  | no release of the item's project has that version            |                   |
+| `PROJECT_NOT_LIVE`         | 404  | the project is a developing one, which has no releases       |                   |
+
+`nextOpenRelease` is `{ version, releaseDate, stage }`, or `null` when no release is open.
 
 #### `change_kind`
 

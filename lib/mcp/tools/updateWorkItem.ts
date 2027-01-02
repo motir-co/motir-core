@@ -9,6 +9,12 @@ import {
   WorkItemType,
 } from '@/generated/prisma/client';
 import { projectsService } from '@/lib/services/projectsService';
+import {
+  presentReleaseChange,
+  type PublicReleaseCard,
+  type PublicReleaseChange,
+} from '@/lib/releases/publicRelease';
+import { workItemReleaseService } from '@/lib/services/workItemReleaseService';
 import { workItemsService } from '@/lib/services/workItemsService';
 import type { Locale } from '@/lib/i18n/locales';
 import type { WorkItemLanguageField } from '@/lib/dto/workItems';
@@ -29,8 +35,9 @@ import {
   workItemSectionsInputSchema,
 } from '../sectionsInput';
 import { obsolescenceNoteWriteField, obsolescenceWriteField } from '../obsolescence';
+import { CARD_RELEASE_DESCRIPTION, presentWrittenCard } from '../cardRelease';
 import { derived } from '../payloads/define';
-import { presentMcpWorkItem, workItemWritePayload } from '../payloads/workItems';
+import { workItemUpdatePayload, workItemWritePayload } from '../payloads/workItems';
 import { normalizeIdentifier, projectKeyOf, workItemKeyField } from './workItemRef';
 
 // `update_work_item` (Story 7.8 · Subtask 7.8.14; `storyPoints` added 7.8.21) —
@@ -164,6 +171,22 @@ const inputSchema = {
     .nullable()
     .optional()
     .describe('Due date as an ISO-8601 string; null clears it.'),
+  releaseVersion: z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      "The release this item ships in, by the VERSION of one of the project's releases; null " +
+        'clears it. Its unfinished children come along. Saved together with the other fields, or ' +
+        'nothing is saved.',
+    ),
+  confirmToDoKeys: z
+    .array(z.string())
+    .optional()
+    .describe(
+      'The keys of the items you accept will move back to To Do and be run again: send the ones ' +
+        'that RELEASE_MOVE_UNCONFIRMED named. Changes nothing by itself.',
+    ),
 };
 
 interface UpdateWorkItemArgs {
@@ -187,6 +210,8 @@ interface UpdateWorkItemArgs {
   targetRepositories?: string[];
   assigneeId?: string | null;
   dueDate?: string | null;
+  releaseVersion?: string | null;
+  confirmToDoKeys?: string[];
 }
 
 /** Build the partial patch from only the args the caller actually supplied. */
@@ -229,6 +254,26 @@ function summarize(dto: WorkItemDto, patchedKeys: string[]): string {
   ].join('\n');
 }
 
+/** What the release change did, for a caller that reads only the text. */
+function releaseLines(change: PublicReleaseChange): string[] {
+  const keys = (cards: PublicReleaseCard[]) => cards.map((card) => card.key).join(', ');
+  const line = (what: string, cards: PublicReleaseCard[]) =>
+    cards.length > 0 ? [`${what}: ${keys(cards)}`] : [];
+  return [
+    `Release: ${change.added.length} added, ${change.cleared.length} cleared`,
+    ...line('Skipped, because they are done', change.skippedDone),
+    ...line('Moved to To Do, to be run again', change.movesToToDo),
+    ...line('Parents following to To Do', change.parentsToToDo),
+    ...(change.leaving.length > 0
+      ? [
+          `Left another release: ${change.leaving
+            .map(({ key, release }) => `${key} (${release.version})`)
+            .join(', ')}`,
+        ]
+      : []),
+  ];
+}
+
 /**
  * The stable code carried by the empty-patch refusal.
  *
@@ -259,6 +304,7 @@ export async function runUpdateWorkItem(
     // Counted BEFORE the language keys join: a language re-labels nothing on
     // its own, so `{ key, language }` is still an empty patch (MOTIR-8098).
     const patchedKeys = Object.keys(patch);
+    if (args.releaseVersion !== undefined) patchedKeys.push('release');
     if (patchedKeys.length === 0) {
       return toolError(
         NO_FIELDS_TO_PATCH_CODE,
@@ -266,21 +312,32 @@ export async function runUpdateWorkItem(
           'Name at least one of: title, descriptionMd, sections, explanationMd, priority, type, ' +
           'executor, difficulty, obsolescence, obsolescenceNoteMd, estimateMinutes, ' +
           'storyPoints, targetRepo, targetRepos, ' +
-          'targetRepositories, assigneeId, dueDate. (Use transition_status for the ' +
+          'targetRepositories, assigneeId, dueDate, releaseVersion. (Use transition_status for the ' +
           'workflow status.)',
       );
     }
     const identifier = normalizeIdentifier(args.key);
     const project = await projectsService.getByKey(projectKeyOf(identifier), ctx);
     const item = await workItemsService.getWorkItemByIdentifier(project.id, identifier, ctx);
-    const dto = await workItemsService.updateWorkItem(
-      item.id,
-      { ...patch, ...languageArgs(args) },
+    const fields = { ...patch, ...languageArgs(args) };
+    if (args.releaseVersion === undefined) {
+      const dto = await workItemsService.updateWorkItem(item.id, fields, ctx);
+      return toolOk(
+        summarize(dto, patchedKeys),
+        derived(workItemWritePayload, await presentWrittenCard(dto, ctx)),
+      );
+    }
+    const { card, change } = await workItemReleaseService.updateCard({
+      workItemId: item.id,
+      releaseVersion: args.releaseVersion,
+      confirmToDoKeys: args.confirmToDoKeys ?? [],
+      patch: fields,
       ctx,
-    );
+    });
+    const releaseChange = presentReleaseChange(change);
     return toolOk(
-      summarize(dto, patchedKeys),
-      derived(workItemWritePayload, presentMcpWorkItem(dto)),
+      [summarize(card, patchedKeys), ...releaseLines(releaseChange)].join('\n'),
+      derived(workItemUpdatePayload, { ...(await presentWrittenCard(card, ctx)), releaseChange }),
     );
   } catch (err) {
     return toToolError(err);
@@ -298,7 +355,7 @@ export function registerUpdateWorkItem(
       description:
         'Edit a work item (by identifier, e.g. "ACME-7"): patch any subset of title, ' +
         'description, explanation, priority, type, executor, difficulty, obsolescence mark ' +
-        'and its note, estimate, story points, target repo, assignee, or due date. Use ' +
+        'and its note, estimate, story points, target repo, assignee, due date, or release. Use ' +
         'transition_status for the workflow status. The obsolescence mark (`outdated` · ' +
         '`deprecated`) and `obsolescenceNoteMd` may be set on ANY kind, and `null` clears ' +
         'either; a value outside the enum is refused with INVALID_OBSOLESCENCE. A MARK is a ' +
@@ -313,7 +370,19 @@ export function registerUpdateWorkItem(
         '(SECTIONS_AND_DESCRIPTION_CONFLICT) and a plain `descriptionMd` is stored as sent. ' +
         '`language` (or per-field `languages`) names the language of the text written; an ' +
         "edited field with none records the organisation's content language, and a language " +
-        'alone changes nothing (NO_FIELDS_TO_PATCH).',
+        'alone changes nothing (NO_FIELDS_TO_PATCH). ' +
+        'RELEASE: `releaseVersion` puts the item and its unfinished children into a release of its ' +
+        'project, by version, moves them from another one, or with null clears it; left out, ' +
+        'nothing changes. All fields are saved together or none is. Started work goes back to To ' +
+        'Do and has to be run again, so a write that would do that is refused with ' +
+        'RELEASE_MOVE_UNCONFIRMED, which names those items and the parents that follow (`releaseChange`): send the ' +
+        'same write again with their keys in `confirmToDoKeys`. Also refused: RELEASE_NOT_OPEN ' +
+        '(released, or its date has passed; `nextOpenRelease` says which one is open, or null), ' +
+        'RELEASE_CARD_DONE (a done item joins no release; `card`), RELEASE_NOT_FOUND (no such ' +
+        'version in this project) and PROJECT_NOT_LIVE (a developing project has no releases). ' +
+        'The answer then carries `releaseChange`: `added`, `skippedDone`, `leaving`, `keepsStatus`, ' +
+        '`movesToToDo`, `parentsToToDo`, `unchanged`, `cleared`. ' +
+        CARD_RELEASE_DESCRIPTION,
       inputSchema,
     },
     async (args, extra) => runUpdateWorkItem(args, resolveContext(extra)),

@@ -7,6 +7,7 @@ import {
   obsolescenceSchema,
   presentAttachment,
   presentComment,
+  releaseChangeSchema,
   workItemChildSchema,
   workItemKeySchema,
   workItemRefSchema,
@@ -14,10 +15,13 @@ import {
 } from '@/lib/api/v1/workItems/schema';
 import {
   presentReadyContainer,
+  readyContainerRowSchema,
   readyContainerSchema,
   readyItemSchema,
 } from '@/lib/api/v1/ready/schema';
 import { presentWorkItemClaim, workItemClaimSchema } from '@/lib/api/v1/workLoop/schema';
+import type { CardReleaseDto } from '@/lib/dto/releases';
+import { presentCardRelease, type PublicReleaseChange } from '@/lib/releases/publicRelease';
 import type { WorkItemClaimDto } from '@/lib/dto/claim';
 import type {
   WorkItemDependencyEdgesDto,
@@ -348,6 +352,7 @@ export function presentMcpWorkItemChild(
     parentId: child.parentId,
     position: child.position,
     archivedAt: child.archivedAt,
+    release: presentCardRelease(child.release),
     obsolescence: child.obsolescence,
     obsolescenceNoteMd: child.obsolescenceNoteMd,
   };
@@ -449,7 +454,7 @@ export const mcpWorkItemSchema = workItemSummarySchema
 export type McpWorkItem = z.infer<typeof mcpWorkItemSchema>;
 
 /** Map a `WorkItemDto` to the write-confirmation shape — field by field. */
-export function presentMcpWorkItem(dto: WorkItemDto): McpWorkItem {
+export function presentMcpWorkItem(dto: WorkItemDto, release: CardReleaseDto | null): McpWorkItem {
   return {
     // the shared half
     key: dto.identifier,
@@ -469,6 +474,7 @@ export function presentMcpWorkItem(dto: WorkItemDto): McpWorkItem {
     // v1 row this payload derives from; MOTIR-6582 documents it on every door.
     obsolescence: dto.obsolescence,
     obsolescenceNoteMd: dto.obsolescenceNoteMd,
+    release: presentCardRelease(release),
     // the MCP widening
     id: dto.id,
     projectId: dto.projectId,
@@ -539,6 +545,16 @@ export const workItemWritePayload = definePayload({
   probes: [],
 });
 
+/** `update_work_item`'s answer to a write that carried a release (MOTIR-13919). */
+export const workItemUpdatePayload = definePayload({
+  schema: mcpWorkItemSchema.extend({
+    releaseChange: releaseChangeSchema,
+  }) as unknown as z.ZodType<
+    McpWorkItem & { releaseChange: PublicReleaseChange } & Record<string, unknown>
+  >,
+  probes: [],
+});
+
 /**
  * A SEARCH row.
  *
@@ -559,6 +575,7 @@ export type McpWorkItemRow = z.infer<typeof mcpWorkItemRowSchema>;
 
 /** Map one list row + its transport attachments to the search row. */
 export function presentMcpWorkItemRow(
+  // Every row of the list read carries its release (MOTIR-13913).
   item: WorkItemListItemDto,
   edges: WorkItemDependencyEdgesDto | undefined,
   commentCount: number,
@@ -578,6 +595,7 @@ export function presentMcpWorkItemRow(
     updatedAt: item.updatedAt,
     obsolescence: item.obsolescence,
     obsolescenceNoteMd: item.obsolescenceNoteMd,
+    release: presentCardRelease(item.release),
     dependencies: edges ?? { blockedBy: [], blocks: [] },
     id: item.id,
     numericKey: item.key,
@@ -634,7 +652,7 @@ export type McpReadyRow = z.infer<typeof mcpReadyRowSchema>;
  * A CONTAINERS-lane row (MOTIR-6833): the v1 `ReadyContainer`, widened with the
  * id an agent passes back in `excludeIds` and the parent-run command.
  */
-export const mcpReadyContainerSchema = readyContainerSchema.extend({
+export const mcpReadyContainerSchema = readyContainerRowSchema.extend({
   id: z.string(),
   runCommand: z.string(),
 });
@@ -651,6 +669,7 @@ export function presentMcpReadyContainer(row: ReadyContainerDto): McpReadyContai
     assignee: row.assignee === null ? null : { id: row.assignee.id, name: row.assignee.name },
     readyLeafCount: row.readyLeafCount,
     childCount: row.childCount,
+    release: presentCardRelease(row.release),
     id: row.id,
     runCommand: `motir run ${row.key}`,
   };
@@ -684,6 +703,7 @@ function readyRowFields(
     type: item.type,
     executor: item.executor,
     difficulty: item.difficulty,
+    release: presentCardRelease(item.release),
     // Derived from the v1 ready row (MOTIR-6581), as every field here is.
     obsolescence: item.obsolescence,
     obsolescenceNoteMd: item.obsolescenceNoteMd,
@@ -757,7 +777,7 @@ export const listReadyPayload = definePayload({
   >,
   probes: [
     { resource: 'ReadyLaneItem', select: (p) => (p.lane === 'container' ? [] : p.items) },
-    { resource: 'ReadyContainer', select: (p) => (p.lane === 'container' ? p.items : []) },
+    { resource: 'ReadyContainerRow', select: (p) => (p.lane === 'container' ? p.items : []) },
   ],
 });
 

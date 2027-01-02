@@ -468,7 +468,7 @@ describe('5 — CONTRACT TOTALITY: three consumers, one card, one test', () => {
     const dto = toWorkItemDto(row, rows);
     const detail = await workItemsService.getIssueDetail(fx.project.id, item.identifier, fx.ctx);
     const publicBody = workItemDetailSchema.parse(presentWorkItemDetail(detail, 0, {}, []));
-    const mcp = presentMcpWorkItem(dto);
+    const mcp = presentMcpWorkItem(dto, null);
 
     // The ORDER is the set's, not the rows' creation order — `api` was pinned
     // first here, so it is element 0 and the dispatch target.

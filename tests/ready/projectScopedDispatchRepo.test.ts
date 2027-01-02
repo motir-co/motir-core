@@ -605,6 +605,8 @@ describe('contract discipline — additive only', () => {
         'obsolescenceNoteMd',
         'parentKey',
         'priority',
+        // The card's release (MOTIR-13919) rides the ready ROW as well.
+        'release',
         'runCommand',
         'sessionBranch',
         'status',

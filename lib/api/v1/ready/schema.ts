@@ -1,12 +1,14 @@
 import { z } from 'zod/v4';
 import { InvalidRequestError } from '@/lib/api/v1/errors';
 import {
+  cardReleaseSchema,
   actorRefSchema,
   dependencyEdgesSchema,
   obsolescenceSchema,
   presentDependencyEdges,
   workItemKeySchema,
 } from '@/lib/api/v1/workItems/schema';
+import { presentCardRelease } from '@/lib/releases/publicRelease';
 import type { ReadyContainerDto, ReadyItemDto } from '@/lib/dto/ready';
 import { WORK_ITEM_DIFFICULTIES } from '@/lib/issues/difficulty';
 import type {
@@ -148,6 +150,8 @@ export const readyItemSchema = z.object({
   obsolescence: obsolescenceSchema.nullable(),
   /** Why the card is marked, in Markdown; `null` when there is no note. */
   obsolescenceNoteMd: z.string().nullable(),
+  /** The release the card is in, or `null` (MOTIR-13919). */
+  release: cardReleaseSchema.nullable(),
   /**
    * The assignee's id — KEPT alongside `assignee` rather than replaced by it.
    *
@@ -195,6 +199,7 @@ export function presentReadyItem(
     difficulty: item.difficulty,
     obsolescence: item.obsolescence,
     obsolescenceNoteMd: item.obsolescenceNoteMd,
+    release: presentCardRelease(item.release),
     assigneeId: item.assignee?.id ?? null,
     // From the SAME `item.assignee` the id comes from — the service already
     // read it, so this is a mapper widening and not a second query. `avatarUrl`
@@ -427,6 +432,13 @@ export const readyContainerSchema = z.object({
 });
 export type V1ReadyContainer = z.infer<typeof readyContainerSchema>;
 
+/** A CONTAINERS-lane row: the container with its release. The same container on a row of
+ *  another lane is only named there, so it carries none (MOTIR-13919). */
+export const readyContainerRowSchema = readyContainerSchema.extend({
+  release: cardReleaseSchema.nullable(),
+});
+export type V1ReadyContainerRow = z.infer<typeof readyContainerRowSchema>;
+
 /**
  * A LANE row: the ready row plus the runnable container it groups under, or
  * `null` when it stands alone. On a row, `readyLeafCount` counts the group's
@@ -461,6 +473,10 @@ export function presentReadyContainer(row: ReadyContainerDto): V1ReadyContainer 
     readyLeafCount: row.readyLeafCount,
     childCount: row.childCount,
   };
+}
+
+export function presentReadyContainerRow(row: ReadyContainerDto): V1ReadyContainerRow {
+  return { ...presentReadyContainer(row), release: presentCardRelease(row.release) };
 }
 
 /**

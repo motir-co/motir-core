@@ -43,6 +43,7 @@ const release = (over: Partial<ProjectReleaseDto> = {}): ProjectReleaseDto => ({
   releaseDate: '2027-02-01',
   description: 'Export to PDF\nDark theme',
   stage: 'planned',
+  open: over.stage !== 'released',
   ...over,
 });
 const OUT = release({ id: 'r0', version: '1.3.0', stage: 'released', description: null });

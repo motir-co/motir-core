@@ -217,7 +217,7 @@ describe('editing and deleting', () => {
     const before = await stored();
     for (const id of ['nope', inSibling.id, elsewhere.id]) {
       const { edit, delete: remove } = everyOperation(p.at, id);
-      const refusal = { code: 'RELEASE_NOT_FOUND', releaseId: id };
+      const refusal = { code: 'RELEASE_NOT_FOUND', release: id };
       await expect(edit()).rejects.toMatchObject(refusal);
       await expect(remove()).rejects.toMatchObject(refusal);
     }

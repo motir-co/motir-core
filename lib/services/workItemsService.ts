@@ -128,6 +128,7 @@ import {
   withSystemContext,
   withWorkspaceContext,
   withWorkspaceServiceContext,
+  type TransactionBudget,
 } from '@/lib/workspaces/context';
 import { readMembership } from '@/lib/workspaces/membershipGate';
 import { isMotirSystemUser } from '@/lib/ai/systemPrincipal';
@@ -923,7 +924,7 @@ type DiffCell = { from: unknown; to: unknown };
  * `diff: {}` with a "1.4.6's to finalize" note); finalized here. `dueDate` is
  * serialized to ISO (matching the update path); enums/scalars pass through.
  */
-function buildCreatedDiff(row: WorkItem): Record<string, DiffCell> {
+function buildCreatedDiff(row: WorkItem, start: StartingRelease | null): Record<string, DiffCell> {
   const diff: Record<string, DiffCell> = {};
   const set = (k: string, v: unknown): void => {
     if (v !== null && v !== undefined) diff[k] = { from: null, to: v };
@@ -2100,6 +2101,52 @@ function resolveSectionsWrite(args: {
   );
 }
 
+/**
+ * Another change of the card that is saved in the edit's own save, and before the fields
+ * (MOTIR-13919): its release, whose locks come before the card's.
+ */
+export interface SavedWithTheEdit {
+  budget: TransactionBudget;
+  run: (
+    card: { projectId: string; projectKey: string },
+    /** Locks the card and refuses an edit made from an out-of-date read. Call it once the
+     *  other locks are held and before anything is written. */
+    assertStillAsRead: () => Promise<void>,
+    tx: Prisma.TransactionClient,
+  ) => Promise<void>;
+}
+
+function assertStillAsRead(card: { updatedAt: Date }, expectedUpdatedAt: string | undefined): void {
+  if (expectedUpdatedAt !== undefined && card.updatedAt.toISOString() !== expectedUpdatedAt) {
+    throw new StaleWorkItemError();
+  }
+}
+
+/** Gate the edit first: whoever may not make it is told nothing about the other change. */
+async function saveBeforeTheEdit(
+  id: string,
+  saveFirst: SavedWithTheEdit,
+  expectedUpdatedAt: string | undefined,
+  ctx: ServiceContext,
+  tx: Prisma.TransactionClient,
+): Promise<void> {
+  const card = await workItemRepository.findById(id, tx);
+  if (!card) throw new WorkItemNotFoundError(id);
+  await projectAccessService.assertCanEdit(card.projectId, ctx, tx);
+  const project = await projectRepository.findById(card.projectId, tx);
+  if (!project) throw new ProjectNotFoundError(card.projectId);
+  await saveFirst.run(
+    { projectId: card.projectId, projectKey: project.identifier },
+    async () => {
+      const locked = await workItemRepository.lockForEdit(id, tx);
+      const now = locked && (await workItemRepository.findById(id, tx));
+      if (!now) throw new WorkItemNotFoundError(id);
+      assertStillAsRead(now, expectedUpdatedAt);
+    },
+    tx,
+  );
+}
+
 export const workItemsService = {
   /**
    * Create a work item: allocate the per-project key + insert the row + emit
@@ -2812,7 +2859,7 @@ export const workItemsService = {
     id: string,
     patch: UpdateWorkItemInput,
     ctx: ServiceContext,
-    opts: { expectedUpdatedAt?: string } = {},
+    opts: { expectedUpdatedAt?: string; saveFirst?: SavedWithTheEdit } = {},
   ): Promise<WorkItemDto> {
     const PATCH_KEYS: readonly (keyof UpdateWorkItemInput)[] = [
       'parentId',
@@ -2839,7 +2886,7 @@ export const workItemsService = {
     ];
     assertWorkItemLanguages(patch);
     const anyFieldProvided = PATCH_KEYS.some((k) => patch[k] !== undefined);
-    if (!anyFieldProvided) {
+    if (!anyFieldProvided && !opts.saveFirst) {
       const current = await readWorkItem(id, ctx);
       if (!current) throw new WorkItemNotFoundError(id);
       // Even the empty-patch no-op is an edit entry point — gate it (6.4.3) so a
@@ -2946,560 +2993,567 @@ export const workItemsService = {
       }
     }
 
-    const result = await withWorkspaceContext(ctx, async (tx) => {
-      // Set where the references are rewritten below; read by the post-commit
-      // repository-set completion re-check (MOTIR-9235).
-      let repoRefsChanged = false;
-      // `lockForEdit`, not `lockById` (MOTIR-13136): FOR NO KEY UPDATE still queues a
-      // second edit of THIS row but does not block the foreign-key check of a link
-      // another save inserts onto it, which is what deadlocked two saves whose texts
-      // mention each other.
-      const locked = await workItemRepository.lockForEdit(id, tx);
-      if (!locked) throw new WorkItemNotFoundError(id);
-      const current = await workItemRepository.findById(id, tx);
-      if (!current) throw new WorkItemNotFoundError(id);
+    const result = await withWorkspaceContext(
+      ctx,
+      async (tx) => {
+        if (opts.saveFirst)
+          await saveBeforeTheEdit(id, opts.saveFirst, opts.expectedUpdatedAt, ctx, tx);
+        // Set where the references are rewritten below; read by the post-commit
+        // repository-set completion re-check (MOTIR-9235).
+        let repoRefsChanged = false;
+        // `lockForEdit`, not `lockById` (MOTIR-13136): FOR NO KEY UPDATE still queues a
+        // second edit of THIS row but does not block the foreign-key check of a link
+        // another save inserts onto it, which is what deadlocked two saves whose texts
+        // mention each other.
+        const locked = await workItemRepository.lockForEdit(id, tx);
+        if (!locked) throw new WorkItemNotFoundError(id);
+        const current = await workItemRepository.findById(id, tx);
+        if (!current) throw new WorkItemNotFoundError(id);
 
-      // Project access gate (6.4.3): the actor must be allowed to edit this
-      // item's project. Inside the tx so the gate reads share the lock's
-      // snapshot + the RLS workspace context.
-      await projectAccessService.assertCanEdit(current.projectId, ctx, tx);
+        // Project access gate (6.4.3): the actor must be allowed to edit this
+        // item's project. Inside the tx so the gate reads share the lock's
+        // snapshot + the RLS workspace context.
+        await projectAccessService.assertCanEdit(current.projectId, ctx, tx);
 
-      // Optimistic concurrency (2.3.6): the edit form submits the `updatedAt`
-      // it read at render; if the row moved since (someone else edited), reject
-      // with a 409 the UI turns into a "refresh and retry" banner. Checked
-      // under the FOR UPDATE lock so the compare-then-write is race-free.
-      if (
-        opts.expectedUpdatedAt !== undefined &&
-        current.updatedAt.toISOString() !== opts.expectedUpdatedAt
-      ) {
-        throw new StaleWorkItemError();
-      }
+        // Optimistic concurrency (2.3.6): the edit form submits the `updatedAt`
+        // it read at render; if the row moved since (someone else edited), reject
+        // with a 409 the UI turns into a "refresh and retry" banner. Checked
+        // under the FOR UPDATE lock so the compare-then-write is race-free.
+        // `saveFirst` checked it under the same lock, before its own write moved the row.
+        if (!opts.saveFirst) assertStillAsRead(current, opts.expectedUpdatedAt);
 
-      // Normalize bare work-item refs in any EDITED body to canonical link
-      // tokens (bug MOTIR-1440) BEFORE diffing — so the stored body chips
-      // (5.8.6) instead of staying plain text, AND a re-save of an
-      // already-canonical body stays a no-op (the normalize is idempotent).
-      // Runs only when a body field is supplied; a field absent from the patch
-      // stays `undefined`, preserving the "was it supplied?" guards below.
-      //
-      // Sections (Story MOTIR-9023 · MOTIR-9031): a patch carrying `sections` is
-      // rendered HERE, under the lock, against the stored body and the card's
-      // FINAL kind × type (the patched one when this write changes it). The check
-      // and the render both finish before any write, so a refused write changes
-      // nothing. The rendered text then flows through the same normalize / diff
-      // path as a typed body. No `sections` → `patch.descriptionMd` as sent.
-      const writtenDescriptionMd: string | null | undefined =
-        patch.sections !== undefined
-          ? resolveSectionsWrite({
-              kind: patch.kind !== undefined ? patch.kind : current.kind,
-              type: patch.type !== undefined ? patch.type : current.type,
-              // The executor the row will carry once this patch lands — the same
-              // seed-if-absent rule the type/executor block below writes.
-              executor: resolveExecutor(
-                patch.type !== undefined ? patch.type : current.type,
-                patch.executor,
-                current.executor,
-              ),
-              sections: patch.sections,
-              descriptionMd: patch.descriptionMd,
-              currentBody: current.descriptionMd,
-            })
-          : patch.descriptionMd;
-      let normalizedDescriptionMd: string | null | undefined = writtenDescriptionMd;
-      let normalizedExplanationMd: string | null | undefined = patch.explanationMd;
-      if (writtenDescriptionMd !== undefined || patch.explanationMd !== undefined) {
-        const refProject = await projectRepository.findById(current.projectId, tx);
-        /* istanbul ignore else -- the project always resolves (it was read to gate
+        // Normalize bare work-item refs in any EDITED body to canonical link
+        // tokens (bug MOTIR-1440) BEFORE diffing — so the stored body chips
+        // (5.8.6) instead of staying plain text, AND a re-save of an
+        // already-canonical body stays a no-op (the normalize is idempotent).
+        // Runs only when a body field is supplied; a field absent from the patch
+        // stays `undefined`, preserving the "was it supplied?" guards below.
+        //
+        // Sections (Story MOTIR-9023 · MOTIR-9031): a patch carrying `sections` is
+        // rendered HERE, under the lock, against the stored body and the card's
+        // FINAL kind × type (the patched one when this write changes it). The check
+        // and the render both finish before any write, so a refused write changes
+        // nothing. The rendered text then flows through the same normalize / diff
+        // path as a typed body. No `sections` → `patch.descriptionMd` as sent.
+        const writtenDescriptionMd: string | null | undefined =
+          patch.sections !== undefined
+            ? resolveSectionsWrite({
+                kind: patch.kind !== undefined ? patch.kind : current.kind,
+                type: patch.type !== undefined ? patch.type : current.type,
+                // The executor the row will carry once this patch lands — the same
+                // seed-if-absent rule the type/executor block below writes.
+                executor: resolveExecutor(
+                  patch.type !== undefined ? patch.type : current.type,
+                  patch.executor,
+                  current.executor,
+                ),
+                sections: patch.sections,
+                descriptionMd: patch.descriptionMd,
+                currentBody: current.descriptionMd,
+              })
+            : patch.descriptionMd;
+        let normalizedDescriptionMd: string | null | undefined = writtenDescriptionMd;
+        let normalizedExplanationMd: string | null | undefined = patch.explanationMd;
+        if (writtenDescriptionMd !== undefined || patch.explanationMd !== undefined) {
+          const refProject = await projectRepository.findById(current.projectId, tx);
+          /* istanbul ignore else -- the project always resolves (it was read to gate
            the edit above); the guard narrows the nullable type only */
-        if (refProject) {
-          [normalizedDescriptionMd, normalizedExplanationMd] = await normalizeBodyRefs(
-            {
-              projectId: current.projectId,
-              projectIdentifier: refProject.identifier,
-              fields: [writtenDescriptionMd, patch.explanationMd],
-            },
-            tx,
-          );
-        }
-      }
-
-      const update: WorkItemUpdateInput = {};
-      const diff: Record<string, DiffCell> = {};
-
-      // Plain scalar fields (string / nullable-string / number / enum):
-      // include only when supplied AND different from current.
-      if (patch.title !== undefined && patch.title !== current.title) {
-        update.title = patch.title;
-        diff.title = { from: current.title, to: patch.title };
-      }
-      let addedDescMentionIds: string[] = [];
-      if (
-        normalizedDescriptionMd !== undefined &&
-        normalizedDescriptionMd !== current.descriptionMd
-      ) {
-        update.descriptionMd = normalizedDescriptionMd;
-        diff.descriptionMd = { from: current.descriptionMd, to: normalizedDescriptionMd };
-        if (patchDescTokenIds.length > 0 && descMentionable !== null) {
-          const mentionable = descMentionable;
-          const prevIds = new Set(parseMentionIds(current.descriptionMd ?? ''));
-          addedDescMentionIds = patchDescTokenIds.filter(
-            (tokenId) => !prevIds.has(tokenId) && mentionable.has(tokenId),
-          );
-        }
-      }
-      if (
-        normalizedExplanationMd !== undefined &&
-        normalizedExplanationMd !== current.explanationMd
-      ) {
-        update.explanationMd = normalizedExplanationMd;
-        diff.explanationMd = { from: current.explanationMd, to: normalizedExplanationMd };
-      }
-      // Re-record a field's language only when THAT field is edited (Story
-      // MOTIR-7731 · MOTIR-8096): its value changed, or the patch carries the
-      // field together with an explicit language for it. A form that resubmits
-      // every field must not re-label the ones nobody touched. Not part of the
-      // revision diff — the language is a property of the text, not an edit.
-      const languageUpdate = await recordEditedLanguages(
-        patch,
-        {
-          title:
-            patch.title !== undefined ? { changed: 'title' in update, value: patch.title } : null,
-          description:
-            normalizedDescriptionMd !== undefined
-              ? { changed: 'descriptionMd' in update, value: normalizedDescriptionMd }
-              : null,
-          explanation:
-            normalizedExplanationMd !== undefined
-              ? { changed: 'explanationMd' in update, value: normalizedExplanationMd }
-              : null,
-        },
-        current,
-        tx,
-      );
-      Object.assign(update, languageUpdate);
-      if (patch.priority !== undefined && patch.priority !== current.priority) {
-        update.priority = patch.priority;
-        diff.priority = { from: current.priority, to: patch.priority };
-      }
-      if (
-        patch.estimateMinutes !== undefined &&
-        patch.estimateMinutes !== current.estimateMinutes
-      ) {
-        update.estimateMinutes = patch.estimateMinutes;
-        diff.estimateMinutes = { from: current.estimateMinutes, to: patch.estimateMinutes };
-      }
-
-      // Story points (Story 4.3 · exposed on this patch in 7.8.21): compare
-      // NUMERICALLY — `current.storyPoints` is a Prisma Decimal, so coerce both
-      // sides to Number before the change check, mirroring how
-      // `estimationService.setEstimate` records its revision. Validated above
-      // (pre-tx); `null` clears. The cell shares this one 'updated' revision
-      // with every other field in the patch (atomic, single History entry).
-      if (nextStoryPoints !== undefined) {
-        const fromPoints = current.storyPoints === null ? null : Number(current.storyPoints);
-        if (fromPoints !== nextStoryPoints) {
-          update.storyPoints = nextStoryPoints;
-          diff.storyPoints = { from: fromPoints, to: nextStoryPoints };
-        }
-      }
-
-      // Target repo (Story 7.9 · MOTIR-1804): the normalized + validated value
-      // from above (`undefined` = not supplied). Compare against the stored pin
-      // so a re-save of the same repo stays a no-op and writes no revision.
-      //
-      // The SET (MOTIR-2727) is compared as an ORDERED list — a reorder is a real
-      // change, because element 0 is what dispatch routes to. The two columns move
-      // TOGETHER, always: the scalar is the set's primary, so writing one without
-      // the other is what would turn a derived field into a second fact.
-      if (nextTargetRepos !== undefined && !sameRepoSet(nextTargetRepos, current.targetRepos)) {
-        update.targetRepos = nextTargetRepos;
-        diff.targetRepos = { from: current.targetRepos, to: nextTargetRepos };
-      }
-      if (nextTargetRepo !== undefined && nextTargetRepo !== current.targetRepo) {
-        update.targetRepo = nextTargetRepo;
-        diff.targetRepo = { from: current.targetRepo, to: nextTargetRepo };
-      }
-
-      // Assignee: validate workspace membership on a change to a non-null
-      // member; un-assign (null) skips the check.
-      if (patch.assigneeId !== undefined && patch.assigneeId !== current.assigneeId) {
-        if (patch.assigneeId !== null) {
-          await assertAssigneeMember(patch.assigneeId, current.workspaceId);
-        }
-        update.assigneeId = patch.assigneeId;
-        diff.assigneeId = { from: current.assigneeId, to: patch.assigneeId };
-      }
-
-      // Due date: compare by instant (Date vs ISO string), record ISO in diff.
-      if (patch.dueDate !== undefined) {
-        const newDate = patch.dueDate === null ? null : new Date(patch.dueDate);
-        const currentMs = current.dueDate ? current.dueDate.getTime() : null;
-        const newMs = newDate ? newDate.getTime() : null;
-        if (currentMs !== newMs) {
-          update.dueDate = newDate;
-          diff.dueDate = {
-            from: current.dueDate ? current.dueDate.toISOString() : null,
-            to: newDate ? newDate.toISOString() : null,
-          };
-        }
-      }
-
-      // ── Explanation-source state machine ──────────────────────────────
-      // When the patch CHANGES explanationMd and the current source is an
-      // un-reviewed ai_draft, editing the explanation transitions the source
-      // to user_edited — UNLESS the caller set explanationSource explicitly
-      // (explicit always wins). The transition is captured in the diff so the
-      // activity feed surfaces "AI draft → user edited".
-      //
-      // Gate on an ACTUAL change (`update.explanationMd` is set only when the
-      // value differs — line above), NOT merely on the field being present:
-      // the edit form always submits explanationMd, so a save that touches only
-      // another field (e.g. priority) must NOT silently flip an unchanged
-      // ai_draft to user_edited and drop its badge (Subtask 8.8.12).
-      let effectiveSource = patch.explanationSource;
-      const explanationChanged = update.explanationMd !== undefined;
-      if (
-        explanationChanged &&
-        current.explanationSource === 'ai_draft' &&
-        patch.explanationSource === undefined
-      ) {
-        effectiveSource = 'user_edited';
-      }
-      if (effectiveSource !== undefined && effectiveSource !== current.explanationSource) {
-        update.explanationSource = effectiveSource;
-        diff.explanationSource = { from: current.explanationSource, to: effectiveSource };
-      }
-
-      // ── Kind / parent re-validation ───────────────────────────────────
-      // `kind` is mutable (user directive). A kind OR parent change must keep
-      // BOTH sides of the kind-parent matrix legal: (1) the effective
-      // (parent, kind) pair, and (2) the new kind must legally parent every
-      // existing child. (DB trigger backstops cycle/depth/kind on the write;
-      // cross-project parenting has no trigger, so it's checked here.)
-      //
-      // FOLDERS (MOTIR-5407) are the other placement. A `folderId` patch files
-      // or unfiles through the step `fileWorkItem` uses — which clears the
-      // work-item parent, so it is a re-parent to the root when the item had
-      // one. A `parentId` patch onto a work item clears the folder instead (the
-      // `moveWorkItem` rule), or the `work_item_parent_xor_folder` CHECK would
-      // refuse the write. Either way the effective placement is validated with
-      // the folder-aware rule, so a filed item may be re-kinded to a subtask.
-      const nextKind = patch.kind !== undefined ? patch.kind : current.kind;
-      const kindChanged = patch.kind !== undefined && patch.kind !== current.kind;
-      const filing =
-        patch.folderId !== undefined
-          ? await planFolderFiling(current, nextKind, patch.folderId, tx)
-          : null;
-      const nextParentId =
-        filing !== null ? null : patch.parentId !== undefined ? patch.parentId : current.parentId;
-      const parentChanged =
-        filing !== null
-          ? current.parentId !== null
-          : patch.parentId !== undefined && patch.parentId !== current.parentId;
-      const nextFolderId =
-        filing !== null ? filing.update.folderId : nextParentId !== null ? null : current.folderId;
-
-      if (kindChanged || parentChanged || filing !== null) {
-        if (nextParentId === null) {
-          assertValidPlacement({ parentKind: null, filed: nextFolderId !== null }, nextKind);
-        } else {
-          const parent = await workItemRepository.findById(nextParentId, tx);
-          if (!parent) throw new WorkItemNotFoundError(nextParentId);
-          if (parent.projectId !== current.projectId) throw new CrossProjectParentError();
-          assertValidParent(parent.kind, nextKind);
-          // Re-parenting UNDER a marked card is new work under it (MOTIR-6672).
-          // Only a real move is refused: a kind change beneath the parent the
-          // card already has adds no child.
-          if (parentChanged) assertNotMarkedParent(parent, current.identifier);
-          // A move into the planned tree, at either end (MOTIR-11339): a triaged
-          // card is not placed under a card, and nothing is placed under one.
-          // Only a real move — a kind change under the same parent places nothing.
-          if (parentChanged) {
-            assertNotInTriage(current, 'item');
-            assertNotInTriage(parent, 'parent');
+          if (refProject) {
+            [normalizedDescriptionMd, normalizedExplanationMd] = await normalizeBodyRefs(
+              {
+                projectId: current.projectId,
+                projectIdentifier: refProject.identifier,
+                fields: [writtenDescriptionMd, patch.explanationMd],
+              },
+              tx,
+            );
           }
         }
-      }
 
-      if (kindChanged) {
-        const children = await workItemRepository.findChildren(id, tx);
-        for (const child of children) {
-          assertValidParent(nextKind, child.kind); // new kind must parent each child
+        const update: WorkItemUpdateInput = {};
+        const diff: Record<string, DiffCell> = {};
+
+        // Plain scalar fields (string / nullable-string / number / enum):
+        // include only when supplied AND different from current.
+        if (patch.title !== undefined && patch.title !== current.title) {
+          update.title = patch.title;
+          diff.title = { from: current.title, to: patch.title };
         }
-        update.kind = patch.kind;
-        diff.kind = { from: current.kind, to: patch.kind };
-      }
-
-      if (filing !== null) {
-        Object.assign(update, filing.update);
-        Object.assign(diff, filing.diff);
-      } else if (parentChanged) {
-        update.parentId = patch.parentId;
-        diff.parentId = { from: current.parentId, to: patch.parentId };
-        if (nextFolderId !== current.folderId) {
-          update.folderId = nextFolderId;
-          diff.folderId = { from: current.folderId, to: nextFolderId };
+        let addedDescMentionIds: string[] = [];
+        if (
+          normalizedDescriptionMd !== undefined &&
+          normalizedDescriptionMd !== current.descriptionMd
+        ) {
+          update.descriptionMd = normalizedDescriptionMd;
+          diff.descriptionMd = { from: current.descriptionMd, to: normalizedDescriptionMd };
+          if (patchDescTokenIds.length > 0 && descMentionable !== null) {
+            const mentionable = descMentionable;
+            const prevIds = new Set(parseMentionIds(current.descriptionMd ?? ''));
+            addedDescMentionIds = patchDescTokenIds.filter(
+              (tokenId) => !prevIds.has(tokenId) && mentionable.has(tokenId),
+            );
+          }
         }
-      }
-
-      // ── Type / executor (Story 2.7) ───────────────────────────────────
-      // Leaf-only with seed-if-absent for the executor (assertTypeKindConsistent
-      // + resolveExecutor). Validated against the EFFECTIVE post-patch kind, so
-      // converting a typed leaf into a container WITHOUT clearing its type is
-      // rejected (TypeNotAllowedOnKindError → 422) just like setting a type on a
-      // story. A bare `type` change seeds the executor only when the row had
-      // none; an explicit executor always wins and is never clobbered.
-      const nextType: WorkItemTypeDto | null = patch.type !== undefined ? patch.type : current.type;
-      const nextExecutor = resolveExecutor(nextType, patch.executor, current.executor);
-      assertTypeKindConsistent(nextKind, nextType, nextExecutor);
-
-      if (patch.type !== undefined && patch.type !== current.type) {
-        update.type = patch.type;
-        diff.type = { from: current.type, to: patch.type };
-      }
-      if (nextExecutor !== current.executor) {
-        update.executor = nextExecutor;
-        diff.executor = { from: current.executor, to: nextExecutor };
-      }
-
-      // ── Difficulty (Story MOTIR-6016) ─────────────────────────────────
-      // Same leaf-only rule, against the same EFFECTIVE post-patch kind: a
-      // story may only END UP with null, so re-kinding a leaf that carries one
-      // is refused unless this same patch clears it. Re-sending the current
-      // value is a no-op and records nothing.
-      const nextDifficulty: WorkItemDifficultyDto | null =
-        patch.difficulty !== undefined ? patch.difficulty : current.difficulty;
-      assertDifficultyKindConsistent(nextKind, nextDifficulty);
-      if (nextDifficulty !== current.difficulty) {
-        update.difficulty = nextDifficulty;
-        diff.difficulty = { from: current.difficulty, to: nextDifficulty };
-      }
-
-      // ── Obsolescence (Story MOTIR-6574 · MOTIR-6579) ──────────────────
-      // NO kind predicate, deliberately: marking a `done` epic or a `cancelled`
-      // decision is exactly what the field is for. It touches nothing else — not
-      // status, readiness, rollups, archive or the ready set. Re-sending the
-      // current value is a no-op and records nothing.
-      //
-      // ONE status rule (Story MOTIR-6575 · MOTIR-6672): SETTING a mark needs a
-      // card whose status sits in the `done` category — read under this row lock,
-      // so a card reopened concurrently cannot be marked. Clearing (`null`) is
-      // always legal, and a patch that omits the mark never reaches the check.
-      if (nextObsolescence !== undefined && nextObsolescence !== current.obsolescence) {
-        if (nextObsolescence !== null) {
-          const status = await workflowsService.getStatusByKey(
-            current.projectId,
-            current.status,
-            ctx.workspaceId,
-          );
-          assertObsolescenceOnFinished({
-            key: current.identifier,
-            statusKey: current.status,
-            statusCategory: status?.category ?? null,
-          });
+        if (
+          normalizedExplanationMd !== undefined &&
+          normalizedExplanationMd !== current.explanationMd
+        ) {
+          update.explanationMd = normalizedExplanationMd;
+          diff.explanationMd = { from: current.explanationMd, to: normalizedExplanationMd };
         }
-        update.obsolescence = nextObsolescence;
-        diff.obsolescence = { from: current.obsolescence, to: nextObsolescence };
-      }
-      if (
-        patch.obsolescenceNoteMd !== undefined &&
-        patch.obsolescenceNoteMd !== current.obsolescenceNoteMd
-      ) {
-        update.obsolescenceNoteMd = patch.obsolescenceNoteMd;
-        diff.obsolescenceNoteMd = {
-          from: current.obsolescenceNoteMd,
-          to: patch.obsolescenceNoteMd,
-        };
-      }
-
-      // The repository REFERENCES (MOTIR-3039), written BEFORE the empty-diff
-      // early return and compared on their OWN value rather than on the names.
-      //
-      // Both details are load-bearing. A card in a project that had NO repository
-      // set holds only a name; once the set exists, re-sending that same name
-      // resolves to a ROW for the first time — the names are identical, the
-      // revision diff is legitimately empty, and the reference is nonetheless new.
-      // Gating this on `diff` (or on `sameRepoSet`) would silently drop exactly the
-      // write that migrates such a card onto the reference model.
-      if (nextRepoPins !== undefined) {
-        const currentRefs = (await workItemRepoRepository.listByWorkItem(id, tx)).map(
-          (r) => r.projectRepoId,
-        );
-        if (!sameRepoSet(nextRepoPins.refs, currentRefs)) {
-          await writeRepoRefs(id, ctx.workspaceId, nextRepoPins.refs, tx);
-          await recomputeAncestorRepoSets(id, ctx.workspaceId, tx);
-          repoRefsChanged = true;
-        }
-      }
-
-      if (Object.keys(diff).length === 0) {
-        // Only a language was re-stated (the text is unchanged): store it, and
-        // record no revision — nothing a reader would call an edit happened.
-        const row =
-          Object.keys(languageUpdate).length > 0
-            ? await workItemRepository.update(id, languageUpdate, tx)
-            : current;
-        return {
-          dto: toWorkItemDto(row),
-          revisionId: null,
-          addedDescMentionIds: [],
-          changedFieldIds: [] as string[],
-          repoSetChanged: repoRefsChanged,
-        };
-      }
-
-      const row = await workItemRepository.update(id, update, tx);
-
-      // The container ROLLUP across a RE-PARENT (MOTIR-2978, §A6): a move changes
-      // TWO chains — the one the item joined and the one it left — and only the
-      // first is reachable by walking up from the item now that the row has moved.
-      // So the OLD parent is recomputed by id, INCLUDING itself, before the new
-      // chain is walked.
-      if (parentChanged) {
-        if (current.parentId !== null) {
-          await recomputeContainerAndAncestors(current.parentId, ctx.workspaceId, tx);
-        }
-        await recomputeAncestorRepoSets(id, ctx.workspaceId, tx);
-        // The pull requests the moved subtree delivers leave the old parent's merge
-        // set and join the new one's (MOTIR-11839).
-        await reconcileInheritedDeliveriesAfterMove(id, tx);
-      }
-
-      // Link-on-write (Subtask 5.2.3): a body edit re-resolves the
-      // embeds-are-attachments linkage — newly-referenced editor uploads
-      // link, de-referenced editor-sourced rows unlink (panel rows and rows
-      // on other issues are never touched; a URL still referenced by the
-      // other body or a comment stays linked). The diff rides the SAME
-      // 'updated' revision as the body edit — one write, one History entry,
-      // the uniform trail that fills Jira's documented editor-add changelog
-      // gap. Runs against the POST-write row so the still-referenced guard
-      // sees what this transaction commits. An unchanged body never reaches
-      // here (the field-diff gate above), so a no-op re-save stays a no-op.
-      const bodyChanged =
-        diff['descriptionMd'] !== undefined || diff['explanationMd'] !== undefined;
-      const attachmentsCell = bodyChanged
-        ? await attachmentsService.syncEditorLinks(
-            {
-              workItem: row,
-              previousIds: extractReferencedAttachmentIdsFromBodies([
-                current.descriptionMd,
-                current.explanationMd,
-              ]),
-              nextIds: extractReferencedAttachmentIdsFromBodies([
-                row.descriptionMd,
-                row.explanationMd,
-              ]),
-            },
-            tx,
-          )
-        : null;
-      const revisionDiff: Record<string, unknown> = diff;
-      if (attachmentsCell) revisionDiff['attachments'] = attachmentsCell;
-
-      // Page tags (MOTIR-7696): re-derive the `description` / `explanation`
-      // link rows for each body this edit CHANGED, in the same transaction. A
-      // body the patch left alone keeps its rows — an omitted field is not an
-      // empty one. Derived rows write no History entry, as on the page side.
-      if (bodyChanged) {
-        await syncBodyPageLinks(
-          { id: row.id, workspaceId: current.workspaceId, projectId: current.projectId },
+        // Re-record a field's language only when THAT field is edited (Story
+        // MOTIR-7731 · MOTIR-8096): its value changed, or the patch carries the
+        // field together with an explicit language for it. A form that resubmits
+        // every field must not re-label the ones nobody touched. Not part of the
+        // revision diff — the language is a property of the text, not an edit.
+        const languageUpdate = await recordEditedLanguages(
+          patch,
           {
-            ...(diff['descriptionMd'] !== undefined ? { descriptionMd: row.descriptionMd } : {}),
-            ...(diff['explanationMd'] !== undefined ? { explanationMd: row.explanationMd } : {}),
+            title:
+              patch.title !== undefined ? { changed: 'title' in update, value: patch.title } : null,
+            description:
+              normalizedDescriptionMd !== undefined
+                ? { changed: 'descriptionMd' in update, value: normalizedDescriptionMd }
+                : null,
+            explanation:
+              normalizedExplanationMd !== undefined
+                ? { changed: 'explanationMd' in update, value: normalizedExplanationMd }
+                : null,
           },
-          ctx.userId,
+          current,
           tx,
         );
-      }
+        Object.assign(update, languageUpdate);
+        if (patch.priority !== undefined && patch.priority !== current.priority) {
+          update.priority = patch.priority;
+          diff.priority = { from: current.priority, to: patch.priority };
+        }
+        if (
+          patch.estimateMinutes !== undefined &&
+          patch.estimateMinutes !== current.estimateMinutes
+        ) {
+          update.estimateMinutes = patch.estimateMinutes;
+          diff.estimateMinutes = { from: current.estimateMinutes, to: patch.estimateMinutes };
+        }
 
-      const revisionId = await workItemRevisionsService.recordRevision(
-        { workItemId: id, changedById: ctx.userId, changeKind: 'updated', diff: revisionDiff },
-        tx,
-      );
+        // Story points (Story 4.3 · exposed on this patch in 7.8.21): compare
+        // NUMERICALLY — `current.storyPoints` is a Prisma Decimal, so coerce both
+        // sides to Number before the change check, mirroring how
+        // `estimationService.setEstimate` records its revision. Validated above
+        // (pre-tx); `null` clears. The cell shares this one 'updated' revision
+        // with every other field in the patch (atomic, single History entry).
+        if (nextStoryPoints !== undefined) {
+          const fromPoints = current.storyPoints === null ? null : Number(current.storyPoints);
+          if (fromPoints !== nextStoryPoints) {
+            update.storyPoints = nextStoryPoints;
+            diff.storyPoints = { from: fromPoints, to: nextStoryPoints };
+          }
+        }
 
-      // Auto-relate-on-mention (Subtask 5.8.3): when this edit CHANGED a text
-      // field (title / description / explanation), parse the NEW bodies and
-      // auto-create a `relates_to` link to each newly-referenced target, in THIS
-      // transaction. ADD-only — a reference dropped by this edit never deletes
-      // an existing link — and idempotent, so a reference kept from before
-      // re-adds nothing (findAnyBetween skips it). Reads the project only when a
-      // text field actually moved (the in-tx identifier prefix for bare keys).
-      if (diff['title'] || diff['descriptionMd'] || diff['explanationMd']) {
-        const project = await projectRepository.findById(current.projectId, tx);
-        /* istanbul ignore else -- the item's project always resolves (it was read
-           to gate the edit above); the guard narrows the nullable type only */
-        if (project) {
-          await autoRelateWorkItemMentions(
-            {
-              source: {
-                id: row.id,
-                workspaceId: current.workspaceId,
-                projectId: current.projectId,
-                projectIdentifier: project.identifier,
+        // Target repo (Story 7.9 · MOTIR-1804): the normalized + validated value
+        // from above (`undefined` = not supplied). Compare against the stored pin
+        // so a re-save of the same repo stays a no-op and writes no revision.
+        //
+        // The SET (MOTIR-2727) is compared as an ORDERED list — a reorder is a real
+        // change, because element 0 is what dispatch routes to. The two columns move
+        // TOGETHER, always: the scalar is the set's primary, so writing one without
+        // the other is what would turn a derived field into a second fact.
+        if (nextTargetRepos !== undefined && !sameRepoSet(nextTargetRepos, current.targetRepos)) {
+          update.targetRepos = nextTargetRepos;
+          diff.targetRepos = { from: current.targetRepos, to: nextTargetRepos };
+        }
+        if (nextTargetRepo !== undefined && nextTargetRepo !== current.targetRepo) {
+          update.targetRepo = nextTargetRepo;
+          diff.targetRepo = { from: current.targetRepo, to: nextTargetRepo };
+        }
+
+        // Assignee: validate workspace membership on a change to a non-null
+        // member; un-assign (null) skips the check.
+        if (patch.assigneeId !== undefined && patch.assigneeId !== current.assigneeId) {
+          if (patch.assigneeId !== null) {
+            await assertAssigneeMember(patch.assigneeId, current.workspaceId);
+          }
+          update.assigneeId = patch.assigneeId;
+          diff.assigneeId = { from: current.assigneeId, to: patch.assigneeId };
+        }
+
+        // Due date: compare by instant (Date vs ISO string), record ISO in diff.
+        if (patch.dueDate !== undefined) {
+          const newDate = patch.dueDate === null ? null : new Date(patch.dueDate);
+          const currentMs = current.dueDate ? current.dueDate.getTime() : null;
+          const newMs = newDate ? newDate.getTime() : null;
+          if (currentMs !== newMs) {
+            update.dueDate = newDate;
+            diff.dueDate = {
+              from: current.dueDate ? current.dueDate.toISOString() : null,
+              to: newDate ? newDate.toISOString() : null,
+            };
+          }
+        }
+
+        // ── Explanation-source state machine ──────────────────────────────
+        // When the patch CHANGES explanationMd and the current source is an
+        // un-reviewed ai_draft, editing the explanation transitions the source
+        // to user_edited — UNLESS the caller set explanationSource explicitly
+        // (explicit always wins). The transition is captured in the diff so the
+        // activity feed surfaces "AI draft → user edited".
+        //
+        // Gate on an ACTUAL change (`update.explanationMd` is set only when the
+        // value differs — line above), NOT merely on the field being present:
+        // the edit form always submits explanationMd, so a save that touches only
+        // another field (e.g. priority) must NOT silently flip an unchanged
+        // ai_draft to user_edited and drop its badge (Subtask 8.8.12).
+        let effectiveSource = patch.explanationSource;
+        const explanationChanged = update.explanationMd !== undefined;
+        if (
+          explanationChanged &&
+          current.explanationSource === 'ai_draft' &&
+          patch.explanationSource === undefined
+        ) {
+          effectiveSource = 'user_edited';
+        }
+        if (effectiveSource !== undefined && effectiveSource !== current.explanationSource) {
+          update.explanationSource = effectiveSource;
+          diff.explanationSource = { from: current.explanationSource, to: effectiveSource };
+        }
+
+        // ── Kind / parent re-validation ───────────────────────────────────
+        // `kind` is mutable (user directive). A kind OR parent change must keep
+        // BOTH sides of the kind-parent matrix legal: (1) the effective
+        // (parent, kind) pair, and (2) the new kind must legally parent every
+        // existing child. (DB trigger backstops cycle/depth/kind on the write;
+        // cross-project parenting has no trigger, so it's checked here.)
+        //
+        // FOLDERS (MOTIR-5407) are the other placement. A `folderId` patch files
+        // or unfiles through the step `fileWorkItem` uses — which clears the
+        // work-item parent, so it is a re-parent to the root when the item had
+        // one. A `parentId` patch onto a work item clears the folder instead (the
+        // `moveWorkItem` rule), or the `work_item_parent_xor_folder` CHECK would
+        // refuse the write. Either way the effective placement is validated with
+        // the folder-aware rule, so a filed item may be re-kinded to a subtask.
+        const nextKind = patch.kind !== undefined ? patch.kind : current.kind;
+        const kindChanged = patch.kind !== undefined && patch.kind !== current.kind;
+        const filing =
+          patch.folderId !== undefined
+            ? await planFolderFiling(current, nextKind, patch.folderId, tx)
+            : null;
+        const nextParentId =
+          filing !== null ? null : patch.parentId !== undefined ? patch.parentId : current.parentId;
+        const parentChanged =
+          filing !== null
+            ? current.parentId !== null
+            : patch.parentId !== undefined && patch.parentId !== current.parentId;
+        const nextFolderId =
+          filing !== null
+            ? filing.update.folderId
+            : nextParentId !== null
+              ? null
+              : current.folderId;
+
+        if (kindChanged || parentChanged || filing !== null) {
+          if (nextParentId === null) {
+            assertValidPlacement({ parentKind: null, filed: nextFolderId !== null }, nextKind);
+          } else {
+            const parent = await workItemRepository.findById(nextParentId, tx);
+            if (!parent) throw new WorkItemNotFoundError(nextParentId);
+            if (parent.projectId !== current.projectId) throw new CrossProjectParentError();
+            assertValidParent(parent.kind, nextKind);
+            // Re-parenting UNDER a marked card is new work under it (MOTIR-6672).
+            // Only a real move is refused: a kind change beneath the parent the
+            // card already has adds no child.
+            if (parentChanged) assertNotMarkedParent(parent, current.identifier);
+            // A move into the planned tree, at either end (MOTIR-11339): a triaged
+            // card is not placed under a card, and nothing is placed under one.
+            // Only a real move — a kind change under the same parent places nothing.
+            if (parentChanged) {
+              assertNotInTriage(current, 'item');
+              assertNotInTriage(parent, 'parent');
+            }
+          }
+        }
+
+        if (kindChanged) {
+          const children = await workItemRepository.findChildren(id, tx);
+          for (const child of children) {
+            assertValidParent(nextKind, child.kind); // new kind must parent each child
+          }
+          update.kind = patch.kind;
+          diff.kind = { from: current.kind, to: patch.kind };
+        }
+
+        if (filing !== null) {
+          Object.assign(update, filing.update);
+          Object.assign(diff, filing.diff);
+        } else if (parentChanged) {
+          update.parentId = patch.parentId;
+          diff.parentId = { from: current.parentId, to: patch.parentId };
+          if (nextFolderId !== current.folderId) {
+            update.folderId = nextFolderId;
+            diff.folderId = { from: current.folderId, to: nextFolderId };
+          }
+        }
+
+        // ── Type / executor (Story 2.7) ───────────────────────────────────
+        // Leaf-only with seed-if-absent for the executor (assertTypeKindConsistent
+        // + resolveExecutor). Validated against the EFFECTIVE post-patch kind, so
+        // converting a typed leaf into a container WITHOUT clearing its type is
+        // rejected (TypeNotAllowedOnKindError → 422) just like setting a type on a
+        // story. A bare `type` change seeds the executor only when the row had
+        // none; an explicit executor always wins and is never clobbered.
+        const nextType: WorkItemTypeDto | null =
+          patch.type !== undefined ? patch.type : current.type;
+        const nextExecutor = resolveExecutor(nextType, patch.executor, current.executor);
+        assertTypeKindConsistent(nextKind, nextType, nextExecutor);
+
+        if (patch.type !== undefined && patch.type !== current.type) {
+          update.type = patch.type;
+          diff.type = { from: current.type, to: patch.type };
+        }
+        if (nextExecutor !== current.executor) {
+          update.executor = nextExecutor;
+          diff.executor = { from: current.executor, to: nextExecutor };
+        }
+
+        // ── Difficulty (Story MOTIR-6016) ─────────────────────────────────
+        // Same leaf-only rule, against the same EFFECTIVE post-patch kind: a
+        // story may only END UP with null, so re-kinding a leaf that carries one
+        // is refused unless this same patch clears it. Re-sending the current
+        // value is a no-op and records nothing.
+        const nextDifficulty: WorkItemDifficultyDto | null =
+          patch.difficulty !== undefined ? patch.difficulty : current.difficulty;
+        assertDifficultyKindConsistent(nextKind, nextDifficulty);
+        if (nextDifficulty !== current.difficulty) {
+          update.difficulty = nextDifficulty;
+          diff.difficulty = { from: current.difficulty, to: nextDifficulty };
+        }
+
+        // ── Obsolescence (Story MOTIR-6574 · MOTIR-6579) ──────────────────
+        // NO kind predicate, deliberately: marking a `done` epic or a `cancelled`
+        // decision is exactly what the field is for. It touches nothing else — not
+        // status, readiness, rollups, archive or the ready set. Re-sending the
+        // current value is a no-op and records nothing.
+        //
+        // ONE status rule (Story MOTIR-6575 · MOTIR-6672): SETTING a mark needs a
+        // card whose status sits in the `done` category — read under this row lock,
+        // so a card reopened concurrently cannot be marked. Clearing (`null`) is
+        // always legal, and a patch that omits the mark never reaches the check.
+        if (nextObsolescence !== undefined && nextObsolescence !== current.obsolescence) {
+          if (nextObsolescence !== null) {
+            const status = await workflowsService.getStatusByKey(
+              current.projectId,
+              current.status,
+              ctx.workspaceId,
+            );
+            assertObsolescenceOnFinished({
+              key: current.identifier,
+              statusKey: current.status,
+              statusCategory: status?.category ?? null,
+            });
+          }
+          update.obsolescence = nextObsolescence;
+          diff.obsolescence = { from: current.obsolescence, to: nextObsolescence };
+        }
+        if (
+          patch.obsolescenceNoteMd !== undefined &&
+          patch.obsolescenceNoteMd !== current.obsolescenceNoteMd
+        ) {
+          update.obsolescenceNoteMd = patch.obsolescenceNoteMd;
+          diff.obsolescenceNoteMd = {
+            from: current.obsolescenceNoteMd,
+            to: patch.obsolescenceNoteMd,
+          };
+        }
+
+        // The repository REFERENCES (MOTIR-3039), written BEFORE the empty-diff
+        // early return and compared on their OWN value rather than on the names.
+        //
+        // Both details are load-bearing. A card in a project that had NO repository
+        // set holds only a name; once the set exists, re-sending that same name
+        // resolves to a ROW for the first time — the names are identical, the
+        // revision diff is legitimately empty, and the reference is nonetheless new.
+        // Gating this on `diff` (or on `sameRepoSet`) would silently drop exactly the
+        // write that migrates such a card onto the reference model.
+        if (nextRepoPins !== undefined) {
+          const currentRefs = (await workItemRepoRepository.listByWorkItem(id, tx)).map(
+            (r) => r.projectRepoId,
+          );
+          if (!sameRepoSet(nextRepoPins.refs, currentRefs)) {
+            await writeRepoRefs(id, ctx.workspaceId, nextRepoPins.refs, tx);
+            await recomputeAncestorRepoSets(id, ctx.workspaceId, tx);
+            repoRefsChanged = true;
+          }
+        }
+
+        if (Object.keys(diff).length === 0) {
+          // Only a language was re-stated (the text is unchanged): store it, and
+          // record no revision — nothing a reader would call an edit happened.
+          const row =
+            Object.keys(languageUpdate).length > 0
+              ? await workItemRepository.update(id, languageUpdate, tx)
+              : current;
+          return {
+            dto: toWorkItemDto(row),
+            revisionId: null,
+            addedDescMentionIds: [],
+            changedFieldIds: [] as string[],
+            repoSetChanged: repoRefsChanged,
+          };
+        }
+
+        const row = await workItemRepository.update(id, update, tx);
+
+        // The container ROLLUP across a RE-PARENT (MOTIR-2978, §A6): a move changes
+        // TWO chains — the one the item joined and the one it left — and only the
+        // first is reachable by walking up from the item now that the row has moved.
+        // So the OLD parent is recomputed by id, INCLUDING itself, before the new
+        // chain is walked.
+        if (parentChanged) {
+          if (current.parentId !== null) {
+            await recomputeContainerAndAncestors(current.parentId, ctx.workspaceId, tx);
+          }
+          await recomputeAncestorRepoSets(id, ctx.workspaceId, tx);
+          // The pull requests the moved subtree delivers leave the old parent's merge
+          // set and join the new one's (MOTIR-11839).
+          await reconcileInheritedDeliveriesAfterMove(id, tx);
+        }
+
+        // Link-on-write (Subtask 5.2.3): a body edit re-resolves the
+        // embeds-are-attachments linkage — newly-referenced editor uploads
+        // link, de-referenced editor-sourced rows unlink (panel rows and rows
+        // on other issues are never touched; a URL still referenced by the
+        // other body or a comment stays linked). The diff rides the SAME
+        // 'updated' revision as the body edit — one write, one History entry,
+        // the uniform trail that fills Jira's documented editor-add changelog
+        // gap. Runs against the POST-write row so the still-referenced guard
+        // sees what this transaction commits. An unchanged body never reaches
+        // here (the field-diff gate above), so a no-op re-save stays a no-op.
+        const bodyChanged =
+          diff['descriptionMd'] !== undefined || diff['explanationMd'] !== undefined;
+        const attachmentsCell = bodyChanged
+          ? await attachmentsService.syncEditorLinks(
+              {
+                workItem: row,
+                previousIds: extractReferencedAttachmentIdsFromBodies([
+                  current.descriptionMd,
+                  current.explanationMd,
+                ]),
+                nextIds: extractReferencedAttachmentIdsFromBodies([
+                  row.descriptionMd,
+                  row.explanationMd,
+                ]),
               },
-              title: row.title,
-              bodies: [row.descriptionMd, row.explanationMd],
-              ctx,
+              tx,
+            )
+          : null;
+        const revisionDiff: Record<string, unknown> = diff;
+        if (attachmentsCell) revisionDiff['attachments'] = attachmentsCell;
+
+        // Page tags (MOTIR-7696): re-derive the `description` / `explanation`
+        // link rows for each body this edit CHANGED, in the same transaction. A
+        // body the patch left alone keeps its rows — an omitted field is not an
+        // empty one. Derived rows write no History entry, as on the page side.
+        if (bodyChanged) {
+          await syncBodyPageLinks(
+            { id: row.id, workspaceId: current.workspaceId, projectId: current.projectId },
+            {
+              ...(diff['descriptionMd'] !== undefined ? { descriptionMd: row.descriptionMd } : {}),
+              ...(diff['explanationMd'] !== undefined ? { explanationMd: row.explanationMd } : {}),
             },
+            ctx.userId,
             tx,
           );
         }
-      }
-      // The automatable built-in fields that actually changed (Story 6.6 ·
-      // Subtask 6.6.2) — translated from the diff keys; drives the
-      // `field.changed` emit below. Computed off `diff` (the field cells), so
-      // the synthetic `attachments` cell on `revisionDiff` is naturally ignored.
-      // THE CHOICE QUESTION (Story MOTIR-4914 · MOTIR-5891) — an edit to a choice's body
-      // re-asks it at the new stamp or withdraws it; a type change onto or off `choice`
-      // raises or withdraws it. Anything else leaves it exactly as it is.
-      const choiceTouched =
-        (diff['descriptionMd'] !== undefined || diff['type'] !== undefined) &&
-        (row.type === 'choice' || current.type === 'choice');
-      const choiceSettled = choiceTouched ? await reconcileChoiceGate(row, ctx, tx) : row;
-      // THE CONFIRM QUESTION (Story MOTIR-5871 · MOTIR-5954) — an edit to a `human`
-      // decision's body re-asks it or withdraws it; a type OR EXECUTOR change onto or
-      // off a `human` decision raises or withdraws it (point 4).
-      const decisionTouched =
-        (diff['descriptionMd'] !== undefined ||
-          diff['type'] !== undefined ||
-          diff['executor'] !== undefined) &&
-        (asksTheConfirmQuestion(row) || asksTheConfirmQuestion(current));
-      const settled = decisionTouched
-        ? await reconcileDecisionGate(choiceSettled, ctx, tx)
-        : choiceSettled;
-      // THE MANUAL-WORK QUESTION (MOTIR-7474; `manual-work-gate.md` §6) — an executor or
-      // type edit that leaves the card no longer manual withdraws it (`no_longer_manual`):
-      // nobody owes a person's work on a card an agent now runs.
-      if (diff['type'] !== undefined || diff['executor'] !== undefined) {
-        await manualWorkGateService.withdrawIfNoLongerManual(settled, tx);
-      }
 
-      const changedFieldIds: string[] = automationFieldsFromDiffKeys(Object.keys(diff));
-      // Did this edit move the EMBEDDED DOCUMENT (Story MOTIR-2694 · MOTIR-2696,
-      // ADR §3)? Compared as composed DOCUMENTS rather than as `diff.title ||
-      // diff.descriptionMd`, so the 8 000-character truncation is inside the
-      // comparison: an edit that rewrites only the 9 000th character embeds
-      // identically and is correctly judged a no-op. `explanationMd` is excluded
-      // from the document, so an explanation-only edit is likewise silent.
-      const embeddingChanged = embeddingDocumentChanged(current, row);
-      return {
-        dto: toWorkItemDto(settled),
-        revisionId,
-        addedDescMentionIds,
-        changedFieldIds,
-        embeddingChanged,
-        // The re-parent ends, for the post-commit child-set emit (MOTIR-2902).
-        // Null when the patch did not move the item — a `parentId` absent from
-        // the patch, or present and equal, changes no child set.
-        movedBetween: parentChanged
-          ? { previousParentId: current.parentId, newParentId: nextParentId }
-          : null,
-        // Either half of the set moved — the names or the references the gate
-        // resolves through (`resolveExpectedRepos`) — for the post-commit
-        // completion re-check (MOTIR-9235).
-        repoSetChanged: repoRefsChanged || diff.targetRepos !== undefined,
-      };
-    });
+        const revisionId = await workItemRevisionsService.recordRevision(
+          { workItemId: id, changedById: ctx.userId, changeKind: 'updated', diff: revisionDiff },
+          tx,
+        );
+
+        // Auto-relate-on-mention (Subtask 5.8.3): when this edit CHANGED a text
+        // field (title / description / explanation), parse the NEW bodies and
+        // auto-create a `relates_to` link to each newly-referenced target, in THIS
+        // transaction. ADD-only — a reference dropped by this edit never deletes
+        // an existing link — and idempotent, so a reference kept from before
+        // re-adds nothing (findAnyBetween skips it). Reads the project only when a
+        // text field actually moved (the in-tx identifier prefix for bare keys).
+        if (diff['title'] || diff['descriptionMd'] || diff['explanationMd']) {
+          const project = await projectRepository.findById(current.projectId, tx);
+          /* istanbul ignore else -- the item's project always resolves (it was read
+           to gate the edit above); the guard narrows the nullable type only */
+          if (project) {
+            await autoRelateWorkItemMentions(
+              {
+                source: {
+                  id: row.id,
+                  workspaceId: current.workspaceId,
+                  projectId: current.projectId,
+                  projectIdentifier: project.identifier,
+                },
+                title: row.title,
+                bodies: [row.descriptionMd, row.explanationMd],
+                ctx,
+              },
+              tx,
+            );
+          }
+        }
+        // The automatable built-in fields that actually changed (Story 6.6 ·
+        // Subtask 6.6.2) — translated from the diff keys; drives the
+        // `field.changed` emit below. Computed off `diff` (the field cells), so
+        // the synthetic `attachments` cell on `revisionDiff` is naturally ignored.
+        // THE CHOICE QUESTION (Story MOTIR-4914 · MOTIR-5891) — an edit to a choice's body
+        // re-asks it at the new stamp or withdraws it; a type change onto or off `choice`
+        // raises or withdraws it. Anything else leaves it exactly as it is.
+        const choiceTouched =
+          (diff['descriptionMd'] !== undefined || diff['type'] !== undefined) &&
+          (row.type === 'choice' || current.type === 'choice');
+        const choiceSettled = choiceTouched ? await reconcileChoiceGate(row, ctx, tx) : row;
+        // THE CONFIRM QUESTION (Story MOTIR-5871 · MOTIR-5954) — an edit to a `human`
+        // decision's body re-asks it or withdraws it; a type OR EXECUTOR change onto or
+        // off a `human` decision raises or withdraws it (point 4).
+        const decisionTouched =
+          (diff['descriptionMd'] !== undefined ||
+            diff['type'] !== undefined ||
+            diff['executor'] !== undefined) &&
+          (asksTheConfirmQuestion(row) || asksTheConfirmQuestion(current));
+        const settled = decisionTouched
+          ? await reconcileDecisionGate(choiceSettled, ctx, tx)
+          : choiceSettled;
+        // THE MANUAL-WORK QUESTION (MOTIR-7474; `manual-work-gate.md` §6) — an executor or
+        // type edit that leaves the card no longer manual withdraws it (`no_longer_manual`):
+        // nobody owes a person's work on a card an agent now runs.
+        if (diff['type'] !== undefined || diff['executor'] !== undefined) {
+          await manualWorkGateService.withdrawIfNoLongerManual(settled, tx);
+        }
+
+        const changedFieldIds: string[] = automationFieldsFromDiffKeys(Object.keys(diff));
+        // Did this edit move the EMBEDDED DOCUMENT (Story MOTIR-2694 · MOTIR-2696,
+        // ADR §3)? Compared as composed DOCUMENTS rather than as `diff.title ||
+        // diff.descriptionMd`, so the 8 000-character truncation is inside the
+        // comparison: an edit that rewrites only the 9 000th character embeds
+        // identically and is correctly judged a no-op. `explanationMd` is excluded
+        // from the document, so an explanation-only edit is likewise silent.
+        const embeddingChanged = embeddingDocumentChanged(current, row);
+        return {
+          dto: toWorkItemDto(settled),
+          revisionId,
+          addedDescMentionIds,
+          changedFieldIds,
+          embeddingChanged,
+          // The re-parent ends, for the post-commit child-set emit (MOTIR-2902).
+          // Null when the patch did not move the item — a `parentId` absent from
+          // the patch, or present and equal, changes no child set.
+          movedBetween: parentChanged
+            ? { previousParentId: current.parentId, newParentId: nextParentId }
+            : null,
+          // Either half of the set moved — the names or the references the gate
+          // resolves through (`resolveExpectedRepos`) — for the post-commit
+          // completion re-check (MOTIR-9235).
+          repoSetChanged: repoRefsChanged || diff.targetRepos !== undefined,
+        };
+      },
+      opts.saveFirst?.budget,
+    );
 
     // Post-commit description-mention event (5.1.6) — same shape and rules as
     // the create path: only newly-added, view-validated ids; never inside the
@@ -7340,7 +7394,10 @@ export const workItemsService = {
       workspaceId,
       async (tx) => [
         await workItemRepoRepository.listByWorkItem(item.id, tx),
-        visitor ? null : await readCardReleases([item.id], workspaceId, tx),
+        // The children's too, in the one query (MOTIR-13919).
+        visitor
+          ? null
+          : await readCardReleases([item.id, ...childRows.map((c) => c.id)], workspaceId, tx),
       ],
     );
     // Never for a Visitor — the pointer names other cards.
@@ -7364,9 +7421,10 @@ export const workItemsService = {
       ancestors,
       parent: placement.parent,
       // A Visitor's child panel names no hidden child; a private epic's is empty.
-      children: (hidden ? childRows.filter((c) => !hidden.has(c.id)) : childRows).map(
-        toWorkItemSummaryDto,
-      ),
+      children: (hidden ? childRows.filter((c) => !hidden.has(c.id)) : childRows).map((c) => ({
+        ...toWorkItemSummaryDto(c),
+        ...releaseFieldOf(c.id, releases),
+      })),
       ...(visitor && item.kind === 'epic' && item.publicChildrenHidden
         ? { childrenHidden: true as const }
         : {}),
@@ -8380,6 +8438,12 @@ export const workItemsService = {
       window.map((r) => r.id),
       readCtx,
     );
+    const releases = hidden
+      ? null
+      : await workItemsService.getReleasesForItems(
+          window.map((r) => r.id),
+          readCtx,
+        );
     return {
       items: window.map((r) => {
         const context = rowReadyContext(r);
@@ -8389,11 +8453,14 @@ export const workItemsService = {
           hidden && context.assignee
             ? { ...context.assignee, name: personName(r.assigneeName), email: '' }
             : context.assignee;
-        return toReadyItemDto(r, {
-          ...context,
-          assignee,
-          inheritedSessionBranch: lineages[r.id] ?? null,
-        });
+        return {
+          ...toReadyItemDto(r, {
+            ...context,
+            assignee,
+            inheritedSessionBranch: lineages[r.id] ?? null,
+          }),
+          ...releaseFieldOf(r.id, releases),
+        };
       }),
       nextCursor,
     };
@@ -8435,6 +8502,21 @@ export const workItemsService = {
       if (seen.size === 1) byItem[itemId] = [...seen][0] ?? null;
     }
     return byItem;
+  },
+
+  /**
+   * The release of each of a page's cards, by the card's id, in ONE query (MOTIR-13919). A
+   * card in no release has no entry. The caller supplies ids it has already gated, as for
+   * {@link workItemsService.getDependencyEdgesForItems}, and asks nothing for a Visitor.
+   */
+  async getReleasesForItems(
+    itemIds: readonly string[],
+    ctx: Pick<ServiceContext, 'workspaceId'>,
+  ): Promise<CardReleases> {
+    if (itemIds.length === 0) return new Map();
+    return withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
+      readCardReleases(itemIds, ctx.workspaceId, tx),
+    );
   },
 
   /**
@@ -8994,8 +9076,17 @@ export const workItemsService = {
       begin + window.length < groups.length && last
         ? encodeReadyLaneCursor({ lane: 'container', group: last.position, member: null })
         : null;
+    const releases = hidden
+      ? null
+      : await workItemsService.getReleasesForItems(
+          window.map((g) => g.container!.id),
+          { workspaceId },
+        );
     return {
-      items: window.map((g) => presentContainerGroup(g, hidden)),
+      items: window.map((g) => ({
+        ...presentContainerGroup(g, hidden),
+        ...releaseFieldOf(g.container!.id, releases),
+      })),
       nextCursor,
     };
   },
@@ -9535,6 +9626,12 @@ async function listReadyLaneRows(
     window.map((p) => p.entry.row.id),
     readCtx,
   );
+  const releases = hidden
+    ? null
+    : await workItemsService.getReleasesForItems(
+        window.map((p) => p.entry.row.id),
+        readCtx,
+      );
   return {
     items: window.map(({ entry }) => {
       const r = entry.row;
@@ -9549,6 +9646,7 @@ async function listReadyLaneRows(
           assignee,
           inheritedSessionBranch: lineages[r.id] ?? null,
         }),
+        ...releaseFieldOf(r.id, releases),
         container: entry.container ? (containerOf.get(entry.container.id) ?? null) : null,
       };
     }),
@@ -9750,7 +9848,11 @@ async function buildReadyDispatchDto(
     targetRepoCloneUrl: dispatchRepo?.cloneUrl ?? null,
     targetRepoDefaultBranch: dispatchRepo?.defaultBranch ?? null,
   };
-  return toReadyItemDispatchDto(row, blockerRows, dispatchCtx);
+  const releases = await workItemsService.getReleasesForItems([row.id], ctx);
+  return {
+    ...toReadyItemDispatchDto(row, blockerRows, dispatchCtx),
+    ...releaseFieldOf(row.id, releases),
+  };
 }
 
 // `classifyBlockerReadiness` / `isOpenBlocker` / `BlockerReadinessState` MOVED to

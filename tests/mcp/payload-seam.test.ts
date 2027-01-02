@@ -541,7 +541,7 @@ const workItemDto = {
 
 describe('presentMcpWorkItem — the write confirmation', () => {
   it('maps the shared half AND keeps every aggregate column', () => {
-    const row = presentMcpWorkItem(workItemDto);
+    const row = presentMcpWorkItem(workItemDto, null);
     expect(row.key).toBe('PROD-2229');
     expect(row.numericKey).toBe(2229);
     expect(row.identifier).toBe('PROD-2229');
@@ -551,16 +551,18 @@ describe('presentMcpWorkItem — the write confirmation', () => {
   });
 
   it('is a NARROWING — it carries no `dependencies`, because a write reads no graph', () => {
-    expect(presentMcpWorkItem(workItemDto)).not.toHaveProperty('dependencies');
+    expect(presentMcpWorkItem(workItemDto, null)).not.toHaveProperty('dependencies');
   });
 
   it('round-trips through its own declared schema', () => {
-    expect(mcpWorkItemSchema.safeParse(presentMcpWorkItem(workItemDto)).success).toBe(true);
+    expect(mcpWorkItemSchema.safeParse(presentMcpWorkItem(workItemDto, null)).success).toBe(true);
   });
 
   it('`derived` accepts it and REFUSES a row missing a shared field', () => {
-    expect(derived(workItemWritePayload, presentMcpWorkItem(workItemDto)).key).toBe('PROD-2229');
-    const { title: _dropped, ...broken } = presentMcpWorkItem(workItemDto);
+    expect(derived(workItemWritePayload, presentMcpWorkItem(workItemDto, null)).key).toBe(
+      'PROD-2229',
+    );
+    const { title: _dropped, ...broken } = presentMcpWorkItem(workItemDto, null);
     expect(() => derived(workItemWritePayload, broken as never)).toThrow();
   });
 });
@@ -642,6 +644,7 @@ describe('presentMcpReadyRow / presentMcpReadyDispatch', () => {
     obsolescence: 'outdated' as const,
     obsolescenceNoteMd: 'Superseded by the new flow.',
     descriptionMd: 'the body',
+    release: null,
   };
 
   it('is a pure WIDENING — the row VALIDATES against v1’s ReadyItem schema', () => {
@@ -694,7 +697,7 @@ describe('presentMcpReadyRow / presentMcpReadyDispatch', () => {
     for (const { probe, part } of leafParts) {
       expect(sharedResourceSchema(probe.resource).safeParse(part).success).toBe(true);
     }
-    // …and a container page carries container rows, probed against `ReadyContainer`.
+    // …and a container page carries container rows, probed against `ReadyContainerRow`.
     const container = presentMcpReadyContainer({
       id: 'c1',
       key: 'PROD-2',
@@ -714,7 +717,7 @@ describe('presentMcpReadyRow / presentMcpReadyDispatch', () => {
     const cParts = listReadyPayload.probes.flatMap((probe) =>
       probe.select(cPage as never).map((part) => ({ probe, part })),
     );
-    expect(cParts.map((p) => p.probe.resource)).toEqual(['ReadyContainer']);
+    expect(cParts.map((p) => p.probe.resource)).toEqual(['ReadyContainerRow']);
     for (const { probe, part } of cParts) {
       expect(sharedResourceSchema(probe.resource).safeParse(part).success).toBe(true);
     }
@@ -951,20 +954,23 @@ describe('presentMcpWhoami', () => {
 
 describe('presentMcpMembershipMove', () => {
   it('adds `movedKeys` from v1’s presenter beside the rows MCP already returned', () => {
-    const moved = presentMcpMembershipMove([workItemDto]);
+    const moved = presentMcpMembershipMove([workItemDto], new Map());
     expect(moved.movedKeys).toEqual(['PROD-2229']);
     expect(moved.items).toHaveLength(1);
     expect(moved.items[0]!.key).toBe('PROD-2229');
   });
 
   it('an EMPTY move is an empty batch, not an error', () => {
-    const moved = presentMcpMembershipMove([]);
+    const moved = presentMcpMembershipMove([], new Map());
     expect(moved.movedKeys).toEqual([]);
     expect(moved.items).toEqual([]);
   });
 
   it('probes against the shared MembershipMoveResult', () => {
-    const built = derived(membershipMovePayload, presentMcpMembershipMove([workItemDto]));
+    const built = derived(
+      membershipMovePayload,
+      presentMcpMembershipMove([workItemDto], new Map()),
+    );
     for (const part of membershipMovePayload.probes[0]!.select(built as never)) {
       expect(sharedResourceSchema('MembershipMoveResult').safeParse(part).success).toBe(true);
     }
@@ -1169,7 +1175,7 @@ describe('the work-loop payloads', () => {
   });
 
   it('`mark_integrated` reuses the work-item shape and satisfies v1’s IntegrationResult', () => {
-    const row = presentMcpWorkItem(workItemDto);
+    const row = presentMcpWorkItem(workItemDto, null);
     expect(sharedResourceSchema('IntegrationResult').safeParse(row).success).toBe(true);
     const built = derived(markIntegratedPayload, row);
     expect(markIntegratedPayload.probes[0]!.select(built as never)).toEqual([row]);
