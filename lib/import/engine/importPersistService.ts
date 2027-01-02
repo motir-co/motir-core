@@ -45,6 +45,7 @@ import type { RelationshipKind } from '@/lib/dto/workItemLinks';
 import { canParent, type IssueType } from '@/lib/issues/parentRules';
 import type { IssueSourceConnector, SourceIssue } from '../connectors/types';
 import { importEngineService, type ImportEngineDeps } from './importEngineService';
+import { splitPageErrors } from './importPageErrors';
 import type {
   ImportMapping,
   ImportResolveContext,
@@ -155,6 +156,7 @@ export const importPersistService = {
     const seenCursors = new Set<string>();
     for (;;) {
       const page = await connector.listIssues(cursor);
+      const { unread, notes } = splitPageErrors(page);
       for (const issue of page.issues) {
         const progress = await persistOnePass1(
           issue,
@@ -164,12 +166,15 @@ export const importPersistService = {
           pending,
           counts,
         );
+        const issueNotes = notes.get(issue.externalId);
+        if (issueNotes && progress.type === 'item') progress.warnings.push(...issueNotes);
         yield progress;
         if (++processed % COUNTS_FLUSH_EVERY === 0)
           await flushCounts(importId, ctx.workspaceId, counts);
       }
-      // A connector's own per-issue fetch errors surface as failed issues too.
-      for (const e of page.errors) {
+      // An issue the source could not give surfaces as a failed issue too — the
+      // same ones the preview listed as unread.
+      for (const e of unread) {
         counts.failed += 1;
         yield {
           type: 'item',

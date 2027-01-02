@@ -67,9 +67,16 @@ export interface PlanRow {
   existingWorkItemId: string | null;
 }
 
+/** An issue the source could not give: what it is, when the source said, and why. */
+export interface UnreadIssue {
+  externalId: string | null;
+  message: string;
+}
+
 export interface PreviewResult {
   rows: PlanRow[];
   counts: { create: number; update: number; skip: number };
+  unread: UnreadIssue[];
 }
 
 export type RunProgress =
@@ -159,9 +166,11 @@ export async function preview(
       existingWorkItemId: string | null;
     }[];
     counts: { create: number; update: number; skip: number };
+    unread: UnreadIssue[];
   };
   return {
     counts: raw.counts,
+    unread: raw.unread,
     rows: raw.rows.map((r) => ({
       externalId: r.externalId,
       plan: r.plan,

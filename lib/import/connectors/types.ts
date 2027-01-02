@@ -111,7 +111,9 @@ export interface SourceFieldVocabulary {
 
 /** A per-issue (or per-row) error — collected, NOT fatal. A single bad issue is
  *  surfaced in the preview, never aborts the whole page/run (ADR §1, the
- *  card's per-issue-error contract). */
+ *  card's per-issue-error contract). An error whose `externalId` is also in the
+ *  page's `issues` is a note about an issue that DID arrive, incomplete; any
+ *  other is an issue that never arrived (`engine/importPageErrors.ts`). */
 export interface SourceIssueError {
   externalId: string | null;
   message: string;

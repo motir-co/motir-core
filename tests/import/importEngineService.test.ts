@@ -3,7 +3,11 @@ import {
   importEngineService,
   type ImportEngineDeps,
 } from '@/lib/import/engine/importEngineService';
-import type { ImportMapping, ImportResolveContext } from '@/lib/import/engine/types';
+import type {
+  ImportMapping,
+  ImportPreviewEntry,
+  ImportResolveContext,
+} from '@/lib/import/engine/types';
 import type {
   IssueSourceConnector,
   SourceIssue,
@@ -172,6 +176,16 @@ describe('importEngineService.buildResolveContext', () => {
   });
 });
 
+async function drainPreview(connector: IssueSourceConnector): Promise<ImportPreviewEntry[]> {
+  const entries: ImportPreviewEntry[] = [];
+  for await (const entry of importEngineService.previewFromConnector(connector, MAPPING, ctx(), {
+    lookupExisting: async () => null,
+  })) {
+    entries.push(entry);
+  }
+  return entries;
+}
+
 describe('importEngineService.previewFromConnector', () => {
   it('drives a paginated connector to exhaustion', async () => {
     const pages: Record<string, SourceIssuePage> = {
@@ -184,12 +198,47 @@ describe('importEngineService.previewFromConnector', () => {
       discoverFields: async () => ({ types: [], statuses: [], priorities: [], labels: [] }),
       listIssues: async (cursor) => pages[cursor ?? 'START']!,
     };
-    const rows = [];
-    for await (const row of importEngineService.previewFromConnector(connector, MAPPING, ctx(), {
-      lookupExisting: async () => null,
-    })) {
-      rows.push(row);
-    }
-    expect(rows.map((r) => r.externalId)).toEqual(['X-1', 'X-2']);
+    const entries = await drainPreview(connector);
+    expect(entries.map((e) => (e.type === 'row' ? e.row.externalId : e.type))).toEqual([
+      'X-1',
+      'X-2',
+    ]);
+  });
+
+  it("carries every page's errors: an absent issue as unread, a present one's as a warning", async () => {
+    const pages: Record<string, SourceIssuePage> = {
+      START: {
+        issues: [issue('X-1')],
+        nextCursor: '2',
+        errors: [
+          { externalId: 'X-9', message: 'map failed' },
+          { externalId: null, message: 'no id at all' },
+        ],
+      },
+      '2': {
+        issues: [issue('X-2'), issue('X-3')],
+        nextCursor: null,
+        errors: [
+          { externalId: 'X-2', message: 'comments unavailable' },
+          { externalId: 'X-2', message: 'no title' },
+        ],
+      },
+    };
+    const entries = await drainPreview({
+      source: 'github',
+      connect: async () => ({ source: 'github', sourceRef: 'a/b', issueCount: null }),
+      discoverFields: async () => ({ types: [], statuses: [], priorities: [], labels: [] }),
+      listIssues: async (cursor) => pages[cursor ?? 'START']!,
+    });
+
+    expect(entries.flatMap((e) => (e.type === 'unread' ? [e.issue] : []))).toEqual([
+      { externalId: 'X-9', message: 'map failed' },
+      { externalId: null, message: 'no id at all' },
+    ]);
+    const warnings = entries.flatMap((e) =>
+      e.type === 'row' ? [[e.row.externalId, e.row.warnings.slice(-2)]] : [],
+    );
+    expect(warnings[1]).toEqual(['X-2', ['comments unavailable', 'no title']]);
+    expect(JSON.stringify([warnings[0], warnings[2]])).not.toMatch(/unavailable|no title/);
   });
 });

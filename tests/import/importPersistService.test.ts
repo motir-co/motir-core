@@ -13,6 +13,7 @@ import type { ImportMapping, ImportResolveContext } from '@/lib/import/engine/ty
 import type {
   IssueSourceConnector,
   SourceIssue,
+  SourceIssueError,
   SourceIssuePage,
 } from '@/lib/import/connectors/types';
 import { UnknownStatusError, IllegalTransitionError } from '@/lib/workItems/errors';
@@ -69,6 +70,7 @@ function makeSourceIssue(overrides: Partial<SourceIssue> = {}): SourceIssue {
 function fakeConnector(
   source: IssueSourceConnector['source'],
   issues: SourceIssue[],
+  errors: SourceIssueError[] = [],
 ): IssueSourceConnector {
   return {
     source,
@@ -79,7 +81,7 @@ function fakeConnector(
       return { types: [], statuses: [], priorities: [], labels: [] };
     },
     async listIssues(): Promise<SourceIssuePage> {
-      return { issues, nextCursor: null, errors: [] };
+      return { issues, nextCursor: null, errors };
     },
   };
 }
@@ -355,6 +357,40 @@ describe('importPersistService.runImport', () => {
     expect(workItemCount).toBe(2);
     const failed = events.find((e) => e.type === 'item' && e.error);
     expect(failed && failed.type === 'item' && failed.externalId).toBe('BAD');
+  });
+
+  // MOTIR-13865: the run reads a page's errors by the preview's rule, so nothing
+  // the preview called importable comes back as a failure.
+  it('fails only the issue the source could not give; a note on one that arrived is a warning', async () => {
+    const fx = await makeWorkItemFixture();
+    const importId = await makeDraftImport(fx);
+    const connector = fakeConnector(
+      'jira',
+      [makeSourceIssue({ externalId: 'HERE', title: 'Arrived' })],
+      [
+        { externalId: 'HERE', message: 'comments unavailable' },
+        { externalId: 'GONE', message: 'map failed' },
+        { externalId: null, message: 'no id at all' },
+      ],
+    );
+
+    const events = await drain(
+      importPersistService.runImport({
+        importId,
+        connector,
+        mapping: MAPPING,
+        ctx: await resolveCtx(fx),
+      }),
+    );
+
+    expect(summaryOf(events).counts).toEqual({ created: 1, updated: 0, skipped: 0, failed: 2 });
+    const items = events.flatMap((e) => (e.type === 'item' ? [e] : []));
+    expect(items.map((e) => [e.externalId, e.error])).toEqual([
+      ['HERE', undefined],
+      ['GONE', 'map failed'],
+      ['(unknown)', 'no id at all'],
+    ]);
+    expect(items[0]!.warnings).toContain('comments unavailable');
   });
 
   it('is the SAME engine as the preview — preview classifies CREATE, the run persists, a re-preview classifies SKIP', async () => {

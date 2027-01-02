@@ -22,6 +22,7 @@ import type { ServiceContext } from '@/lib/workItems/serviceContext';
 import type { ImportConnectionConfig, ImportDiscoverResult, ImportDto } from '@/lib/dto/import';
 import { toImportDto } from '@/lib/mappers/importMappers';
 import type { ImportMapping, ImportPlanRow } from '@/lib/import/engine/types';
+import type { SourceIssueError } from '@/lib/import/connectors/types';
 import { importEngineService } from '@/lib/import/engine/importEngineService';
 import { markDerivedParentStatuses } from '@/lib/import/engine/importDerivedStatus';
 import { projectRepository } from '@/lib/repositories/projectRepository';
@@ -56,6 +57,9 @@ export interface CreateImportInput {
 export interface PreviewResult {
   rows: ImportPlanRow[];
   counts: { create: number; update: number; skip: number };
+  /** Issues the source could not give, with the reason. Not in `rows` or
+   *  `counts`: the run will not import them, and reports them as failed. */
+  unread: SourceIssueError[];
 }
 
 /**
@@ -185,14 +189,19 @@ export const importService = {
     );
 
     const rows: ImportPlanRow[] = [];
+    const unread: SourceIssueError[] = [];
     const counts = { create: 0, update: 0, skip: 0 };
-    for await (const row of importEngineService.previewFromConnector(
+    for await (const entry of importEngineService.previewFromConnector(
       connector,
       args.mapping,
       resolveCtx,
     )) {
-      rows.push(row);
-      counts[row.plan] += 1;
+      if (entry.type === 'unread') {
+        unread.push(entry.issue);
+        continue;
+      }
+      rows.push(entry.row);
+      counts[entry.row.plan] += 1;
     }
 
     // ── The derived-parent-status disclosure (Task MOTIR-2974) ────────────
@@ -243,7 +252,7 @@ export const importService = {
         tx,
       ),
     );
-    return { rows, counts };
+    return { rows, counts, unread };
   },
 
   /**
