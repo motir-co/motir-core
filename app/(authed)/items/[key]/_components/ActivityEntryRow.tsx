@@ -79,6 +79,7 @@ const FIELD_NAME_KEYS: Record<string, string> = {
   estimateMinutes: 'estimateMinutes',
   storyPoints: 'storyPoints',
   difficulty: 'difficulty',
+  release: 'release',
   obsolescence: 'obsolescence',
   obsolescenceNoteMd: 'obsolescenceNoteMd',
   type: 'type',

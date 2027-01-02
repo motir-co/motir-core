@@ -494,6 +494,9 @@ const REGISTRY: Record<string, RegistryEntry> = {
   // rendered like difficulty ("changed obsolescence None → outdated").
   obsolescence: textField(),
   storyPoints: textField(),
+  // The card's release (Story MOTIR-7139 · MOTIR-13913), by its VERSION as it was at write
+  // time: a release can be renamed or deleted, and the entry must still say what it was.
+  release: textField(),
   // The repo pin (Story 7.9 · MOTIR-1804) — a plain string scalar naming the repo
   // this item's work ships in. RENDERABLE, not suppressed: "which repo does this
   // ship in" is a real planning decision (one subtask = one repo = one PR), and a

@@ -17,3 +17,16 @@ export function dateOf(value: string): Date | null {
 export function dayOf(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
+
+/** Whether a release's day is over, in UTC: on the day itself it is not. */
+export function isDayOver(date: Date, now: Date = new Date()): boolean {
+  return dayOf(date) < dayOf(now);
+}
+
+/** An OPEN release takes cards: it is planned, and its day is not over (MOTIR-13913). */
+export function isReleaseOpen(
+  release: { stage: 'planned' | 'released'; releaseDate: Date },
+  now: Date = new Date(),
+): boolean {
+  return release.stage === 'planned' && !isDayOver(release.releaseDate, now);
+}

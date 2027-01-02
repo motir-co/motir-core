@@ -6,6 +6,7 @@ import {
   WorkItemKind as WorkItemKindEnum,
   type EstimationStatistic,
   type Executor,
+  type Release,
   type WorkItem,
   type WorkItemDifficulty,
   type WorkItemImplementationSource,
@@ -142,6 +143,23 @@ export interface WorkItemSubtreeRow {
    *  this row must select it by hand — the compiler cannot check the SQL. */
   subject: string | null;
   depth: number;
+}
+
+/** One card of `findReleaseScope` (MOTIR-13913). */
+export interface WorkItemReleaseScopeRow {
+  id: string;
+  parentId: string | null;
+  kind: WorkItemKind;
+  identifier: string;
+  title: string;
+  status: string;
+  releaseId: string | null;
+  releaseAddedWithId: string | null;
+  releaseHeldSince: Date | null;
+  /** Neither archived nor in triage. Always true below a root. */
+  live: boolean;
+  /** Whether a live card sits directly below it. */
+  hasChildren: boolean;
 }
 
 /**
@@ -2536,6 +2554,105 @@ export const workItemRepository = {
        WHERE "id" = ANY(${ids}::text[])
        ORDER BY "id"
        FOR UPDATE`;
+  },
+
+  /**
+   * The given cards and every LIVE card below them, in one read (MOTIR-13913): what
+   * putting them into a release looks at. A root comes back whatever its state, and an
+   * archived or triaged card below one stops the walk. Roots of another project or
+   * workspace are left out, which is how the caller learns of them. Ordered by key.
+   */
+  async findReleaseScope(
+    rootIds: readonly string[],
+    projectId: string,
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<WorkItemReleaseScopeRow[]> {
+    if (rootIds.length === 0) return [];
+    return tx.$queryRaw<WorkItemReleaseScopeRow[]>`
+      WITH RECURSIVE scope AS (
+        SELECT w."id", w."parentId"
+          FROM "work_item" w
+          WHERE w."id" = ANY(${[...rootIds]}::text[])
+            AND w."projectId" = ${projectId}
+            AND w."workspaceId" = ${workspaceId}
+        UNION
+        SELECT c."id", c."parentId"
+          FROM "work_item" c
+          JOIN scope s ON c."parentId" = s."id"
+          WHERE c."workspaceId" = ${workspaceId}
+            AND c."archivedAt" IS NULL
+            AND c."triagedAt" IS NULL
+      )
+      SELECT w."id", w."parentId", w."kind"::text AS "kind", w."identifier", w."title",
+             w."status", w."release_id" AS "releaseId",
+             w."release_added_with_id" AS "releaseAddedWithId",
+             w."release_held_since" AS "releaseHeldSince",
+             (w."archivedAt" IS NULL AND w."triagedAt" IS NULL) AS "live",
+             EXISTS (
+               SELECT 1 FROM "work_item" c
+                 WHERE c."parentId" = w."id"
+                   AND c."archivedAt" IS NULL
+                   AND c."triagedAt" IS NULL
+             ) AS "hasChildren"
+        FROM scope s
+        JOIN "work_item" w ON w."id" = s."id"
+        ORDER BY w."key"`;
+  },
+
+  /** The cards of a release, done, archived and triaged ones included, ordered by key. */
+  async findInRelease(
+    releaseId: string,
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<Array<{ id: string; releaseAddedWithId: string | null }>> {
+    return tx.workItem.findMany({
+      where: { releaseId, workspaceId },
+      select: { id: true, releaseAddedWithId: true },
+      orderBy: { key: 'asc' },
+    });
+  },
+
+  /**
+   * The release of each of the given cards that is in one, for the cards' own reads
+   * (MOTIR-13913). A developing project has no releases for anyone, so its cards answer
+   * none, also those put into one while it was live.
+   */
+  async findReleasesByIds(
+    ids: readonly string[],
+    workspaceId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<
+    Array<{ id: string; release: Pick<Release, 'id' | 'version' | 'releaseDate' | 'stage'> }>
+  > {
+    if (ids.length === 0) return [];
+    const rows = await tx.workItem.findMany({
+      where: {
+        id: { in: [...ids] },
+        workspaceId,
+        releaseId: { not: null },
+        project: { is: { phase: 'live' } },
+      },
+      select: {
+        id: true,
+        release: { select: { id: true, version: true, releaseDate: true, stage: true } },
+      },
+    });
+    return rows.flatMap(({ id, release }) => (release ? [{ id, release }] : []));
+  },
+
+  /** Write the release fields of many cards at once. The caller holds their locks. */
+  async updateReleaseByIds(
+    ids: readonly string[],
+    data: Pick<
+      Prisma.WorkItemUncheckedUpdateManyInput,
+      'releaseId' | 'releaseAddedByPerson' | 'releaseAddedWithId' | 'releaseHeldSince'
+    >,
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
+    if (ids.length === 0) return 0;
+    const result = await tx.workItem.updateMany({ where: { id: { in: [...ids] } }, data });
+    return result.count;
   },
 
   /**

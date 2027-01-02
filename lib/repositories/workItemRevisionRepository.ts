@@ -36,6 +36,16 @@ export const workItemRevisionRepository = {
     return tx.workItemRevision.create({ data });
   },
 
+  /** Insert many revision rows at once, one per card of a bulk write. Required `tx`, as `create`. */
+  async createMany(
+    data: Prisma.WorkItemRevisionCreateManyInput[],
+    tx: Prisma.TransactionClient,
+  ): Promise<number> {
+    if (data.length === 0) return 0;
+    const result = await tx.workItemRevision.createMany({ data });
+    return result.count;
+  },
+
   /**
    * The body a work item was CREATED with — the `descriptionMd` its `created`
    * revision recorded, or `null` when it was created with none (Story MOTIR-4930 ·

@@ -1,5 +1,6 @@
 // MOTIR-13853 — the releases routes against real Postgres. Only the session is stubbed.
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReleaseCardsReviewDto } from '@/lib/dto/releases';
 import type { WorkspaceContext } from '@/lib/workspaces/context';
 
 const session = { current: null as WorkspaceContext | null };
@@ -105,7 +106,12 @@ describe('an admin of a live project', () => {
       body: { releases: [] },
     });
     const created = await answer(await POST(json(BODY), at(p.key)));
-    const release = { id: expect.any(String), ...BODY, stage: 'planned' };
+    const release = {
+      id: expect.any(String),
+      ...BODY,
+      stage: 'planned',
+      open: expect.any(Boolean),
+    };
     expect(created).toEqual({ status: 201, body: release });
     const { id } = created.body as ProjectReleaseDto;
     expect(await answer(await PATCH(json({ description: null }), at(p.key, id)))).toEqual({
@@ -274,10 +280,26 @@ describe('the refusals', () => {
     expect(await stored()).toEqual(before);
   });
 
-  it('every refusal the service can raise has a status below 500', () => {
-    const raised = Object.values(errors).map((Refusal) => new Refusal('x'));
+  it('every refusal the service can raise has a status below 500', async () => {
+    const { ReleaseNotOpenError, ReleaseCardDoneError, ReleaseMoveUnconfirmedError, ...others } =
+      errors;
+    const raised = Object.values(others).map((Refusal) => new Refusal('x'));
     expect(raised).toHaveLength(7);
     for (const err of raised) expect(releaseErrorResponse(err)?.status).toBeLessThan(500);
+
+    const nextOpenRelease = { id: 'r1', version: '1.0', releaseDate: '2999-01-01' };
+    const cards = [{ id: 'w1', key: 'ACME-1', title: 'Card' }];
+    const review = { movesToToDo: cards } as unknown as ReleaseCardsReviewDto;
+    for (const [err, carried] of [
+      [new ReleaseNotOpenError(nextOpenRelease), { nextOpenRelease }],
+      [new ReleaseCardDoneError(cards), { cards }],
+      [new ReleaseMoveUnconfirmedError(review), { review }],
+    ] as const) {
+      expect(await answer(releaseErrorResponse(err)!)).toMatchObject({
+        status: 409,
+        body: { code: err.code, ...carried },
+      });
+    }
   });
 
   it('a failure nobody foresaw is not answered as a refusal', async () => {

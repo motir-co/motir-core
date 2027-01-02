@@ -645,6 +645,45 @@ export const workItemDeliveryRepository = {
     });
   },
 
+  /**
+   * Which of the given cards have an OPEN pull request linked to them directly
+   * (MOTIR-13913). An `inherited` row is a descendant's pull request, not the card's own.
+   */
+  async findIdsWithOwnOpenPullRequest(
+    workItemIds: readonly string[],
+    tx: Prisma.TransactionClient,
+  ): Promise<string[]> {
+    if (workItemIds.length === 0) return [];
+    const rows = await tx.workItemDelivery.findMany({
+      where: {
+        workItemId: { in: [...workItemIds] },
+        inherited: false,
+        pullRequest: { is: { state: 'open' } },
+      },
+      select: { workItemId: true },
+      distinct: ['workItemId'],
+    });
+    return rows.map((r) => r.workItemId);
+  },
+
+  /** Every card delivered by an OPEN pull request that delivers one of the given cards. */
+  async findIdsSharingOpenPullRequest(
+    workItemIds: readonly string[],
+    tx: Prisma.TransactionClient,
+  ): Promise<string[]> {
+    if (workItemIds.length === 0) return [];
+    const rows = await tx.workItemDelivery.findMany({
+      where: {
+        pullRequest: {
+          is: { state: 'open', deliveries: { some: { workItemId: { in: [...workItemIds] } } } },
+        },
+      },
+      select: { workItemId: true },
+      distinct: ['workItemId'],
+    });
+    return rows.map((r) => r.workItemId);
+  },
+
   /** The distinct pull requests the given cards deliver (MOTIR-11839). */
   async listPullRequestIdsByWorkItems(
     workItemIds: readonly string[],

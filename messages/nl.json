@@ -1957,6 +1957,7 @@
       "type": "Soort werk",
       "executor": "Uitvoerder",
       "difficulty": "Moeilijkheid",
+      "release": "Release",
       "obsolescence": "Veroudering",
       "obsolescenceNoteMd": "Verouderingsnotitie",
       "targetRepo": "Doelrepository",

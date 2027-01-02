@@ -1957,6 +1957,7 @@
       "type": "Tipo de trabajo",
       "executor": "Ejecutor",
       "difficulty": "Dificultad",
+      "release": "Versión",
       "obsolescence": "Obsolescencia",
       "obsolescenceNoteMd": "Nota de obsolescencia",
       "targetRepo": "Repositorio de destino",

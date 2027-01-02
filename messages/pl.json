@@ -1957,6 +1957,7 @@
       "type": "Rodzaj pracy",
       "executor": "Wykonawca",
       "difficulty": "Trudność",
+      "release": "Wydanie",
       "obsolescence": "Dezaktualizacja",
       "obsolescenceNoteMd": "Notatka o dezaktualizacji",
       "targetRepo": "Repozytorium docelowe",

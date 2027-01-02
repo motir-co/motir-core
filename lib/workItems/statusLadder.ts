@@ -280,3 +280,106 @@ export function childrenBelowClaimBar<T extends { status: string }>(
     (child) => rankOfStatus(child.status, statuses, keys) < CONTAINER_CLAIM_BAR_RANK,
   );
 }
+
+/** How many of a parent's live children stand on each rung. */
+export interface ChildRungCounts {
+  total: number;
+  todo: number;
+  inProgress: number;
+  implemented: number;
+  inReview: number;
+  approved: number;
+  done: number;
+}
+
+/**
+ * EVERY rung the children aggregate matches, highest first. The caller takes the
+ * highest one as the recompute's answer, and — on the forward arm only — falls to
+ * the next legal one, so a workflow that cannot make the top jump still advances
+ * the parent as far as its graph allows (see the fallback note at the call site)
+ * instead of stranding it.
+ *
+ * The `todo` rung (MOTIR-2891) is the FALLTHROUGH: it matches exactly when the
+ * parent has live children and no rung above it matched — i.e. there is open work
+ * down there and none of it has started. It is what lets the ladder express the
+ * state a `done` parent enters when a fresh `todo` child is added to it.
+ *
+ * A parent with NO live children matches nothing — "every child is done" must not
+ * be vacuously true (or creating a story would instantly complete it), and the
+ * todo rung must not fire on an empty set either (or creating a story would
+ * instantly un-complete its epic). Both are the same guard: derive from a child
+ * set, or do not derive.
+ */
+export function matchingRungs(agg: ChildRungCounts): Array<(typeof LADDER)[number]> {
+  if (agg.total === 0) return [];
+  const started = agg.inProgress + agg.implemented + agg.inReview + agg.approved;
+  const out: Array<(typeof LADDER)[number]> = [];
+  if (agg.done === agg.total) out.push(rungEntry('done'));
+  // THE `approved` RUNG (MOTIR-5140) — "everything below me has been APPROVED".
+  // Each clause below sums every bucket at-or-ABOVE its own rung, so inserting a
+  // rung means adding its clause AND widening every clause beneath it; a rung
+  // added without that widening silently stops its lower neighbours matching.
+  if (agg.approved > 0 && agg.done + agg.approved === agg.total) out.push(rungEntry('approved'));
+  if (agg.inReview > 0 && agg.done + agg.approved + agg.inReview === agg.total) {
+    out.push(rungEntry('in_review'));
+  }
+  // THE `implemented` RUNG (MOTIR-3229) — "everything below me is BUILT". Every
+  // child is implemented-or-better and at least one is at `implemented` itself;
+  // the `at least one` clause is what the in-review rung above has, and for the
+  // same reason: without it an all-in-review set would match here too and the
+  // first-match-wins scan would be the only thing separating them.
+  if (
+    agg.implemented > 0 &&
+    agg.done + agg.approved + agg.inReview + agg.implemented === agg.total
+  ) {
+    out.push(rungEntry('implemented'));
+  }
+  // ⚠️ `started` IS THE FOUR BUCKETS, NOT `inProgress` ALONE (four since
+  // MOTIR-5140 added `approved`). The aggregate
+  // splits `implemented` and `inReview` OUT of the in-progress category, so
+  // asking `inProgress > 0` alone would answer "nothing has started" for a
+  // parent whose every child is implemented — the exact reading MOTIR-3229 is
+  // about, one rung lower.
+  if (started > 0) out.push(rungEntry('in_progress'));
+  if (out.length === 0) out.push(rungEntry('todo')); // the fallthrough
+  return out;
+}
+
+/** The ladder entry for a rung — a lookup rather than an index, so the shared
+ *  LADDER can grow a rung without silently re-pointing an index here. */
+function rungEntry(rung: LadderRung): (typeof LADDER)[number] {
+  /* istanbul ignore next -- every rung named here is in the shared LADDER; the
+     non-null assertion narrows the type only */
+  return LADDER.find((entry) => entry.rung === rung)!;
+}
+
+/**
+ * The rung a parent's live children put it on, from their STATUS KEYS (MOTIR-13913): what
+ * the upward recompute would answer for a child set that is not stored yet. Null for no
+ * children. As in `aggregateChildrenStatus`, a status the workflow no longer has counts
+ * for nothing.
+ */
+export function rungOfChildren(
+  childStatusKeys: readonly string[],
+  statuses: ReadonlyArray<{ key: string; category: StatusCategoryDto }>,
+): LadderRung | null {
+  const keys = ladderKeysFrom(statuses);
+  const known = new Set(statuses.map((s) => s.key));
+  const counts: ChildRungCounts = {
+    total: 0,
+    todo: 0,
+    inProgress: 0,
+    implemented: 0,
+    inReview: 0,
+    approved: 0,
+    done: 0,
+  };
+  // In rank order, as RUNG_RANK numbers them.
+  const buckets = ['todo', 'inProgress', 'implemented', 'inReview', 'approved', 'done'] as const;
+  for (const key of childStatusKeys) {
+    if (!known.has(key)) continue;
+    counts.total += 1;
+    counts[buckets[rankOfStatus(key, statuses, keys)]!] += 1;
+  }
+  return matchingRungs(counts)[0]?.rung ?? null;
+}

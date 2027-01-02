@@ -459,6 +459,26 @@ export async function withdrawMergeQuestionOffReview(
   tx: Prisma.TransactionClient,
   set?: GateSetForResult,
 ): Promise<number> {
+  const withdrawn = await withdrawMergeQuestion(item, tx, set);
+  if (withdrawn > 0) {
+    console.warn('[gateSetFor] merge question withdrawn: the card is not in review', {
+      workItemId: item.id,
+      status: item.status,
+      withdrawn,
+    });
+  }
+  return withdrawn;
+}
+
+/**
+ * The withdrawal itself, for a caller whose reason is not the card's own status: a pull
+ * request it is asked about also delivers work that was just pulled back (MOTIR-13913).
+ */
+export async function withdrawMergeQuestion(
+  item: WorkItem,
+  tx: Prisma.TransactionClient,
+  set?: GateSetForResult,
+): Promise<number> {
   let withdrawn = 0;
   for (const kind of ['pull_request_approval', 'agent_review'] as const) {
     withdrawn += await approvalGateRepository.supersedeAwaitingByWorkItem(
@@ -476,13 +496,6 @@ export async function withdrawMergeQuestionOffReview(
       'pulled_back',
       tx,
     );
-  }
-  if (withdrawn > 0) {
-    console.warn('[gateSetFor] merge question withdrawn: the card is not in review', {
-      workItemId: item.id,
-      status: item.status,
-      withdrawn,
-    });
   }
   return withdrawn;
 }

@@ -103,6 +103,8 @@ export const APPROVED_SHAPE_IGNORED_KEYS: ReadonlySet<string> = new Set([
   // a person's dismissal of that verdict (bug MOTIR-10434) — the same kind of fact: it
   // overrules a review of the work and changes nothing the plan approved
   'reviewDismissal',
+  // the card's RELEASE (MOTIR-13913) — scheduling, as `sprintId` is
+  'release',
   // identity columns only a `created` row carries
   'projectId',
   'key',

@@ -39,6 +39,7 @@ import {
 } from '@/lib/issues/obsolescence';
 import { projectRepository } from '@/lib/repositories/projectRepository';
 import { promoteIfCiAlreadyGreen } from './ciPromotion';
+import { readCardReleases, releaseFieldOf, type CardReleases } from '@/lib/services/cardReleases';
 import { repoSetCompletionService } from './repoSetCompletionService';
 import {
   workItemRepository,
@@ -1287,6 +1288,7 @@ function assembleProjectForest(
   visitor = false,
   // The To fix tag's facts (MOTIR-7589 head, MOTIR-10309 Fixing) — empty for a Visitor.
   fixTags: FixTagFacts = NO_FIX_TAG_FACTS,
+  releases: CardReleases | null = null,
 ): WorkItemTreeNodeDto[] {
   const childrenByParent = new Map<string, WorkItemForestRow[]>();
   const roots: WorkItemForestRow[] = [];
@@ -1311,7 +1313,11 @@ function assembleProjectForest(
     }
     // Ancestor retention: drop only an unmatched node with no surviving child.
     if (prune && !row.matched && children.length === 0) return null;
-    const node = { ...toWorkItemTreeNodeDto(row, children), ...fixTagFieldsOf(row.id, fixTags) };
+    const node = {
+      ...toWorkItemTreeNodeDto(row, children),
+      ...fixTagFieldsOf(row.id, fixTags),
+      ...releaseFieldOf(row.id, releases),
+    };
     return visitor ? stripPrivateEpicTells(node, row.publicChildrenHidden) : node;
   };
 
@@ -1429,15 +1435,18 @@ function toVisitorTreeRowDto(row: WorkItemTreeRow): WorkItemTreeRowDto {
   return stripPrivateEpicTells(toWorkItemTreeRowDto(row), row.publicChildrenHidden);
 }
 
-function buildTreeLevel(
+/** A member's tree rows, each with its release (MOTIR-13913). */
+async function toMemberTreeRowDtos(
   rows: WorkItemTreeRow[],
-  take: number,
-  total: number,
-  visitor = false,
-): TreeLevelDto {
-  const hasMore = rows.length > take;
-  const page = hasMore ? rows.slice(0, take) : rows;
-  return { rows: page.map(visitor ? toVisitorTreeRowDto : toWorkItemTreeRowDto), hasMore, total };
+  workspaceId: string,
+  tx: Prisma.TransactionClient,
+): Promise<WorkItemTreeRowDto[]> {
+  const releases = await readCardReleases(
+    rows.map((r) => r.id),
+    workspaceId,
+    tx,
+  );
+  return rows.map((r) => ({ ...toWorkItemTreeRowDto(r), ...releaseFieldOf(r.id, releases) }));
 }
 
 /** One BAND of a folder-holding level: its full count, and a reader for a page inside it. */
@@ -1519,19 +1528,21 @@ async function readFolderLevel(
         folderLevel,
         excludeIds,
       ),
-      read: async (page) =>
-        (
-          await workItemRepository.findProjectTreeLevel(
-            projectId,
-            workspaceId,
-            null,
-            params.sort,
-            { ...page, excludeIds },
-            null,
-            tx,
-            folderLevel,
-          )
-        ).map(excludeIds ? toVisitorTreeRowDto : toWorkItemTreeRowDto),
+      read: async (page) => {
+        const rows = await workItemRepository.findProjectTreeLevel(
+          projectId,
+          workspaceId,
+          null,
+          params.sort,
+          { ...page, excludeIds },
+          null,
+          tx,
+          folderLevel,
+        );
+        return excludeIds
+          ? rows.map(toVisitorTreeRowDto)
+          : toMemberTreeRowDtos(rows, workspaceId, tx);
+      },
     });
     const folders = folderBand();
     const bands = await Promise.all(
@@ -1599,7 +1610,11 @@ async function listVisitorChildIssues(
       ),
     ]),
   );
-  return buildTreeLevel(rows, take, total, true);
+  return {
+    rows: rows.slice(0, take).map(toVisitorTreeRowDto),
+    hasMore: rows.length > take,
+    total,
+  };
 }
 
 /**
@@ -5503,7 +5518,16 @@ export const workItemsService = {
             tx,
           ),
         );
-    return assembleProjectForest(rows, repoFilterIsActive(repoFilter), visitor, fixTags);
+    const releases = visitor
+      ? null
+      : await withWorkspaceServiceContext(workspaceId, (tx) =>
+          readCardReleases(
+            rows.map((r) => r.id),
+            workspaceId,
+            tx,
+          ),
+        );
+    return assembleProjectForest(rows, repoFilterIsActive(repoFilter), visitor, fixTags, releases);
   },
 
   /**
@@ -6018,11 +6042,24 @@ export const workItemsService = {
             tx,
           ),
         );
+    const releases = opened.visitor
+      ? null
+      : await withWorkspaceServiceContext(project.workspaceId, (tx) =>
+          readCardReleases(
+            rows.map((r) => r.id),
+            project.workspaceId,
+            tx,
+          ),
+        );
     const items = rows.map((row) => {
       if (opened.visitor) {
         return stripPrivateEpicTells(toWorkItemListItemDto(row), row.publicChildrenHidden);
       }
-      return { ...toWorkItemListItemDto(row), ...fixTagFieldsOf(row.id, fixTags) };
+      return {
+        ...toWorkItemListItemDto(row),
+        ...fixTagFieldsOf(row.id, fixTags),
+        ...releaseFieldOf(row.id, releases),
+      };
     });
     return { items, total, page, pageSize };
   },
@@ -6234,8 +6271,8 @@ export const workItemsService = {
     }
     await projectAccessService.assertCanBrowse(parent.projectId, ctx);
     const { take, offset } = clampTreePage(params);
-    const [rows, total] = await withWorkspaceServiceContext(parent.workspaceId, (tx) =>
-      Promise.all([
+    return withWorkspaceServiceContext(parent.workspaceId, async (tx) => {
+      const [fetched, total] = await Promise.all([
         workItemRepository.findProjectTreeLevel(
           parent.projectId,
           parent.workspaceId,
@@ -6252,9 +6289,10 @@ export const workItemsService = {
           null,
           tx,
         ),
-      ]),
-    );
-    return buildTreeLevel(rows, take, total);
+      ]);
+      const rows = await toMemberTreeRowDtos(fetched.slice(0, take), parent.workspaceId, tx);
+      return { rows, hasMore: fetched.length > take, total };
+    });
   },
 
   /**
@@ -7207,8 +7245,12 @@ export const workItemsService = {
         ? null
         : (ancestors.find((a) => a.id === readiness.blockedByAncestorId) ?? null);
 
-    const itemRepositories = await withWorkspaceServiceContext(workspaceId, (tx) =>
-      workItemRepoRepository.listByWorkItem(item.id, tx),
+    const [itemRepositories, releases] = await withWorkspaceServiceContext(
+      workspaceId,
+      async (tx) => [
+        await workItemRepoRepository.listByWorkItem(item.id, tx),
+        visitor ? null : await readCardReleases([item.id], workspaceId, tx),
+      ],
     );
     // Never for a Visitor — the pointer names other cards.
     const fixGroup = visitor ? null : await readFixGroup(item, workspaceId);
@@ -7222,7 +7264,7 @@ export const workItemsService = {
             stripPrivateEpicTells(toWorkItemDto(item, itemRepositories), item.publicChildrenHidden),
             visitor.hiddenIds,
           )
-        : toWorkItemDto(item, itemRepositories),
+        : { ...toWorkItemDto(item, itemRepositories), ...releaseFieldOf(item.id, releases) },
       folderId: placement.folderId,
       placementFolder: placement.placementFolder,
       fixReason: item.fixReason,

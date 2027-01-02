@@ -1957,6 +1957,7 @@
       "type": "工作类型",
       "executor": "执行者",
       "difficulty": "难度",
+      "release": "发布",
       "obsolescence": "失效状态",
       "obsolescenceNoteMd": "失效说明",
       "targetRepo": "目标仓库",

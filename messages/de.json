@@ -1957,6 +1957,7 @@
       "type": "Arbeitstyp",
       "executor": "Ausführender",
       "difficulty": "Schwierigkeit",
+      "release": "Release",
       "obsolescence": "Veraltung",
       "obsolescenceNoteMd": "Notiz zur Veraltung",
       "targetRepo": "Ziel-Repository",

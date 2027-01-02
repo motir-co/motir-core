@@ -357,9 +357,12 @@ describe('ONE DOOR — a gate DECISION has exactly one writer (MOTIR-4796)', () 
       // …and, since MOTIR-13135, a plan approve that re-scopes a card, which replaces what
       // the open questions asked about (`replanned`) through a system write that never
       // reaches the status funnel either.
+      // …and, since MOTIR-13913, putting a card into a release, which takes work that has
+      // started back to To Do, whatever status it was at.
       callers: [
         'lib/approvalGates/withdrawOnArchive.ts',
         'lib/approvalGates/withdrawOnRescope.ts',
+        'lib/services/workItemReleaseService.ts',
         'lib/services/workItemsService.ts',
       ],
     },

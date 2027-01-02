@@ -86,6 +86,10 @@ const NEVER_A_REVISION_KEY: Record<string, string> = {
     'the embedding sweep’s poison-item bookkeeping, written by raw SQL, never a revision (MOTIR-8227)',
   embeddingFailedAttempts:
     'written with embeddingFailedHash by the same sweep, never a revision (MOTIR-8227)',
+  releaseId: 'recorded under `release`, by the release’s version (MOTIR-13913)',
+  releaseAddedByPerson: 'written with releaseId, never a revision (MOTIR-13913)',
+  releaseAddedWithId: 'recorded inside the `release` cell, by the parent’s key (MOTIR-13913)',
+  releaseHeldSince: 'the hold at To Do, which Motir keeps to itself (MOTIR-13913)',
 };
 
 type Disposition = 'shape' | 'ignored' | 'unclassified' | 'both';

@@ -15616,5 +15616,6 @@
   "settings.phase.readOnlyValue.live": "This project is live and ships on a schedule.",
   "settings.phase.refused.title": "This project stays Live",
   "settings.phase.refused.reason": "This project has a release, and a project can only go back to Developing while it has none.",
-  "settings.phase.refused.link": "Open releases"
+  "settings.phase.refused.link": "Open releases",
+  "activity.fields.release": "Release"
 }

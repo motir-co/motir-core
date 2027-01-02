@@ -935,6 +935,24 @@ export const approvalGateRepository = {
   },
 
   /**
+   * {@link lockAwaitingByWorkItem} for many cards in one statement (MOTIR-13913), in the
+   * same id order, so a save over many cards and a single transition queue on each other.
+   */
+  async lockAwaitingByWorkItems(
+    workItemIds: readonly string[],
+    tx: Prisma.TransactionClient,
+  ): Promise<Array<{ id: string; kind: ApprovalGateKind; workItemId: string }>> {
+    if (workItemIds.length === 0) return [];
+    return tx.$queryRaw<Array<{ id: string; kind: ApprovalGateKind; workItemId: string }>>`
+      SELECT "id", "kind", "work_item_id" AS "workItemId"
+      FROM "approval_gate"
+      WHERE "work_item_id" = ANY(${[...workItemIds]}::text[]) AND "state" = 'awaiting'
+      ORDER BY "id"
+      FOR UPDATE
+    `;
+  },
+
+  /**
    * RETIRE every `awaiting` gate on one work item, WHATEVER ITS KIND — the
    * withdraw a hand move that pulls the work back performs (Story MOTIR-4887 ·
    * Subtask MOTIR-5527; ADR `approval-gates.md` §6d AMENDMENT, rule 6).

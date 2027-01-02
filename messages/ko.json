@@ -1957,6 +1957,7 @@
       "type": "작업 종류",
       "executor": "실행 주체",
       "difficulty": "난이도",
+      "release": "릴리스",
       "obsolescence": "노후화",
       "obsolescenceNoteMd": "노후화 메모",
       "targetRepo": "대상 저장소",

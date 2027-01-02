@@ -1957,6 +1957,7 @@
       "type": "作業の種類",
       "executor": "実行者",
       "difficulty": "難易度",
+      "release": "リリース",
       "obsolescence": "陳腐化",
       "obsolescenceNoteMd": "陳腐化のメモ",
       "targetRepo": "対象リポジトリ",

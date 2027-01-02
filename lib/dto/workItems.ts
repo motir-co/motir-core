@@ -8,6 +8,7 @@
 // `string` (a fractional-index key is already a string and Decimals don't
 // JSON-serialize losslessly as numbers). The mapper owns those conversions.
 
+import type { CardReleaseDto } from '@/lib/dto/releases';
 import type { FixDetailDto, FixGroupPointerDto, WorkItemFixReasonDto } from '@/lib/dto/fixReason';
 import type { EdgeDisposition } from '@/lib/workItems/edgeDisposition';
 import type { ChoiceBodyDTO } from '@/lib/dto/approvalGate';
@@ -252,6 +253,9 @@ export interface WorkItemDto {
    * no join. Never infer emptiness from absence.
    */
   targetRepositories?: WorkItemRepositoryDto[];
+  /** The card's release, or null for none (MOTIR-13913). Absent when the read did not ask
+   *  for it, and for a Visitor: the public view of a project shows no releases. */
+  release?: CardReleaseDto | null;
   /**
    * Work-item PROVENANCE (Story MOTIR-1685) — how the item was PLANNED and how it
    * was IMPLEMENTED, each a `source · harness · model` triple. All six nullable:
@@ -807,6 +811,9 @@ export interface ProjectTreeFilter {
  * (`hasChildren === children.length > 0`).
  */
 export interface WorkItemTreeNodeDto {
+  /** The card's release, or null for none (MOTIR-13913). Absent when the read did not ask
+   *  for it, and for a Visitor: the public view of a project shows no releases. */
+  release?: CardReleaseDto | null;
   /** See {@link WorkItemListItemDto.childrenHidden} — a Visitor's private epic. */
   childrenHidden?: true;
   id: string;
@@ -1146,6 +1153,9 @@ export interface ProjectRoadmapDto {
  * views render identical cells.
  */
 export interface WorkItemListItemDto {
+  /** The card's release, or null for none (MOTIR-13913). Absent when the read did not ask
+   *  for it, and for a Visitor: the public view of a project shows no releases. */
+  release?: CardReleaseDto | null;
   id: string;
   kind: WorkItemKindDto;
   /** The NATURE of the leaf's work (Story 2.7) — surfaced as the row Type chip
