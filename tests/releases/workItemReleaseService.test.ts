@@ -785,7 +785,7 @@ describe('deleting', () => {
     expect((await releaseEntries(child.id)).at(-1)!.release).toEqual({
       from: '1.0',
       to: null,
-      addedWith: story.identifier,
+      addedWith: null,
     });
   });
 

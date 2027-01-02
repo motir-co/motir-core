@@ -12,6 +12,7 @@ import type { StatusCategoryDto } from '@/lib/dto/workflows';
 import type { WorkItemRefMap } from '@/lib/dto/workItems';
 import { useCommentsSort } from '@/lib/hooks/useCommentsSort';
 import { useActivityRevision } from '@/lib/hooks/useActivityRevision';
+import { activityRows } from '@/lib/activity/entryRows';
 import { entriesDrawAgentVerdict, walkToAgentVerdict } from '@/lib/activity/anchorWalk';
 import { agentVerdictRecordIdOfHash } from '@/lib/agentReview/verdictActivity';
 import { ContentSectionCard } from './ContentSectionCard';
@@ -352,7 +353,7 @@ export function AllSection({
             entry.type === 'comment' ? (
               <li key={`c:${entry.thread.id}`}>{commentEntry(entry.thread)}</li>
             ) : (
-              entry.entry.parts.map((part, partIndex) => (
+              activityRows(entry.entry.parts).map((part, partIndex) => (
                 <li key={`h:${entry.entry.id}:${partIndex}`}>
                   <ActivityEntryRow
                     entry={entry.entry}

@@ -96,7 +96,7 @@ async function aFullRelease(p: LiveProject) {
 describe('the cards of a deleted release', () => {
   it('all go to the chosen release, and nothing else about them changes', async () => {
     const p = await signedIn();
-    const { release, cards, child, story } = await aFullRelease(p);
+    const { release, cards, child } = await aFullRelease(p);
     const next = await aRelease(p, '2.0');
     const before = await everything();
     expect((await remove(p, release.id, { moveCardsTo: next.id })).status).toBe(204);
@@ -114,13 +114,13 @@ describe('the cards of a deleted release', () => {
     expect(after.revisions).toBe(before.revisions + cards.length);
     expect(await lastChange(child)).toEqual({
       by: p.ownerId,
-      diff: { release: { from: '1.0', to: '2.0', addedWith: story.identifier } },
+      diff: { release: { from: '1.0', to: '2.0', addedWith: null } },
     });
   });
 
   it('or are all taken out, and keep their status and their hold', async () => {
     const p = await signedIn();
-    const { release, cards, started, child, story } = await aFullRelease(p);
+    const { release, cards, started, child } = await aFullRelease(p);
     const before = await everything();
     expect((await remove(p, release.id, { moveCardsTo: null })).status).toBe(204);
     const after = await everything();
@@ -137,7 +137,7 @@ describe('the cards of a deleted release', () => {
     expect(after.gates).toEqual(before.gates);
     expect((await cardRow(started.id)).status).toBe('in_review');
     expect((await lastChange(child)).diff).toEqual({
-      release: { from: '1.0', to: null, addedWith: story.identifier },
+      release: { from: '1.0', to: null, addedWith: null },
     });
   });
 

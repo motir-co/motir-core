@@ -1930,9 +1930,13 @@
     "errorAllTitle": "활동을 불러오지 못했습니다",
     "errorDescription": "활동을 가져오는 중 문제가 발생했습니다.",
     "created": "<actor></actor> 님이 작업 항목을 만들었습니다",
+    "createdInRelease": "<actor></actor> 님이 상위 항목 <parent></parent>의 <field>{fieldName}</field>에 작업 항목을 만들었습니다",
+    "createdInReleaseHidden": "<actor></actor> 님이 상위 항목의 <field>{fieldName}</field>에 작업 항목을 만들었습니다",
     "archived": "<actor></actor> 님이 작업 항목을 보관했습니다",
     "unarchived": "<actor></actor> 님이 작업 항목을 복원했습니다",
     "changedField": "<actor></actor> 님이 <field>{fieldName}</field>을(를) 변경했습니다",
+    "releaseWithParent": "<actor></actor> 님이 <parent></parent> 항목과 함께 <field>{fieldName}</field>을(를) 변경했습니다",
+    "releaseWithHiddenParent": "<actor></actor> 님이 상위 항목과 함께 <field>{fieldName}</field>을(를) 변경했습니다",
     "updatedField": "<actor></actor> 님이 <field>{fieldName}</field>을(를) 업데이트했습니다",
     "movedToSprint": "<actor></actor> 님이 이 작업 항목을 <target>{targetName}</target>(으)로 이동했습니다",
     "movedToBacklog": "<actor></actor> 님이 이 작업 항목을 <target>{targetName}</target>(으)로 이동했습니다",
@@ -7953,18 +7957,12 @@
       "tiers": {
         "standard": {
           "useCase": "Motir AI 플래너로 프로젝트를 계획하세요.",
-          "features": [
-            "프로젝트를 상세하게 계획",
-            "크레딧 매월 갱신 · 언제든 충전"
-          ]
+          "features": ["프로젝트를 상세하게 계획", "크레딧 매월 갱신 · 언제든 충전"]
         },
         "pro": {
           "useCase": "Standard에 더해, 계획용 더 강력한 모델.",
           "prev": "Standard",
-          "features": [
-            "계획에 더 강력한 모델 사용",
-            "작업 유형별로 계획 모델 전환"
-          ]
+          "features": ["계획에 더 강력한 모델 사용", "작업 유형별로 계획 모델 전환"]
         },
         "max": {
           "useCase": "Pro에 더해, 계획된 작업을 에이전트에 넘길 여유.",

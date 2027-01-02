@@ -24,6 +24,8 @@ const resolvers: DisplayResolvers = {
   status: (key) => ({ type: 'status', key, label: `label:${key}` }),
   sprint: (id) => ({ type: 'sprint', sprintId: id, name: `sprint:${id}` }),
   issue: (id) => ({ type: 'issue', workItemId: id, identifier: `PROD-${id}` }),
+  issueByKey: (key) =>
+    key === 'GONE-1' ? null : { type: 'issue', workItemId: `id:${key}`, identifier: key },
   folder: (id) => ({ type: 'text', text: `folder:${id}` }),
   reviewChecklist: () => [],
 };
@@ -44,6 +46,44 @@ describe('anchors and non-object diffs', () => {
     expect(isDisplayableRevision('updated', 'scalar')).toBe(false);
     expect(isDisplayableRevision('updated', {})).toBe(false);
     expect(isDisplayableRevision('created', null)).toBe(true);
+  });
+});
+
+describe('the Release (MOTIR-13924)', () => {
+  const from = { type: 'none' as const };
+  const to = { type: 'text' as const, text: '1.0' };
+  const release = (addedWith: unknown) => ({ release: { from: null, to: '1.0', addedWith } });
+
+  it('names the parent it was added with in a field of its own', () => {
+    const refs = emptyDiffRefs();
+    collectDiffRefs('updated', release('PROD-1'), refs);
+    collectDiffRefs('created', release('PROD-2'), refs);
+    expect([...refs.issueKeys]).toEqual(['PROD-1', 'PROD-2']);
+    expect(parts('updated', release('PROD-1'))).toEqual([
+      { kind: 'field', field: 'release', from, to, withParent: true },
+      {
+        kind: 'field',
+        field: 'releaseAddedWith',
+        from,
+        to: { type: 'issue', workItemId: 'id:PROD-1', identifier: 'PROD-1' },
+      },
+    ]);
+  });
+
+  it('shows no stand-in for a parent that cannot be named', () => {
+    expect(parts('updated', release('GONE-1'))).toEqual([
+      { kind: 'field', field: 'release', from, to, withParent: true },
+    ]);
+  });
+
+  it('degrades to the generic part on a malformed value, and looks nothing up', () => {
+    const refs = emptyDiffRefs();
+    for (const addedWith of [null, 7]) collectDiffRefs('updated', release(addedWith), refs);
+    collectDiffRefs('updated', { release: '1.0' }, refs);
+    expect(refs.issueKeys.size).toBe(0);
+    expect(parts('updated', { release: '1.0' })).toEqual([
+      { kind: 'generic', key: 'release', from: null, to: '1.0' },
+    ]);
   });
 });
 

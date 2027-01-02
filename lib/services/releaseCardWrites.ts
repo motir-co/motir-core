@@ -15,7 +15,10 @@ export interface ReleaseChange {
   workItemId: string;
   from: string | null;
   to: string | null;
-  /** The parent it was added with, or, for a card taken out, had been added with. */
+  /**
+   * The parent it was added with, or, for a card taken out, had been added with. Null for a
+   * card that only followed when its release was deleted.
+   */
   addedWithId: string | null;
 }
 
@@ -73,7 +76,8 @@ export async function moveCardsOfRelease(
       workItemId: card.id,
       from: release.version,
       to: to?.version ?? null,
-      addedWithId: card.releaseAddedWithId,
+      // Nobody put the card there with a parent: it only went along with its release.
+      addedWithId: null,
     })),
     at.userId,
     tx,

@@ -14,7 +14,8 @@ export function NotYetReleasedLine({
   category,
   release,
 }: {
-  category: StatusCategoryDto;
+  /** Null while the card's status is not known. */
+  category: StatusCategoryDto | null;
   release: Pick<CardReleaseDto, 'version' | 'stage'> | null;
 }) {
   const t = useTranslations('cardRelease');

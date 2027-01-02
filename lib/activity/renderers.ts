@@ -35,6 +35,8 @@ export interface DiffRefs {
   statuses: Set<string>;
   sprints: Set<string>;
   issues: Set<string>;
+  /** Cards an entry recorded by KEY, which outlives the card (MOTIR-13924). */
+  issueKeys: Set<string>;
   folders: Set<string>;
   /** Review verdict records an `agent_verdict` entry names — for their checklist rows. */
   reviewRecords: Set<string>;
@@ -53,6 +55,8 @@ export interface DisplayResolvers {
   status(key: string): ActivityValueDto;
   sprint(id: string): ActivityValueDto;
   issue(id: string): ActivityValueDto;
+  /** A card recorded by its key, or null when it can't be named to this reader. */
+  issueByKey(key: string): ActivityValueDto | null;
   /** A folder, by name (MOTIR-5313); the placement a `folderId` diff records. */
   folder(id: string): ActivityValueDto;
   /**
@@ -65,9 +69,12 @@ export interface DisplayResolvers {
 type RefCollector = (value: unknown, refs: DiffRefs) => void;
 type PartRenderer = (key: string, value: unknown, r: DisplayResolvers) => ActivityEntryPartDto[];
 
-type RegistryEntry =
-  | { disposition: 'suppressed' }
-  | { disposition: 'renderable'; collectRefs?: RefCollector; render: PartRenderer };
+interface RenderableEntry {
+  disposition: 'renderable';
+  collectRefs?: RefCollector;
+  render: PartRenderer;
+}
+type RegistryEntry = { disposition: 'suppressed' } | RenderableEntry;
 
 // ---------------------------------------------------------------------------
 // Value helpers — defensive by design. A diff value is attacker-shaped as far
@@ -464,6 +471,53 @@ const reviewDismissalEntry: RegistryEntry = {
   },
 };
 
+/**
+ * The card's release (Story MOTIR-7139), by its VERSION as it was at write time: a release can
+ * be renamed or deleted, and the entry must still say what it was. The parent the card was put
+ * there with is a changed field of its own, `releaseAddedWith` (MOTIR-13924), so a reader that
+ * knows nothing of releases still gets it. A card taken out of its release names no parent.
+ */
+const addedWithKey = (value: unknown): string | null => {
+  const withKey = isRecord(value) && value['to'] !== null ? value['addedWith'] : null;
+  return typeof withKey === 'string' ? withKey : null;
+};
+const releaseEntry: RenderableEntry = {
+  disposition: 'renderable',
+  collectRefs: (value, refs) => {
+    const key = addedWithKey(value);
+    if (key !== null) refs.issueKeys.add(key);
+  },
+  render: (field, value, r) => {
+    const cell = asCell(value);
+    if (!cell) return [genericPart(field, value)];
+    const change = {
+      kind: 'field' as const,
+      field,
+      from: textValue(cell.from),
+      to: textValue(cell.to),
+    };
+    const key = addedWithKey(value);
+    if (key === null) return [change];
+    const parent = r.issueByKey(key);
+    return [
+      { ...change, withParent: true },
+      ...(parent
+        ? [
+            {
+              kind: 'field' as const,
+              field: RELEASE_PARENT_FIELD,
+              from: { type: 'none' as const },
+              to: parent,
+            },
+          ]
+        : []),
+    ];
+  },
+};
+
+/** The changed field that names the parent a card was put into its release with. */
+export const RELEASE_PARENT_FIELD = 'releaseAddedWith';
+
 /** Exact-match dispositions. */
 const REGISTRY: Record<string, RegistryEntry> = {
   // -- suppressed (the explicit noise policy) ------------------------------
@@ -494,9 +548,7 @@ const REGISTRY: Record<string, RegistryEntry> = {
   // rendered like difficulty ("changed obsolescence None → outdated").
   obsolescence: textField(),
   storyPoints: textField(),
-  // The card's release (Story MOTIR-7139 · MOTIR-13913), by its VERSION as it was at write
-  // time: a release can be renamed or deleted, and the entry must still say what it was.
-  release: textField(),
+  release: releaseEntry,
   // The repo pin (Story 7.9 · MOTIR-1804) — a plain string scalar naming the repo
   // this item's work ships in. RENDERABLE, not suppressed: "which repo does this
   // ship in" is a real planning decision (one subtask = one repo = one PR), and a
@@ -625,8 +677,9 @@ export function isDisplayableRevision(changeKind: string, diff: unknown): boolea
 
 /** Phase 1 — gather every id a revision's diff references (no I/O). */
 export function collectDiffRefs(changeKind: string, diff: unknown, refs: DiffRefs): void {
-  if (ANCHOR_KINDS.has(changeKind)) return;
   if (!isRecord(diff)) return;
+  if (changeKind === 'created') releaseEntry.collectRefs?.(diff['release'], refs);
+  if (ANCHOR_KINDS.has(changeKind)) return;
   for (const [key, value] of Object.entries(diff)) {
     const entry = dispositionFor(key);
     if (entry.disposition === 'renderable') entry.collectRefs?.(value, refs);
@@ -639,6 +692,7 @@ export function emptyDiffRefs(): DiffRefs {
     statuses: new Set(),
     sprints: new Set(),
     issues: new Set(),
+    issueKeys: new Set(),
     folders: new Set(),
     reviewRecords: new Set(),
   };
@@ -647,7 +701,8 @@ export function emptyDiffRefs(): DiffRefs {
 /**
  * Phase 2 — render a revision's parts from the resolved maps. `created` /
  * `archived` / `unarchived` render as their anchor part ("created the issue")
- * rather than a 17-field dump; every other kind walks the diff through the
+ * rather than a 17-field dump, and a creation adds the release the card started in
+ * (MOTIR-13924); every other kind walks the diff through the
  * registry, drops suppressed keys, and keeps the renderable remainder (mixed
  * diffs render partially). Returns [] only for a non-displayable revision.
  */
@@ -656,7 +711,13 @@ export function buildEntryParts(
   diff: unknown,
   resolvers: DisplayResolvers,
 ): ActivityEntryPartDto[] {
-  if (changeKind === 'created') return [{ kind: 'created' }];
+  if (changeKind === 'created') {
+    const release = isRecord(diff) ? diff['release'] : undefined;
+    return [
+      { kind: 'created' },
+      ...(release === undefined ? [] : releaseEntry.render('release', release, resolvers)),
+    ];
+  }
   if (changeKind === 'archived') return [{ kind: 'archived' }];
   if (changeKind === 'unarchived') return [{ kind: 'unarchived' }];
   const parts: ActivityEntryPartDto[] = [];

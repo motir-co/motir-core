@@ -1930,9 +1930,13 @@
     "errorAllTitle": "アクティビティを読み込めませんでした",
     "errorDescription": "アクティビティの取得中に問題が発生しました。",
     "created": "<actor></actor> が作業項目を作成しました",
+    "createdInRelease": "<actor></actor> が親<parent></parent>の<field>{fieldName}</field>に作業項目を作成しました",
+    "createdInReleaseHidden": "<actor></actor> が親の<field>{fieldName}</field>に作業項目を作成しました",
     "archived": "<actor></actor> が作業項目をアーカイブしました",
     "unarchived": "<actor></actor> が作業項目を復元しました",
     "changedField": "<actor></actor> が<field>{fieldName}</field>を変更しました",
+    "releaseWithParent": "<actor></actor> が<parent></parent>とともに<field>{fieldName}</field>を変更しました",
+    "releaseWithHiddenParent": "<actor></actor> が親とともに<field>{fieldName}</field>を変更しました",
     "updatedField": "<actor></actor> が<field>{fieldName}</field>を更新しました",
     "movedToSprint": "<actor></actor> がこの作業項目を<target>{targetName}</target>に移動しました",
     "movedToBacklog": "<actor></actor> がこの作業項目を<target>{targetName}</target>に移動しました",
@@ -7953,10 +7957,7 @@
       "tiers": {
         "standard": {
           "useCase": "Motir AI プランナーでプロジェクトを計画します。",
-          "features": [
-            "プロジェクトを詳細に計画",
-            "クレジットは毎月更新 · いつでも追加購入"
-          ]
+          "features": ["プロジェクトを詳細に計画", "クレジットは毎月更新 · いつでも追加購入"]
         },
         "pro": {
           "useCase": "Standard の全機能に加えて、より高性能な計画モデル。",

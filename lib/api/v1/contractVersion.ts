@@ -1440,7 +1440,14 @@
  *
  *   Additive: a new field in an existing request parameter.
  *
- *   ⚠️ RE-READ ON `origin/main` BEFORE MERGE: this claims `1.101.0` after `1.100.0` above. If a
+ * - `1.102.0` — MOTIR-13924 adds a card's release to its activity, as `field` parts. `release`
+ *   has the version before and after, also on the entry of a new card that started in a
+ *   release. `releaseAddedWith` has the parent the card was put there with, by its key, when
+ *   the caller may see it.
+ *
+ *   Additive: new values of an open field name, in a part the schema already had.
+ *
+ *   ⚠️ RE-READ ON `origin/main` BEFORE MERGE: this claims `1.102.0` after `1.101.0` above. If a
  *   sibling has taken it since, RENUMBER this entry.
  */
-export const V1_CONTRACT_VERSION = '1.101.0';
+export const V1_CONTRACT_VERSION = '1.102.0';

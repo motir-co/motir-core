@@ -42,7 +42,18 @@ export type ActivityEntryPartDto =
   | { kind: 'created' }
   | { kind: 'archived' }
   | { kind: 'unarchived' }
-  | { kind: 'field'; field: string; from: ActivityValueDto; to: ActivityValueDto }
+  | {
+      kind: 'field';
+      field: string;
+      from: ActivityValueDto;
+      to: ActivityValueDto;
+      /**
+       * On a `release` only (MOTIR-13924): the card was put there together with a parent.
+       * The next part names that parent, as the field `releaseAddedWith`. Without one, the
+       * parent is deleted or the reader may not see it.
+       */
+      withParent?: true;
+    }
   | { kind: 'fieldEdited'; field: string }
   | { kind: 'link'; op: 'added' | 'removed'; linkKind: string; target: ActivityValueDto }
   | { kind: 'collection'; field: string; op: 'added' | 'removed'; items: string[] }

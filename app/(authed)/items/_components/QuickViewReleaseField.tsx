@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { NotYetReleasedLine } from '@/components/releases/NotYetReleasedLine';
 import { ReleasePicker } from '@/components/releases/ReleasePicker';
 import { ReleaseValue } from '@/components/releases/ReleaseValue';
 import { readStoredCard, useCardReleaseChange } from '@/components/releases/useCardReleaseChange';
@@ -60,6 +61,7 @@ export function QuickViewReleaseField({
       note={
         <>
           {change.note}
+          <NotYetReleasedLine category={card.statusCategory} release={card.release} />
           {change.review}
         </>
       }

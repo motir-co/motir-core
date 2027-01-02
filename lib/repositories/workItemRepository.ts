@@ -1446,6 +1446,16 @@ export const workItemRepository = {
     });
   },
 
+  /** The cards with these key numbers in one project, archived ones included. */
+  async findByKeyNumbers(
+    projectId: string,
+    keys: readonly number[],
+    tx: Prisma.TransactionClient,
+  ): Promise<WorkItem[]> {
+    if (keys.length === 0) return [];
+    return tx.workItem.findMany({ where: { projectId, key: { in: [...keys] } } });
+  },
+
   /**
    * {@link findByIdentifiers} across a WHOLE workspace, archived items included —
    * resolving a `motir:` link written with a card's KEY where its id belongs

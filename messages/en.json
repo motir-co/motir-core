@@ -1930,9 +1930,13 @@
     "errorAllTitle": "Couldn't load activity",
     "errorDescription": "Something went wrong fetching the activity.",
     "created": "<actor></actor> created the work item",
+    "createdInRelease": "<actor></actor> created the work item in the <field>{fieldName}</field> of its parent <parent></parent>",
+    "createdInReleaseHidden": "<actor></actor> created the work item in the <field>{fieldName}</field> of its parent",
     "archived": "<actor></actor> archived the work item",
     "unarchived": "<actor></actor> restored the work item",
     "changedField": "<actor></actor> changed the <field>{fieldName}</field>",
+    "releaseWithParent": "<actor></actor> changed the <field>{fieldName}</field> together with <parent></parent>",
+    "releaseWithHiddenParent": "<actor></actor> changed the <field>{fieldName}</field> together with its parent",
     "updatedField": "<actor></actor> updated the <field>{fieldName}</field>",
     "movedToSprint": "<actor></actor> moved this work item to <target>{targetName}</target>",
     "movedToBacklog": "<actor></actor> moved this work item to the <target>{targetName}</target>",
@@ -7953,10 +7957,7 @@
       "tiers": {
         "standard": {
           "useCase": "Plan your projects with the Motir AI planner.",
-          "features": [
-            "Plan the project, in detail",
-            "Credits refresh monthly · top up anytime"
-          ]
+          "features": ["Plan the project, in detail", "Credits refresh monthly · top up anytime"]
         },
         "pro": {
           "useCase": "Standard, plus stronger models for planning.",

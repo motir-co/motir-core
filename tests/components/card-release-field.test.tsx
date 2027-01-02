@@ -16,11 +16,12 @@ import type { WorkflowDto } from '@/lib/dto/workflows';
 // MOTIR-13915), per `design/releases/releases--add-cards.mock.html` panels 1, 2 and 14.
 // Both are driven by the same cases, because both say the same.
 
-const { api, list, refresh, updateIssueAction } = vi.hoisted(() => ({
+const { api, list, refresh, updateIssueAction, changeStatusAction } = vi.hoisted(() => ({
   api: { review: vi.fn(), save: vi.fn() },
   list: vi.fn(),
   refresh: vi.fn(),
   updateIssueAction: vi.fn(),
+  changeStatusAction: vi.fn(),
 }));
 vi.mock('@/lib/releases/cardReleaseClient', () => ({ cardReleaseClient: api }));
 vi.mock('@/lib/releases/client', () => ({ releasesClient: { list } }));
@@ -31,7 +32,7 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('@/app/(authed)/items/[key]/edit/actions', () => ({
   updateIssueAction,
-  changeStatusAction: vi.fn(),
+  changeStatusAction,
 }));
 vi.mock('@/app/(authed)/items/actions', () => ({ listCandidateParentsAction: vi.fn() }));
 vi.mock('@/app/(authed)/items/[key]/customFieldActions', () => ({
@@ -298,6 +299,50 @@ describe.each(Object.keys(SURFACES) as Surface[])('the Release field on the %s',
     expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual([
       'No release',
     ]);
+  });
+
+  const LINE = /^In release .*, not yet released$/;
+  it('says that a done card is not with users yet, also once the date has passed', () => {
+    for (const canEdit of [true, false])
+      for (const release of [V1, PAST]) {
+        const drawn = draw({ status: 'done', release, canEdit });
+        expect(within(field()).getByText(LINE).textContent).toBe(
+          `In release ${release.version}, not yet released`,
+        );
+        expect(screen.getAllByText('Done').length).toBeGreaterThan(0);
+        drawn.unmount();
+      }
+  });
+
+  it('says nothing for a released release, for none, and on a card that is not done', () => {
+    for (const shown of [
+      { status: 'done', release: OUT },
+      { status: 'done', release: null },
+      { status: 'in_review', release: V1 },
+      { status: 'done', release: V1, live: false },
+    ] as Shown[]) {
+      const drawn = draw(shown);
+      expect(screen.queryByText(LINE)).toBeNull();
+      drawn.unmount();
+    }
+  });
+
+  it('takes the line away with the release, without a reload', async () => {
+    storedAs({ status: 'done', release: null });
+    draw({ status: 'done', release: V1 });
+    await pick('No release');
+    await waitFor(() => expect(screen.queryByText(LINE)).toBeNull());
+  });
+
+  it('follows the status that is picked on the card', async () => {
+    changeStatusAction.mockResolvedValue({ ok: true });
+    draw({ status: 'in_review', release: V1 });
+    expect(screen.queryByText(LINE)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Edit Status/i }));
+    const closed = screen.queryByRole('combobox', { name: 'Status' });
+    if (closed?.getAttribute('aria-expanded') === 'false') fireEvent.click(closed);
+    fireEvent.click(await screen.findByRole('option', { name: /Done$/ }));
+    expect(await within(field()).findByText(LINE)).toBeTruthy();
   });
 
   it('saves a change that reaches nothing else at once, and shows it when it is stored', async () => {

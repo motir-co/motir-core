@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { Bot, Calendar, Clock, Folder, GitBranch, Goal, Plus, User } from 'lucide-react';
+import { NotYetReleasedLine } from '@/components/releases/NotYetReleasedLine';
 import { ReleasePicker } from '@/components/releases/ReleasePicker';
 import { ReleaseValue } from '@/components/releases/ReleaseValue';
 import { readStoredCard, useCardReleaseChange } from '@/components/releases/useCardReleaseChange';
@@ -1000,6 +1001,10 @@ export function CoreFieldsPanel({
               <ReleaseValue release={eff.release ?? null} />
             )}
             {releaseChange.note}
+            <NotYetReleasedLine
+              category={statusMeta?.category ?? null}
+              release={eff.release ?? null}
+            />
           </FieldCard>
           {releaseChange.review}
         </div>

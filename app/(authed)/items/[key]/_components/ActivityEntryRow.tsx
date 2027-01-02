@@ -10,7 +10,8 @@ import { ValueChip } from '@/components/ui/MultiSelectPicker';
 import { labelTint } from '@/lib/labels/labelTint';
 import { formatDate } from '@/lib/utils/datetime';
 import type { Locale } from '@/lib/i18n/locales';
-import type { ActivityEntryDto, ActivityEntryPartDto, ActivityValueDto } from '@/lib/dto/activity';
+import type { ActivityEntryDto, ActivityValueDto } from '@/lib/dto/activity';
+import type { ActivityRow } from '@/lib/activity/entryRows';
 import type { StatusCategoryDto } from '@/lib/dto/workflows';
 import { StatusPill } from '@/components/issues/StatusPill';
 import { useReaderRoutes } from '@/lib/visitor/useReaderRoutes';
@@ -112,7 +113,7 @@ export function ActivityEntryRow({
   statusCategories,
 }: {
   entry: ActivityEntryDto;
-  part: ActivityEntryPartDto;
+  part: ActivityRow;
   /** Status key → lifecycle category (the project workflow) — the Pill tint. */
   statusCategories: Readonly<Record<string, StatusCategoryDto>>;
 }) {
@@ -128,7 +129,7 @@ function RevisionEntryRow({
   statusCategories,
 }: {
   entry: ActivityEntryDto;
-  part: Exclude<ActivityEntryPartDto, { kind: 'agentVerdict' }>;
+  part: Exclude<ActivityRow, { kind: 'agentVerdict' }>;
   statusCategories: Readonly<Record<string, StatusCategoryDto>>;
 }) {
   const routes = useReaderRoutes();
@@ -287,6 +288,19 @@ function RevisionEntryRow({
           }),
           values: valueLine(valueSide(part.from, 'from'), valueSide(part.to, 'to')),
         };
+      }
+      // Put into a release together with its parent, or created in its parent's (MOTIR-13924).
+      // A parent this reader can't be shown is "its parent", with no key and no id.
+      case 'releaseWithParent': {
+        const { created, parent } = part;
+        const values = valueLine(valueSide(part.from, 'from'), valueSide(part.to, 'to'));
+        const said = { actor, field: fieldChunk, fieldName: fieldName('release') };
+        if (parent?.type !== 'issue') {
+          const key = created ? 'createdInReleaseHidden' : 'releaseWithHiddenParent';
+          return { sentence: t.rich(key, said), values };
+        }
+        const key = created ? 'createdInRelease' : 'releaseWithParent';
+        return { sentence: t.rich(key, { ...said, parent: () => issueSide(parent) }), values };
       }
       case 'link': {
         const kindKey = LINK_KIND_KEYS[part.linkKind];

@@ -26,6 +26,7 @@ const resolvers: DisplayResolvers = {
   status: (key) => ({ type: 'text', text: key }),
   sprint: (id) => ({ type: 'sprint', sprintId: id, name: 'Sprint 4' }),
   issue: (id) => ({ type: 'issue', workItemId: id, identifier: 'MOTIR-2' }),
+  issueByKey: () => null,
   folder: (id) => ({ type: 'text', text: id }),
   reviewChecklist: () => [],
 };

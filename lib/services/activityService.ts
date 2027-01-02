@@ -171,6 +171,18 @@ async function resolveActivityItem(
 }
 
 /**
+ * The number in a recorded card key. A project can change its key, which renames every card in
+ * it, and the number is what stays. A parent is always in its child's own project.
+ */
+function keyNumberOf(key: string): number {
+  return Number(key.slice(key.lastIndexOf('-') + 1));
+}
+
+function keyNumbersOf(keys: ReadonlySet<string>): number[] {
+  return [...keys].map(keyNumberOf).filter(Number.isSafeInteger);
+}
+
+/**
  * Build the page's DisplayResolvers from ONE batched lookup set: gather every
  * id the page references (actors + diff refs), then at most one read per
  * source. Missing referents resolve to the stored-id fallback form.
@@ -194,9 +206,8 @@ async function buildResolvers(
   // (checked against `pg_policies`), so it stays on the singleton.
   const users =
     refs.users.size > 0 ? await userRepository.findByIds([...refs.users]) : ([] as User[]);
-  const { statuses, sprints, issues, folders, reviewRecords } = await withWorkspaceServiceContext(
-    ctx.workspaceId,
-    async (tx) => ({
+  const { statuses, sprints, issues, issuesByKey, folders, reviewRecords } =
+    await withWorkspaceServiceContext(ctx.workspaceId, async (tx) => ({
       statuses:
         refs.statuses.size > 0
           ? await workflowsRepository.findStatuses(item.projectId, ctx.workspaceId, tx)
@@ -209,6 +220,11 @@ async function buildResolvers(
         refs.issues.size > 0
           ? await workItemRepository.findByIds([...refs.issues], tx)
           : ([] as WorkItem[]),
+      issuesByKey: await workItemRepository.findByKeyNumbers(
+        item.projectId,
+        keyNumbersOf(refs.issueKeys),
+        tx,
+      ),
       folders: refs.folders.size > 0 ? await folderRepository.findByIds([...refs.folders], tx) : [],
       // The checklist rows an agent-verdict entry draws (MOTIR-10460), read from the
       // RECORDS — held to this card, so a snapshot naming another card's record shows none.
@@ -220,8 +236,7 @@ async function buildResolvers(
               tx,
             )
           : [],
-    }),
-  );
+    }));
 
   const userById = new Map(users.map((u) => [u.id, u]));
   const checklistByRecord = new Map(
@@ -235,12 +250,11 @@ async function buildResolvers(
   const folderById = new Map(
     folders.filter((f) => f.workspaceId === ctx.workspaceId).map((f) => [f.id, f]),
   );
-  const issueById = new Map(
-    issues
-      .filter((w) => w.workspaceId === ctx.workspaceId)
-      .filter((w) => !hidden || (w.projectId === item.projectId && !hidden.has(w.id)))
-      .map((w) => [w.id, w]),
-  );
+  const readable = (w: WorkItem): boolean =>
+    w.workspaceId === ctx.workspaceId &&
+    (!hidden || (w.projectId === item.projectId && !hidden.has(w.id)));
+  const issueById = new Map(issues.filter(readable).map((w) => [w.id, w]));
+  const issueByKeyNumber = new Map(issuesByKey.filter(readable).map((w) => [w.key, w]));
 
   return {
     user(id: string): ActivityUserValue {
@@ -258,6 +272,10 @@ async function buildResolvers(
         return { type: 'issue', workItemId: WITHHELD_ISSUE_ID, identifier: null };
       }
       return { type: 'issue', workItemId: id, identifier: issueById.get(id)?.identifier ?? null };
+    },
+    issueByKey(key: string): ActivityValueDto | null {
+      const found = issueByKeyNumber.get(keyNumberOf(key));
+      return found ? { type: 'issue', workItemId: found.id, identifier: found.identifier } : null;
     },
     // A folder renders by its CURRENT name; one deleted since the entry was
     // written has none to show, and says so rather than printing an id.

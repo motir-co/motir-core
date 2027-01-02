@@ -15735,5 +15735,9 @@
   "releases.delete.targetGone": "The release you chose was deleted. No other release is open.",
   "issueViews.advancedFieldRelease": "Release",
   "settings.board.storedFilter.staleRowRelease": "Condition {n} · {field}: a release that was deleted",
-  "boards.headerFilter.staleTooltipRelease": "This release was deleted, so this condition matches nothing."
+  "boards.headerFilter.staleTooltipRelease": "This release was deleted, so this condition matches nothing.",
+  "activity.releaseWithParent": "<actor></actor> changed the <field>{fieldName}</field> together with <parent></parent>",
+  "activity.releaseWithHiddenParent": "<actor></actor> changed the <field>{fieldName}</field> together with its parent",
+  "activity.createdInRelease": "<actor></actor> created the work item in the <field>{fieldName}</field> of its parent <parent></parent>",
+  "activity.createdInReleaseHidden": "<actor></actor> created the work item in the <field>{fieldName}</field> of its parent"
 }

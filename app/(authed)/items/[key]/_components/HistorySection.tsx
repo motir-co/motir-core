@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { History } from 'lucide-react';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { activityRows } from '@/lib/activity/entryRows';
 import type { ActivityEntryDto, ActivityHistoryPageDto } from '@/lib/dto/activity';
 import type { StatusCategoryDto } from '@/lib/dto/workflows';
 import { useCommentsSort } from '@/lib/hooks/useCommentsSort';
@@ -161,7 +162,7 @@ export function HistorySection({
             </>
           ) : null}
           {displayEntries.map((entry) =>
-            entry.parts.map((part, partIndex) => (
+            activityRows(entry.parts).map((part, partIndex) => (
               <li key={`${entry.id}:${partIndex}`}>
                 <ActivityEntryRow entry={entry} part={part} statusCategories={statusCategories} />
               </li>
