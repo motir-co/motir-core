@@ -6,6 +6,7 @@ import { workflowsService } from '@/lib/services/workflowsService';
 import { importService } from '@/lib/services/importService';
 import { importSourceIdentityService } from '@/lib/services/importSourceIdentityService';
 import { githubIdentityService } from '@/lib/services/githubIdentityService';
+import { PermissionDeniedError } from '@/lib/projects/errors';
 import type { ImportDto } from '@/lib/dto/import';
 
 // Server-side data for the import wizard (Story 7.16 · MOTIR-942). Read via the
@@ -95,7 +96,10 @@ export async function loadImportWizard(opts: {
       ? importService.getImport(opts.importId, ctx).catch(() => null)
       : Promise.resolve(null),
     // Null for a member who may not run imports.
-    importService.getRunningImport(active.id, ctx).catch(() => null),
+    importService.getRunningImport(active.id, ctx).catch((err: unknown) => {
+      if (err instanceof PermissionDeniedError) return null;
+      throw err;
+    }),
   ]);
 
   return {

@@ -397,10 +397,14 @@ export const importService = {
   async getRunningImport(projectId: string, ctx: ServiceContext): Promise<ImportDto | null> {
     await assertCanRunImports(projectId, ctx);
     const row = await withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
-      importRepository.findLatestForProject(projectId, ctx.workspaceId, tx),
+      importRepository.findRunningForProject(
+        projectId,
+        ctx.workspaceId,
+        importRunLeaseCutoff(),
+        tx,
+      ),
     );
-    const dto = row && toImportDto(row);
-    return dto?.status === 'running' ? dto : null;
+    return row && toImportDto(row);
   },
 
   /** Load an import in the acting workspace or throw a 404. */

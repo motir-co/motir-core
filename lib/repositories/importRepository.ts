@@ -178,6 +178,22 @@ export const importRepository = {
     });
   },
 
+  /** The project's newest import a live run holds: `running`, and renewed at or
+   *  after `leaseCutoff`. Null when there is none. */
+  async findRunningForProject(
+    projectId: string,
+    workspaceId: string,
+    leaseCutoff: Date,
+    tx?: Prisma.TransactionClient,
+  ): Promise<ImportRow | null> {
+    const client = tx ?? dbRead;
+    return client.import.findFirst({
+      where: { projectId, workspaceId, status: 'running', updatedAt: { gte: leaseCutoff } },
+      omit: WITHOUT_CONNECTION,
+      orderBy: { createdAt: 'desc' },
+    });
+  },
+
   /** The project's most recent import RUN in ANY status, or null when the
    *  project has none (MOTIR-8770 — the migrate run reports it so the wizard can
    *  show an import that keeps running in the background). Ordered by

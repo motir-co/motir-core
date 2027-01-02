@@ -1,3 +1,4 @@
+import { Children, isValidElement, type ReactNode } from 'react';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/lib/db';
 import { importService } from '@/lib/services/importService';
@@ -27,6 +28,11 @@ vi.mock('@/lib/auth/requireCompliantSession', () => ({
       ? { ok: true, ctx: gate.ctx }
       : { ok: false, response: new Response(null, { status: 401 }) },
 }));
+vi.mock('@/lib/auth', async (original) => ({
+  ...(await original<typeof import('@/lib/auth')>()),
+  getSession: async () => null,
+}));
+vi.mock('next-intl/server', () => ({ getTranslations: async () => (key: string) => key }));
 vi.mock('@/lib/workspaces', async (original) => ({
   ...(await original<typeof import('@/lib/workspaces')>()),
   getWorkspaceContext: async () => gate.ctx,
@@ -36,6 +42,12 @@ import { POST } from '@/app/api/import/[id]/run/route';
 import { POST as STOP } from '@/app/api/import/[id]/stop/route';
 import { GET } from '@/app/api/import/[id]/route';
 import { loadImportWizard } from '@/app/(onboarding)/onboarding/import/_data';
+import OnboardingImportPage from '@/app/(onboarding)/onboarding/import/page';
+import {
+  ImportWizard,
+  type ImportWizardProps,
+} from '@/app/(onboarding)/onboarding/import/_components/ImportWizard';
+import { IMPORT_RUN_LEASE_MS } from '@/lib/import/engine/importRunLease';
 
 beforeEach(async () => {
   await adminDb.$executeRawUnsafe('TRUNCATE TABLE "work_item" RESTART IDENTITY CASCADE');
@@ -353,6 +365,17 @@ describe('POST /api/import/:id/stop', () => {
   });
 });
 
+/** The props the page hands the wizard, wherever in its layout it puts it. */
+function wizardProps(node: ReactNode): ImportWizardProps | undefined {
+  for (const child of Children.toArray(node)) {
+    if (!isValidElement<{ children?: ReactNode }>(child)) continue;
+    if (child.type === ImportWizard) return child.props as unknown as ImportWizardProps;
+    const inside = wizardProps(child.props.children);
+    if (inside) return inside;
+  }
+  return undefined;
+}
+
 describe('importService.getRunningImport', () => {
   it('finds the import that is running, and nothing once it has ended', async () => {
     const { importId, projectId, ctx, run, work } = await makeImport();
@@ -362,6 +385,27 @@ describe('importService.getRunningImport', () => {
     await work();
     expect(await importService.getRunningImport(projectId, ctx)).toBeNull();
   });
+
+  it('finds it behind a newer draft, and not once its worker is dead', async () => {
+    const { importId, projectId, ctx, run } = await makeImport();
+    await run();
+    await importService.createDraft({ projectId, source: 'csv' }, ctx);
+    expect(await importService.getRunningImport(projectId, ctx)).toMatchObject({ id: importId });
+
+    const updatedAt = new Date(Date.now() - IMPORT_RUN_LEASE_MS - 1_000);
+    await adminDb.import.update({ where: { id: importId }, data: { updatedAt } });
+    expect(await importService.getRunningImport(projectId, ctx)).toBeNull();
+  });
+
+  it.each([{}, { jira: 'connected' }, { import: 'linear_connected' }])(
+    'is what the page opens on at the address %j',
+    async (params) => {
+      const { importId, run } = await makeImport();
+      await run();
+      const page = await OnboardingImportPage({ searchParams: Promise.resolve(params) });
+      expect(wizardProps(page)?.runningImportId).toBe(importId);
+    },
+  );
 
   it('is what the import page opens on', async () => {
     const { importId, projectId, run, work } = await makeImport();

@@ -41,7 +41,8 @@
 //   • `ImportedIssue.runId` + `runPlan`: an issue this run already brought in is
 //     counted as it was, not written again;
 //   • `ImportedIssue.edgesPending`: pass 2 still owes this issue its parent and
-//     links, so the next pass, or the next run, wires them.
+//     links, so the next pass, or the next run, wires them. It stays set when the
+//     parent or a link target failed in the run.
 
 import { Prisma } from '@/generated/prisma/client';
 import type { Import, ImportedIssue, ImportSource } from '@/generated/prisma/client';
@@ -234,7 +235,8 @@ async function* persistAllIssues(
   const svcCtx: ServiceContext = { userId: ctx.importingUserId, workspaceId: ctx.workspaceId };
   const { counts } = report;
 
-  const pending: PendingEdge[] = [];
+  const pending = new Map<string, PendingEdge>();
+  const failed = new Set<string>();
 
   // ── Pass 1 — create/update every issue (no parent edges yet) ──────────
   let cursor: string | null = null;
@@ -257,6 +259,7 @@ async function* persistAllIssues(
         pending,
         counts,
       );
+      if (item.error !== undefined) failed.add(issue.externalId);
       report.record(item);
       yield item;
       await report.writeIfDue();
@@ -265,6 +268,7 @@ async function* persistAllIssues(
     // same ones the preview listed as unread.
     for (const e of unread) {
       counts.failed += 1;
+      if (e.externalId) failed.add(e.externalId);
       const item: ImportRunItem = {
         type: 'item',
         externalId: e.externalId ?? '(unknown)',
@@ -282,13 +286,18 @@ async function* persistAllIssues(
   }
 
   // ── Pass 2 — wire parents + relationship links now every item exists ──
-  for (const edge of pending) {
+  for (const edge of pending.values()) {
     const interrupted = await report.interruption();
     if (interrupted) return interrupted;
     const warnings = await wireEdges(edge, { source, ctx, svcCtx }, resolved);
-    await withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
-      importedIssueRepository.markEdgesWired(ctx.projectId, source, edge.externalId, tx),
-    );
+    // A parent or link target that failed in this run is still owed: the retry that
+    // brings it in wires it.
+    const targets = [edge.parentExternalId, ...edge.links.map((l) => l.targetExternalId)];
+    if (!targets.some((id) => id !== null && failed.has(id) && !resolved.has(id))) {
+      await withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
+        importedIssueRepository.markEdgesWired(ctx.projectId, source, edge.externalId, tx),
+      );
+    }
     await report.writeIfDue();
     if (warnings.length > 0) {
       yield {
@@ -320,7 +329,7 @@ async function persistOnePass1(
   },
   engineDeps: ImportEngineDeps,
   resolved: Map<string, ResolvedRef>,
-  pending: PendingEdge[],
+  pending: Map<string, PendingEdge>,
   counts: ImportRunCounts,
 ): Promise<ImportRunItem> {
   const { source, mapping, ctx, svcCtx, importId, runId } = env;
@@ -333,7 +342,7 @@ async function persistOnePass1(
     const index = (workItemId: string, edgesPending: boolean): void => {
       resolved.set(issue.externalId, { workItemId, desiredKind });
       if (!edgesPending) return;
-      pending.push({
+      pending.set(issue.externalId, {
         externalId: issue.externalId,
         workItemId,
         desiredKind,
@@ -490,7 +499,7 @@ async function persistOnePass1(
         : [];
 
     // Complete the idempotency mapping (locked + P2002-converged): the source hash
-    // says this issue is now fully imported.
+    // says all but the edges is in, and `edgesPending` says whether those are owed.
     await upsertMappingSafely({
       workspaceId: ctx.workspaceId,
       projectId: ctx.projectId,
@@ -772,16 +781,17 @@ function startReport(importId: string, workspaceId: string, run: ImportRunPass) 
     skippedCount: counts.skipped,
     failedCount: counts.failed,
   });
+  const caughtUp = (): boolean =>
+    counts.created + counts.updated + counts.skipped + counts.failed >= run.processedBefore;
   const progress = (final: Pick<ImportRunProgressRecord, 'incomplete' | 'errorCode'>) => ({
     runProgress: { log, ...final } satisfies ImportRunProgressRecord,
   });
 
   const writeProgress = async (): Promise<void> => {
     lastWriteAt = Date.now();
-    const processed = counts.created + counts.updated + counts.skipped + counts.failed;
     try {
       await write(
-        processed >= run.processedBefore
+        caughtUp()
           ? { ...countColumns(), ...progress({ incomplete: [], errorCode: null }) }
           : { updatedAt: new Date() },
       );
@@ -833,9 +843,12 @@ function startReport(importId: string, workspaceId: string, run: ImportRunPass) 
     interruption,
     /** End the run, and let go of the connection config it was reading with. */
     close: async (status: Import['status'], errorCode: string | null): Promise<void> => {
+      // A pass cut short before it caught up with an earlier one counted fewer issues
+      // than the run brought in.
+      const cutShort = status === 'stopped' || errorCode !== null;
       await write({
         status,
-        ...countColumns(),
+        ...(cutShort && !caughtUp() ? {} : countColumns()),
         ...progress({ incomplete, errorCode }),
         runConnection: Prisma.DbNull,
       });
