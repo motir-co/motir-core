@@ -396,10 +396,12 @@ describe('(5b) every `Textarea` caller in the tree is pinned by name', () => {
    * The callers that DO opt in, and the only ones allowed to. `app/tokens` is
    * the specimen MOTIR-6237 added so the variant is visible at all; the planning
    * composer is MOTIR-6238, the surface the opt-in was built for. The Change composer
-   * (MOTIR-13584) takes the planning composer's grammar, per design build-directly § 17.
+   * (MOTIR-13584) takes the planning composer's grammar, per design build-directly § 17. The release
+   * form's description (MOTIR-13855) grows, one feature to a line.
    */
   const OPTED_IN = [
     'app/(authed)/apps/_components/ChangeComposer.tsx',
+    'app/(authed)/releases/_components/ReleaseFormDialog.tsx',
     'app/tokens/page.tsx',
     'components/planning/PlanChangeComposer.tsx',
   ];
