@@ -244,6 +244,7 @@ export default async function BacklogPage({
                 filterActive={filterActive}
                 aiSprintPlanningEnabled={aiSettings.aiSprintPlanningEnabled}
                 aiAvailable={aiAvailable}
+                liveProjectKey={ctx.project.phase === 'live' ? ctx.project.identifier : null}
               />
             </EstimationConfigProvider>
           </div>

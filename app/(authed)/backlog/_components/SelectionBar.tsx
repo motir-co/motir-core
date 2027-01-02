@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ArrowRight, ChevronRight, LayoutList, X } from 'lucide-react';
+import { SelectionReleaseAction } from '@/components/releases/SelectionReleaseAction';
 import { Popover } from '@/components/ui/Popover';
 import { useBacklogDnd } from './BacklogDndProvider';
 import { SprintMenuList } from './SprintMenuList';
@@ -30,9 +31,10 @@ import { useProjectAccess } from '../../_components/ProjectAccessProvider';
 // rather than hide one on a guess.
 
 export function SelectionBar() {
-  // MOTIR-6174 — both bulk moves assert `sprint:manage`; an actor without it has
-  // no selection to act on (the rows draw no checkbox) and no bar (HIDE).
-  const { can } = useProjectAccess();
+  // MOTIR-6174 — both bulk moves assert `sprint:manage`; the Release action asks for
+  // its own (MOTIR-13918). An actor with neither has no selection to act on (the rows
+  // draw no checkbox) and no bar (HIDE).
+  const canMove = useProjectAccess().can('sprint:manage');
   const t = useTranslations('backlog');
   const {
     selectedIds,
@@ -41,13 +43,17 @@ export function SelectionBar() {
     moveItemsToBacklog,
     clearSelection,
     getSprintIdFor,
+    canSelect,
+    releaseProjectKey,
+    releaseSaved,
+    focusList,
   } = useBacklogDnd();
   const [sprintMenuOpen, setSprintMenuOpen] = useState(false);
 
   const count = selectedIds.size;
-  // A row click can still select (shift / ⌘), so the bar is gated on the key
-  // itself, not only on the missing checkbox.
-  if (count === 0 || !can('sprint:manage')) return null;
+  // A row click can still select (shift / ⌘), so the bar is gated on the same
+  // question, not only on the missing checkbox.
+  if (count === 0 || !canSelect) return null;
   const ids = [...selectedIds];
 
   // Each selected item's current home: a sprint id, null (backlog), or undefined
@@ -68,7 +74,7 @@ export function SelectionBar() {
         {t('selectedCount', { count })}
       </span>
 
-      {!everyInSameSprint && (
+      {canMove && !everyInSameSprint && (
         <Popover open={sprintMenuOpen} onOpenChange={setSprintMenuOpen}>
           <Popover.Trigger
             disabled={sprints.length === 0}
@@ -91,7 +97,7 @@ export function SelectionBar() {
         </Popover>
       )}
 
-      {!everyInBacklog && (
+      {canMove && !everyInBacklog && (
         <button
           type="button"
           onClick={() => moveItemsToBacklog(ids)}
@@ -101,6 +107,15 @@ export function SelectionBar() {
           {t('moveToBacklog')}
         </button>
       )}
+
+      {releaseProjectKey !== null ? (
+        <SelectionReleaseAction
+          projectKey={releaseProjectKey}
+          cardIds={ids}
+          onSaved={releaseSaved}
+          focusAfterSave={focusList}
+        />
+      ) : null}
 
       <span className="flex-1" />
 

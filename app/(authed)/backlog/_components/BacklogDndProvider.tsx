@@ -28,12 +28,16 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
+import { useParentsFollow } from '@/components/releases/useParentsFollow';
 import { useToast } from '@/components/ui/Toast';
+import type { ReleaseCardsReviewDto } from '@/lib/dto/releases';
 import type { SprintDto } from '@/lib/dto/sprints';
 import type { CreateWorkItemInput, WorkItemDto, WorkItemSummaryDto } from '@/lib/dto/workItems';
 import { BacklogRowOverlay } from './BacklogRow';
 import { SelectionBar } from './SelectionBar';
+import { useProjectAccess } from '../../_components/ProjectAccessProvider';
 import type { StatusByKey } from './backlogShared';
+import { todoStatusKey } from '@/lib/releases/releaseCards';
 import {
   arrayInsertAt,
   arrayRelocate,
@@ -91,6 +95,10 @@ export interface BacklogRegionHandle extends RegionRef {
   itemsRef: MutableRefObject<WorkItemSummaryDto[]>;
   setItems: Dispatch<SetStateAction<WorkItemSummaryDto[]>>;
   setTotalCount: Dispatch<SetStateAction<number>>;
+  /** Read the loaded rows' statuses again, in place, but for those already shown. */
+  rereadStatuses: (known: ReadonlySet<string>) => Promise<void>;
+  /** Put the focus on the region's list. */
+  focusList: () => void;
 }
 
 /** A pending inline-create the "+ Create issue" row dispatches (Subtask 4.2.5). */
@@ -117,6 +125,17 @@ interface BacklogDndContextValue {
   activateRow: (id: string, mods: { shiftKey: boolean; toggleKey: boolean }) => void;
   /** Toggle one row (the checkbox affordance). */
   toggleRow: (id: string) => void;
+  /**
+   * Whether a row can be ticked: the person has something to do with a selection, to move
+   * it (`sprint:manage`) or to set its release (MOTIR-13918).
+   */
+  canSelect: boolean;
+  /** The project whose releases a selection can be given, or null when it can't. */
+  releaseProjectKey: string | null;
+  /** A release save is stored: show the new statuses on the rows, and end the selection. */
+  releaseSaved: (saved: ReleaseCardsReviewDto) => void;
+  /** Put the focus on a list, when the bar that had it goes. */
+  focusList: () => void;
   /** Clear the whole selection (the bulk bar's "Clear", or after a bulk move). */
   clearSelection: () => void;
   // ── Grooming actions (4.2.5) — the shared cross-region executors ──────────────
@@ -162,6 +181,10 @@ const BacklogDndContext = createContext<BacklogDndContextValue>({
   selectedIds: new Set(),
   activateRow: noop,
   toggleRow: noop,
+  canSelect: false,
+  releaseProjectKey: null,
+  releaseSaved: noop,
+  focusList: noop,
   clearSelection: noop,
   moveItemsToSprint: noop,
   moveItemsToBacklog: noop,
@@ -201,6 +224,7 @@ export function BacklogDndProvider({
   assigneeNameById,
   adjustSprintCount,
   sprints,
+  liveProjectKey = null,
   children,
 }: {
   statusByKey: StatusByKey;
@@ -209,6 +233,8 @@ export function BacklogDndProvider({
   adjustSprintCount: (sprintId: string, delta: number) => void;
   /** The planning sprints — fed to the row `⋯` menu + bulk bar "Move to sprint ▸". */
   sprints: SprintDto[];
+  /** The project's key while it is live. A developing project has no releases. */
+  liveProjectKey?: string | null;
   children: ReactNode;
 }) {
   const t = useTranslations('backlog');
@@ -339,6 +365,47 @@ export function BacklogDndProvider({
     setSelectedIds(new Set());
     anchorRef.current = null;
   }, []);
+
+  // ── A release save over the selection (MOTIR-13918) ──────────────────────────
+  const { can } = useProjectAccess();
+  const releaseProjectKey = can('work_item:edit') ? liveProjectKey : null;
+  const canSelect = can('sprint:manage') || releaseProjectKey !== null;
+  const movedByRelease = useRef<ReadonlySet<string>>(new Set());
+  const rereadStatuses = useCallback(() => {
+    for (const region of registry.current.values())
+      void region.rereadStatuses(movedByRelease.current);
+  }, []);
+  const parentsFollow = useParentsFollow(rereadStatuses);
+  const savedIn = useRef<BacklogRegionHandle | null>(null);
+  // ⚠️ THE ROWS ARE CHANGED IN PLACE, AND ONLY THEIR STATUS. A release moves no card to
+  // another sprint or rank, and a row that no longer matches the filter stays until the
+  // list is next read: taking it away would hide what the save just did.
+  const releaseSaved = useCallback(
+    (saved: ReleaseCardsReviewDto) => {
+      const toDo = todoStatusKey([...statusByKey.values()]);
+      const moved = new Set(
+        [...saved.movesToToDo, ...saved.parentsToToDo].map((entry) => entry.id),
+      );
+      if (toDo !== null && moved.size > 0) {
+        for (const region of registry.current.values()) {
+          region.setItems((prev) =>
+            prev.map((item) => (moved.has(item.id) ? { ...item, status: toDo } : item)),
+          );
+        }
+      }
+      movedByRelease.current = new Set(saved.movesToToDo.map(({ id }) => id));
+      const [first] = selectedRef.current;
+      savedIn.current = first ? regionContaining(first) : null;
+      clearSelection();
+      parentsFollow(saved);
+    },
+    [statusByKey, regionContaining, clearSelection, parentsFollow],
+  );
+  // The list of the first saved row, or the backlog's when that one is not on screen.
+  const focusList = useCallback(
+    () => (savedIn.current ?? backlogRegion())?.focusList(),
+    [backlogRegion],
+  );
 
   // ── The shared optimistic-write runner ───────────────────────────────────────
   // Assumes the optimistic relocation has already been applied; fires the write
@@ -712,6 +779,10 @@ export function BacklogDndProvider({
       selectedIds,
       activateRow,
       toggleRow,
+      canSelect,
+      releaseProjectKey,
+      releaseSaved,
+      focusList,
       clearSelection,
       moveItemsToSprint,
       moveItemsToBacklog,
@@ -731,6 +802,10 @@ export function BacklogDndProvider({
       selectedIds,
       activateRow,
       toggleRow,
+      canSelect,
+      releaseProjectKey,
+      releaseSaved,
+      focusList,
       clearSelection,
       moveItemsToSprint,
       moveItemsToBacklog,

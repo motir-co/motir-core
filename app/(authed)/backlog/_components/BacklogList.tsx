@@ -16,6 +16,7 @@ import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { useRowWindow } from '@/components/ui/useRowWindow';
+import type { QuickViewData } from '@/lib/dto/quickView';
 import type { WorkItemSummaryDto } from '@/lib/dto/workItems';
 import { BacklogSortableRow } from './BacklogRow';
 import { useBacklogDnd, useRegisterRegion } from './BacklogDndProvider';
@@ -66,6 +67,11 @@ export interface RankedIssuesState {
   setItems: Dispatch<SetStateAction<WorkItemSummaryDto[]>>;
   /** Adjust the bounded aggregate count on a cross-region move (finding #57). */
   setTotalCount: Dispatch<SetStateAction<number>>;
+  /**
+   * Read the loaded rows' statuses again. Every row stays, and stays where it is.
+   * `known` are the rows whose new status is already shown.
+   */
+  rereadStatuses: (known: ReadonlySet<string>) => Promise<void>;
 }
 
 /**
@@ -91,6 +97,8 @@ export function useRankedIssues(endpoint: string, refreshKey = 0): RankedIssuesS
   const [reloadKey, setReloadKey] = useState(0);
   // Guards a double-fire of loadMore (a scroll burst) — the in-flight cursor.
   const inFlight = useRef(false);
+  /** How many pages the loaded rows came in. */
+  const pagesRef = useRef(1);
 
   // Mirror the live items so the drag coordinator (which reads on a pointer/key
   // event, well after commit) sees the current list synchronously. A passive
@@ -114,6 +122,7 @@ export function useRankedIssues(endpoint: string, refreshKey = 0): RankedIssuesS
         const page = (await res.json()) as RankedIssuePage;
         if (!active) return;
         setItems(page.items);
+        pagesRef.current = 1;
         setTotalCount(page.totalCount);
         setCursor(page.nextCursor);
         setHasMore(page.nextCursor !== null);
@@ -137,6 +146,7 @@ export function useRankedIssues(endpoint: string, refreshKey = 0): RankedIssuesS
         if (!res.ok) throw new Error(`backlog page ${res.status}`);
         const page = (await res.json()) as RankedIssuePage;
         setItems((prev) => [...prev, ...page.items]);
+        pagesRef.current += 1;
         setTotalCount(page.totalCount);
         setCursor(page.nextCursor);
         setHasMore(page.nextCursor !== null);
@@ -150,6 +160,51 @@ export function useRankedIssues(endpoint: string, refreshKey = 0): RankedIssuesS
         setLoadingMore(false);
       });
   }, [endpoint, cursor]);
+
+  const rereadStatuses = useCallback(
+    async (known: ReadonlySet<string>) => {
+      const rows = itemsRef.current;
+      const shown = new Set(rows.map((item) => item.id));
+      const statusOf = new Map<string, string>();
+      const read = async (url: string) => {
+        const res = await fetch(url, { headers: { accept: 'application/json' } });
+        if (!res.ok) throw new Error(`backlog statuses ${res.status}`);
+        return res.json();
+      };
+      try {
+        let from: string | null = '';
+        // The pages the loaded rows came in, and one more for what joined meanwhile.
+        for (let left = pagesRef.current + 1; left > 0 && from !== null; left -= 1) {
+          const more: string = from
+            ? `${endpoint.includes('?') ? '&' : '?'}cursor=${encodeURIComponent(from)}`
+            : '';
+          const page = (await read(`${endpoint}${more}`)) as RankedIssuePage;
+          for (const { id, status } of page.items) if (shown.has(id)) statusOf.set(id, status);
+          from = statusOf.size < shown.size ? page.nextCursor : null;
+        }
+        // A row the filter no longer matches is in no page, so it is read by itself.
+        await Promise.all(
+          rows
+            .filter(({ id }) => !statusOf.has(id) && !known.has(id))
+            .map(async ({ id, identifier }) => {
+              const card = (await read(
+                `/api/work-items/peek?key=${encodeURIComponent(identifier)}`,
+              )) as Pick<QuickViewData, 'status'>;
+              statusOf.set(id, card.status);
+            }),
+        );
+      } catch {
+        // What could not be read keeps the status it shows until the list is next read.
+      }
+      setItems((prev) =>
+        prev.map((item) => {
+          const status = statusOf.get(item.id);
+          return status === undefined || status === item.status ? item : { ...item, status };
+        }),
+      );
+    },
+    [endpoint],
+  );
 
   const retry = useCallback(() => {
     setStatus('loading');
@@ -167,6 +222,7 @@ export function useRankedIssues(endpoint: string, refreshKey = 0): RankedIssuesS
     itemsRef,
     setItems,
     setTotalCount,
+    rereadStatuses,
   };
 }
 
@@ -210,6 +266,9 @@ export function BacklogRows({
   const { items, totalCount, status, loadingMore, hasMore, loadMore, retry } = state;
   const { activeId } = useBacklogDnd();
 
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const focusList = useCallback(() => viewportRef.current?.focus(), []);
+
   // Register this region with the drag coordinator (4.2.4). A collapsed sprint
   // unmounts its rows → this unmounts → it deregisters, so it is not a drop
   // target while collapsed. The refs/setters are stable across renders.
@@ -222,6 +281,8 @@ export function BacklogRows({
     itemsRef: state.itemsRef,
     setItems: state.setItems,
     setTotalCount: state.setTotalCount,
+    rereadStatuses: state.rereadStatuses,
+    focusList,
   });
 
   // The whole region is a droppable so a drop anywhere in it (incl. an empty
@@ -230,7 +291,6 @@ export function BacklogRows({
   // tint mark it (paired with the per-row insertion bar — never colour-alone, #35).
   const { setNodeRef: setDropRef, isOver } = useDroppable({ id: regionId });
 
-  const viewportRef = useRef<HTMLDivElement>(null);
   const getScrollElement = useCallback(() => viewportRef.current, []);
   const { containerRef, range, totalSize, getOffset, measureElement, windowing } = useRowWindow({
     count: items.length,
@@ -324,8 +384,10 @@ export function BacklogRows({
         ref={viewportRef}
         role="list"
         aria-label={ariaLabel}
+        // Takes the focus when the selection bar goes after a save (MOTIR-13918).
+        tabIndex={-1}
         onScroll={onScroll}
-        className={`overflow-y-auto ${maxHeightClass}`}
+        className={`overflow-y-auto focus-visible:ring-2 focus-visible:ring-(--focus-ring-color) focus-visible:outline-none focus-visible:ring-inset ${maxHeightClass}`}
       >
         <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
           <div

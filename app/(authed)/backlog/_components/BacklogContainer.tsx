@@ -59,6 +59,7 @@ export function BacklogContainer({
   filterActive = false,
   aiSprintPlanningEnabled = false,
   aiAvailable = false,
+  liveProjectKey = null,
 }: {
   workflow: WorkflowDto;
   members: WorkspaceMemberDTO[];
@@ -83,6 +84,8 @@ export function BacklogContainer({
   aiSprintPlanningEnabled?: boolean;
   /** Whether Motir AI is wired at all. NOT wired ⇒ no AI door and no hint. */
   aiAvailable?: boolean;
+  /** The project's key while it is live: a selection can then be given a release. */
+  liveProjectKey?: string | null;
 }) {
   // MOTIR-6174 — the key every sprint write asserts (see the strip below).
   const canManageSprints = useProjectAccess().can('sprint:manage');
@@ -254,6 +257,7 @@ export function BacklogContainer({
       assigneeNameById={assigneeNameById}
       adjustSprintCount={adjustSprintCount}
       sprints={planning}
+      liveProjectKey={liveProjectKey}
     >
       <div className="flex flex-col gap-4">
         {planning.map((sprint, index) => (

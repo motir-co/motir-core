@@ -289,12 +289,13 @@ export function BacklogSortableRow({
   posInSet?: number;
   setSize?: number;
 }) {
-  const { overRowId, activeId, selectedIds, activateRow, toggleRow, bumpSprintPoints } =
+  const { overRowId, activeId, selectedIds, activateRow, toggleRow, bumpSprintPoints, canSelect } =
     useBacklogDnd();
-  // MOTIR-6174 — every write this row drives (rank drag, the cross-region drag,
-  // the bulk selection, the ⋯ Move rows) asserts `sprint:manage`
-  // (`backlogService.assertCanGroom`). Without it the row is READ-ONLY: it does
-  // not drag, offers no selection box and draws no menu — the permission-gated
+  // MOTIR-6174 — every MOVE this row drives (rank drag, the cross-region drag,
+  // the ⋯ Move rows) asserts `sprint:manage`
+  // (`backlogService.assertCanGroom`). Without it the row does not drag and draws
+  // no grip and no menu. Its selection box is asked for apart (MOTIR-13918): it is
+  // there when the bar has something to offer — the permission-gated
   // UI rule (design/projects/design-notes.md): the menu is an entry point (HIDE,
   // row 5) and the drag an in-place write the page's read-only state explains.
   const { can } = useProjectAccess();
@@ -315,6 +316,7 @@ export function BacklogSortableRow({
       dragProps={canGroom ? { ...attributes, ...listeners } : undefined}
       dragging={isDragging}
       dropBefore={overRowId === item.id && activeId !== item.id}
+      showGrip={canGroom}
       selected={selected}
       posInSet={posInSet}
       setSize={setSize}
@@ -325,7 +327,7 @@ export function BacklogSortableRow({
         activateRow(item.id, { shiftKey: e.shiftKey, toggleKey: e.metaKey || e.ctrlKey })
       }
       checkbox={
-        canGroom ? (
+        canSelect ? (
           <SelectionCheckbox
             selected={selected}
             identifier={item.identifier}
