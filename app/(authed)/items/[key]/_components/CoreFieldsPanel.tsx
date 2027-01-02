@@ -5,11 +5,14 @@ import {
   useSurfaceTitleText,
 } from '@/components/workItems/titleTranslation/SurfaceTitleTranslation';
 import { personDisplayName } from '@/lib/people/personLabel';
-import { useState, useTransition } from 'react';
+import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { Bot, Calendar, Clock, Folder, GitBranch, Goal, Plus, User } from 'lucide-react';
+import { ReleasePicker } from '@/components/releases/ReleasePicker';
+import { ReleaseValue } from '@/components/releases/ReleaseValue';
+import { readStoredCard, useCardReleaseChange } from '@/components/releases/useCardReleaseChange';
 import type {
   ExecutorDto,
   WorkItemDto,
@@ -156,6 +159,11 @@ export interface CoreFieldsPanelProps {
    * Jira-faithful).
    */
   sprints?: SprintDto[];
+  /**
+   * The project whose releases the card can be in (Story MOTIR-7139 · MOTIR-13915): the
+   * Release field is there only then. Left out for a developing project, which has none.
+   */
+  releases?: { projectKey: string };
 }
 
 type EditableKey =
@@ -170,6 +178,7 @@ type EditableKey =
   | 'parent'
   | 'folder'
   | 'sprint'
+  | 'release'
   | 'dueDate'
   | 'estimate';
 
@@ -214,6 +223,7 @@ export function CoreFieldsPanel({
   deliveries = [],
   labelsComponents,
   sprints = [],
+  releases,
   heldTransitions,
   planHold,
   workItemRefs = NO_REFS,
@@ -223,6 +233,7 @@ export function CoreFieldsPanel({
   const t = useTranslations('issueViews');
   const tl = useTranslations('labels');
   const tob = useTranslations('workItems.obsolescence');
+  const trl = useTranslations('cardRelease');
   const locale = useLocale() as Locale;
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
@@ -508,6 +519,32 @@ export function CoreFieldsPanel({
       }
     });
   }
+
+  // THE RELEASE (Story MOTIR-7139 · MOTIR-13915). Its save can also move the status, the
+  // children's and withdraw an approval, so what the page shows afterwards is read back:
+  // this panel's values from the card, and everything server-rendered by a refresh.
+  const releaseField = useRef<HTMLDivElement>(null);
+  const focusRelease = () =>
+    releaseField.current?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.focus();
+  const releaseChange = useCardReleaseChange({
+    projectKey: releases?.projectKey ?? '',
+    card: { id: item.id, release: eff.release ?? null },
+    onSaved: async (picked) => {
+      const stored = await readStoredCard(item.identifier);
+      if (stored) {
+        setUpdatedAt(stored.updatedAt);
+        revert(['status']);
+        applyOptimisticStatus(stored.status);
+      }
+      setOverrides((o) => ({ ...o, release: stored ? (stored.release ?? null) : picked }));
+      bumpActivity(item.id);
+      router.refresh();
+    },
+    returnFocus: focusRelease,
+  });
+  // A finished card joins no release: it can only leave the one it has.
+  const releaseEditable =
+    canEdit && (statusMeta?.category !== 'done' || (eff.release ?? null) !== null);
 
   const muted = (text: string) => <span className="text-(--el-text-secondary) italic">{text}</span>;
   const priorityPill = PRIORITY_META[eff.priority];
@@ -929,6 +966,43 @@ export function CoreFieldsPanel({
             muted(sprintEmptyLabel)
           )}
         </FieldCard>
+      ) : null}
+
+      {/* Release (Story MOTIR-7139 · MOTIR-13915) — after Sprint, and after Due date on
+          an epic, which has no Sprint. Every kind has it, on a live project. A reader who
+          may not change it sees the value alone. */}
+      {releases ? (
+        <div ref={releaseField}>
+          <FieldCard
+            label={trl('field')}
+            mark={releaseChange.savedMark}
+            editable={releaseEditable}
+            editing={editing === 'release'}
+            onToggle={() => {
+              if (!releaseChange.busy) toggle('release');
+            }}
+          >
+            {editing === 'release' && releaseEditable ? (
+              <ReleasePicker
+                projectKey={releases.projectKey}
+                value={eff.release?.id ?? null}
+                current={eff.release ?? null}
+                clearOnly={statusMeta?.category === 'done'}
+                onPick={(release) => {
+                  setEditing(null);
+                  focusRelease();
+                  releaseChange.pick(release);
+                }}
+                onClose={() => setEditing(null)}
+                autoOpen
+              />
+            ) : (
+              <ReleaseValue release={eff.release ?? null} />
+            )}
+            {releaseChange.note}
+          </FieldCard>
+          {releaseChange.review}
+        </div>
       ) : null}
 
       {/* Story points (Subtask 4.3.4) — the agile estimate, DISTINCT from the

@@ -7407,10 +7407,13 @@ export const workItemsService = {
       workspaceId,
       async (tx) => [
         await workItemRepoRepository.listByWorkItem(item.id, tx),
-        // The children's too, in the one query (MOTIR-13919).
-        visitor
-          ? null
-          : await readCardReleases([item.id, ...childRows.map((c) => c.id)], workspaceId, tx),
+        // The children's too, in the one query (MOTIR-13919). A Visitor reads the card's own
+        // alone, on its page and in its quick view (MOTIR-13915).
+        await readCardReleases(
+          visitor ? [item.id] : [item.id, ...childRows.map((c) => c.id)],
+          workspaceId,
+          tx,
+        ),
       ],
     );
     // Never for a Visitor — the pointer names other cards.
@@ -7421,10 +7424,16 @@ export const workItemsService = {
       // which is the read that can guarantee the join — the same place
       // `repoDelivery` already lives, and for the same reason.
       item: visitor
-        ? redactVisitorItem(
-            stripPrivateEpicTells(toWorkItemDto(item, itemRepositories), item.publicChildrenHidden),
-            visitor.hiddenIds,
-          )
+        ? {
+            ...redactVisitorItem(
+              stripPrivateEpicTells(
+                toWorkItemDto(item, itemRepositories),
+                item.publicChildrenHidden,
+              ),
+              visitor.hiddenIds,
+            ),
+            ...releaseFieldOf(item.id, releases),
+          }
         : { ...toWorkItemDto(item, itemRepositories), ...releaseFieldOf(item.id, releases) },
       folderId: placement.folderId,
       placementFolder: placement.placementFolder,
@@ -7436,7 +7445,7 @@ export const workItemsService = {
       // A Visitor's child panel names no hidden child; a private epic's is empty.
       children: (hidden ? childRows.filter((c) => !hidden.has(c.id)) : childRows).map((c) => ({
         ...toWorkItemSummaryDto(c),
-        ...releaseFieldOf(c.id, releases),
+        ...releaseFieldOf(c.id, visitor ? null : releases),
       })),
       ...(visitor && item.kind === 'epic' && item.publicChildrenHidden
         ? { childrenHidden: true as const }
@@ -7567,21 +7576,26 @@ export const workItemsService = {
     // in production it is a pool connection and a row lock held after the 404 has
     // been sent, on a path that runs on every row click. Settling all five costs
     // nothing on the happy path and makes the refusal path bounded.
-    const [detail, members, sprintRows, componentRows, estimationConfig] = await allSettledOrThrow([
-      this.getIssueDetail(projectId, identifier, ctx),
-      assignableMembersService.list({ projectId, accessMode, ctx }),
-      withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
-        sprintRepository.listByProject(projectId, ctx.workspaceId, tx),
-      ),
-      withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
-        componentRepository.listByProject(projectId, tx),
-      ),
-      // MOTIR-2593 — the estimation config the composed `EstimateBadge` needs.
-      // One primary-key project read, in the same round trip; without it the
-      // badge falls back to a read-only default and is silently inert on every
-      // peek surface.
-      estimationService.getEstimationConfig(projectId, ctx),
-    ]);
+    const [detail, members, sprintRows, componentRows, estimationConfig, phaseRow] =
+      await allSettledOrThrow([
+        this.getIssueDetail(projectId, identifier, ctx),
+        assignableMembersService.list({ projectId, accessMode, ctx }),
+        withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
+          sprintRepository.listByProject(projectId, ctx.workspaceId, tx),
+        ),
+        withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
+          componentRepository.listByProject(projectId, tx),
+        ),
+        // MOTIR-2593 — the estimation config the composed `EstimateBadge` needs.
+        // One primary-key project read, in the same round trip; without it the
+        // badge falls back to a read-only default and is silently inert on every
+        // peek surface.
+        estimationService.getEstimationConfig(projectId, ctx),
+        // A live project alone has releases, so its phase decides the Release row (MOTIR-13915).
+        withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
+          projectRepository.findPhase(projectId, tx),
+        ),
+      ]);
     const sprints = sprintRows.map((s) => ({
       id: s.id,
       name: s.name,
@@ -7728,6 +7742,7 @@ export const workItemsService = {
       .catch(() => null);
     return {
       ...view,
+      ...(phaseRow?.phase === 'live' ? { release: detail.item.release ?? null } : {}),
       pageRefs,
       heldTransitions,
       planHold,
@@ -7880,7 +7895,14 @@ export const workItemsService = {
       projectId,
       ctx,
     );
-    return { ...view, pageRefs, heldTransitions: [], planHold: null, mergeMembers: [] };
+    return {
+      ...view,
+      ...(ctx.project.phase === 'live' ? { release: detail.item.release ?? null } : {}),
+      pageRefs,
+      heldTransitions: [],
+      planHold: null,
+      mergeMembers: [],
+    };
   },
 
   /**

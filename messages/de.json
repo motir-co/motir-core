@@ -20447,5 +20447,64 @@
       "versionTaken": "Dieses Projekt hat bereits ein Release {version}. Verwenden Sie eine andere Version.",
       "released": "Dieses Release ist bereits veröffentlicht und kann deshalb weder geändert noch gelöscht werden."
     }
+  },
+  "cardRelease": {
+    "field": "Release",
+    "none": "Kein Release",
+    "dayOver": "Datum verstrichen",
+    "action": "Release festlegen",
+    "picker": {
+      "search": "Nach Version suchen",
+      "noMatch": "Kein offenes Release passt dazu.",
+      "reading": "Releases werden gelesen…",
+      "readFailed": "Die Releases konnten nicht gelesen werden.",
+      "noneOpenAdmin": "Kein Release ist offen. Sie können auf der <link>Seite „Releases“</link> eines erstellen.",
+      "noneOpen": "Kein Release ist offen. Ein Projektadministrator kann eines erstellen.",
+      "currentClosed": "{version} ist nicht mehr offen. Sie können ein anderes Release wählen oder es entfernen.",
+      "doneCard": "Dieses Element ist erledigt, daher kann sein Release nur entfernt werden."
+    },
+    "saveFailed": "Das Release dieses Elements konnte nicht gespeichert werden. Es wurde nichts geändert.",
+    "review": {
+      "titleAdd": "Zu {version} hinzufügen",
+      "titleClear": "Release entfernen",
+      "titleCreate": "{version} mit diesen Elementen erstellen",
+      "lead": "Nichts wird gespeichert, bis Sie bestätigen.",
+      "reading": "Es wird gelesen, was mit diesen Elementen geschieht…",
+      "readFailed": "Es konnte nicht gelesen werden, was mit diesen Elementen geschieht. Es wurde nichts geändert.",
+      "nothingToAdd": "{count, plural, one {Es gibt nichts zu ändern. Dieses Element ist bereits in {version}.} other {Es gibt nichts zu ändern. Alle # Elemente sind bereits in {version}.}}",
+      "nothingToClear": "{count, plural, one {Es gibt nichts zu ändern. Dieses Element hat kein Release.} other {Es gibt nichts zu ändern. Keines dieser # Elemente hat ein Release.}}",
+      "nothingLeft": "Es gibt nichts zu ändern. Die anderen Elemente sind erledigt und werden übersprungen.",
+      "added": "{count, plural, one {# Element wird hinzugefügt} other {# Elemente werden hinzugefügt}}",
+      "leaving": "{count, plural, one {# Element verlässt ein anderes Release} other {# Elemente verlassen ein anderes Release}}",
+      "from": "aus {version}",
+      "keepsStatus": "{count, plural, one {# Element behält seinen Status} other {# Elemente behalten ihren Status}}",
+      "keepsStatusNote": "Elemente in „In Planung“ oder „Zu planen“ bleiben dort.",
+      "skipped": "{count, plural, one {# Element wird übersprungen, weil es erledigt ist} other {# Elemente werden übersprungen, weil sie erledigt sind}}",
+      "skippedClear": "{count, plural, one {# erledigtes Element wird übersprungen und bleibt in seinem Release} other {# erledigte Elemente werden übersprungen und bleiben in ihrem Release}}",
+      "unchanged": "{count, plural, one {# Element ist bereits in {version} und bleibt, wie es ist} other {# Elemente sind bereits in {version} und bleiben, wie sie sind}}",
+      "unchangedClear": "{count, plural, one {# Element hat kein Release und bleibt, wie es ist} other {# Elemente haben kein Release und bleiben, wie sie sind}}",
+      "cleared": "{count, plural, one {Von # Element wird das Release entfernt} other {Von # Elementen wird das Release entfernt}}",
+      "comesWith": "Kommt mit {key}",
+      "confirmAdd": "{count, plural, one {# Element hinzufügen} other {# Elemente hinzufügen}}",
+      "confirmClear": "{count, plural, one {Release von # Element entfernen} other {Release von # Elementen entfernen}}",
+      "confirmMoveAdd": "{count} auf „Zu erledigen“ setzen und hinzufügen",
+      "confirmMoveCreate": "{count} auf „Zu erledigen“ setzen und erstellen",
+      "saveFailed": "Diese Änderung konnte nicht gespeichert werden. Es wurde kein Element geändert."
+    },
+    "warning": {
+      "title": "{count, plural, one {# Element geht zurück auf „Zu erledigen“} other {# Elemente gehen zurück auf „Zu erledigen“}}",
+      "again": "{count, plural, one {Es wurde noch nichts gespeichert. Ein weiteres Element würde jetzt ebenfalls auf „Zu erledigen“ zurückgehen.} other {Es wurde noch nichts gespeichert. # weitere Elemente würden jetzt ebenfalls auf „Zu erledigen“ zurückgehen.}}",
+      "new": "Neu",
+      "body": "{count, plural, one {Die Arbeit an diesem Element hat begonnen, und es muss erneut ausgeführt werden. Seine verknüpften Pull Requests bleiben offen und verknüpft. Eine ausstehende Genehmigung wird zurückgezogen.} other {Die Arbeit an diesen Elementen hat begonnen, und sie müssen erneut ausgeführt werden. Ihre verknüpften Pull Requests bleiben offen und verknüpft. Eine ausstehende Genehmigung wird zurückgezogen.}}",
+      "parents": "{count, plural, one {# übergeordnetes Element folgt seinen untergeordneten auf „Zu erledigen“} other {# übergeordnete Elemente folgen ihren untergeordneten auf „Zu erledigen“}}"
+    },
+    "refused": {
+      "cardDone": "{key} ist erledigt und kann daher keinem Release hinzugefügt werden.",
+      "allDone": "{count, plural, one {Das ausgewählte Element ist erledigt und kann daher keinem Release hinzugefügt werden.} other {Alle # ausgewählten Elemente sind erledigt, daher kann keines davon einem Release hinzugefügt werden.}}",
+      "notOpenNext": "{version} ist nicht mehr offen und nimmt keine Elemente auf. Das nächste offene Release ist {next} am {date}.",
+      "notOpen": "{version} ist nicht mehr offen und nimmt keine Elemente auf. Kein anderes Release ist offen.",
+      "gone": "Dieses Release wurde gelöscht. Es wurde kein Element geändert.",
+      "other": "Diese Änderung wurde abgelehnt. Es wurde kein Element geändert."
+    }
   }
 }

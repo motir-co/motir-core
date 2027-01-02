@@ -20447,5 +20447,64 @@
       "versionTaken": "Este projeto já tem uma versão {version}. Use outro número.",
       "released": "Esta versão já foi lançada, então não pode ser alterada nem excluída."
     }
+  },
+  "cardRelease": {
+    "field": "Versão",
+    "none": "Sem versão",
+    "dayOver": "Data já passou",
+    "action": "Definir versão",
+    "picker": {
+      "search": "Buscar pelo número da versão",
+      "noMatch": "Nenhuma versão aberta corresponde.",
+      "reading": "Lendo as versões…",
+      "readFailed": "Não foi possível ler as versões.",
+      "noneOpenAdmin": "Nenhuma versão está aberta. Você pode criar uma na <link>página Versões</link>.",
+      "noneOpen": "Nenhuma versão está aberta. Um administrador do projeto pode criar uma.",
+      "currentClosed": "{version} não está mais aberta. Você pode escolher outra versão ou removê-la.",
+      "doneCard": "Este item está concluído, então a versão dele só pode ser removida."
+    },
+    "saveFailed": "Não foi possível salvar a versão deste item. Nada foi alterado.",
+    "review": {
+      "titleAdd": "Adicionar a {version}",
+      "titleClear": "Remover a versão",
+      "titleCreate": "Criar {version} com estes itens",
+      "lead": "Nada é salvo até você confirmar.",
+      "reading": "Lendo o que vai acontecer com estes itens…",
+      "readFailed": "Não foi possível ler o que vai acontecer com estes itens. Nada foi alterado.",
+      "nothingToAdd": "{count, plural, one {Não há nada a alterar. Este item já está em {version}.} other {Não há nada a alterar. Todos os # itens já estão em {version}.}}",
+      "nothingToClear": "{count, plural, one {Não há nada a alterar. Este item não tem versão.} other {Não há nada a alterar. Nenhum destes # itens tem versão.}}",
+      "nothingLeft": "Não há nada a alterar. Os outros itens estão concluídos e são ignorados.",
+      "added": "{count, plural, one {# item é adicionado} other {# itens são adicionados}}",
+      "leaving": "{count, plural, one {# item sai de outra versão} other {# itens saem de outra versão}}",
+      "from": "de {version}",
+      "keepsStatus": "{count, plural, one {# item mantém o status} other {# itens mantêm o status}}",
+      "keepsStatusNote": "Itens em “Em planejamento” ou “A planejar” ficam onde estão.",
+      "skipped": "{count, plural, one {# item é ignorado porque está concluído} other {# itens são ignorados porque estão concluídos}}",
+      "skippedClear": "{count, plural, one {# item concluído é ignorado e continua na sua versão} other {# itens concluídos são ignorados e continuam na sua versão}}",
+      "unchanged": "{count, plural, one {# item já está em {version} e fica como está} other {# itens já estão em {version} e ficam como estão}}",
+      "unchangedClear": "{count, plural, one {# item não tem versão e fica como está} other {# itens não têm versão e ficam como estão}}",
+      "cleared": "{count, plural, one {A versão de # item é removida} other {A versão de # itens é removida}}",
+      "comesWith": "Vem com {key}",
+      "confirmAdd": "{count, plural, one {Adicionar # item} other {Adicionar # itens}}",
+      "confirmClear": "{count, plural, one {Remover de # item} other {Remover de # itens}}",
+      "confirmMoveAdd": "Mover {count} para “A fazer” e adicionar",
+      "confirmMoveCreate": "Mover {count} para “A fazer” e criar",
+      "saveFailed": "Não foi possível salvar esta alteração. Nenhum item foi alterado."
+    },
+    "warning": {
+      "title": "{count, plural, one {# item volta para “A fazer”} other {# itens voltam para “A fazer”}}",
+      "again": "{count, plural, one {Nada foi salvo ainda. Agora outro item também voltaria para “A fazer”.} other {Nada foi salvo ainda. Agora mais # itens também voltariam para “A fazer”.}}",
+      "new": "Novo",
+      "body": "{count, plural, one {O trabalho neste item já começou, e ele precisa ser executado novamente. Os pull requests vinculados continuam abertos e vinculados. Uma aprovação pendente é retirada.} other {O trabalho nestes itens já começou, e eles precisam ser executados novamente. Os pull requests vinculados continuam abertos e vinculados. Uma aprovação pendente é retirada.}}",
+      "parents": "{count, plural, one {# pai acompanha os filhos para “A fazer”} other {# pais acompanham os filhos para “A fazer”}}"
+    },
+    "refused": {
+      "cardDone": "{key} está concluído, então não pode ser adicionado a uma versão.",
+      "allDone": "{count, plural, one {O item selecionado está concluído, então não pode ser adicionado a uma versão.} other {Todos os # itens selecionados estão concluídos, então nenhum pode ser adicionado a uma versão.}}",
+      "notOpenNext": "{version} não está mais aberta e não aceita itens. A próxima versão aberta é {next}, em {date}.",
+      "notOpen": "{version} não está mais aberta e não aceita itens. Nenhuma outra versão está aberta.",
+      "gone": "Esta versão foi excluída. Nenhum item foi alterado.",
+      "other": "Esta alteração foi recusada. Nenhum item foi alterado."
+    }
   }
 }

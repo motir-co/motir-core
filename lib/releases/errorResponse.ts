@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { projectErrorResponse } from '@/lib/projects/projectErrorResponse';
+import { WorkItemNotFoundError } from '@/lib/workItems/errors';
 import {
   ProjectNotLiveError,
   ReleaseAlreadyReleasedError,
@@ -18,8 +19,8 @@ import {
  * MOTIR-13853). Null for anything else, which the route rethrows: a 500 carries none of
  * these codes, and that is how the page tells a failure it may retry from a refusal.
  *
- *   404  what the person may not know of or is not there: no such project or release,
- *        and a developing project, which has no releases for anyone
+ *   404  what the person may not know of or is not there: no such project, release or
+ *        card, and a developing project, which has no releases for anyone
  *   409  a clash with what is stored
  *   422  a value that can't be accepted
  */
@@ -27,7 +28,11 @@ export function releaseErrorResponse(err: unknown): NextResponse | null {
   const refuse = (error: Error & { code: string }, status: number, more: object = {}) =>
     NextResponse.json({ error: error.message, code: error.code, ...more }, { status });
 
-  if (err instanceof ProjectNotLiveError || err instanceof ReleaseNotFoundError) {
+  if (
+    err instanceof ProjectNotLiveError ||
+    err instanceof ReleaseNotFoundError ||
+    err instanceof WorkItemNotFoundError
+  ) {
     return refuse(err, 404);
   }
   if (err instanceof ReleaseAlreadyReleasedError) return refuse(err, 409);

@@ -20447,5 +20447,64 @@
       "versionTaken": "Ten projekt ma już wydanie {version}. Użyj innej wersji.",
       "released": "To wydanie zostało już opublikowane, więc nie można go zmienić ani usunąć."
     }
+  },
+  "cardRelease": {
+    "field": "Wydanie",
+    "none": "Brak wydania",
+    "dayOver": "Termin minął",
+    "action": "Ustaw wydanie",
+    "picker": {
+      "search": "Szukaj według wersji",
+      "noMatch": "Żadne otwarte wydanie nie pasuje.",
+      "reading": "Odczytywanie wydań…",
+      "readFailed": "Nie udało się odczytać wydań.",
+      "noneOpenAdmin": "Żadne wydanie nie jest otwarte. Możesz je utworzyć na <link>stronie Wydania</link>.",
+      "noneOpen": "Żadne wydanie nie jest otwarte. Może je utworzyć administrator projektu.",
+      "currentClosed": "Wydanie {version} nie jest już otwarte. Możesz wybrać inne wydanie lub je usunąć.",
+      "doneCard": "Ten element jest ukończony, więc jego wydanie można tylko usunąć."
+    },
+    "saveFailed": "Nie udało się zapisać wydania tego elementu. Nic nie zostało zmienione.",
+    "review": {
+      "titleAdd": "Dodaj do {version}",
+      "titleClear": "Usuń wydanie",
+      "titleCreate": "Utwórz {version} z tymi elementami",
+      "lead": "Nic nie zostanie zapisane, dopóki nie potwierdzisz.",
+      "reading": "Odczytywanie, co stanie się z tymi elementami…",
+      "readFailed": "Nie udało się odczytać, co stanie się z tymi elementami. Nic nie zostało zmienione.",
+      "nothingToAdd": "{count, plural, one {Nie ma nic do zmiany. Ten element jest już w {version}.} few {Nie ma nic do zmiany. Wszystkie # elementy są już w {version}.} many {Nie ma nic do zmiany. Wszystkie # elementów jest już w {version}.} other {Nie ma nic do zmiany. Wszystkie # elementów jest już w {version}.}}",
+      "nothingToClear": "{count, plural, one {Nie ma nic do zmiany. Ten element nie ma wydania.} few {Nie ma nic do zmiany. Żaden z tych # elementów nie ma wydania.} many {Nie ma nic do zmiany. Żaden z tych # elementów nie ma wydania.} other {Nie ma nic do zmiany. Żaden z tych # elementów nie ma wydania.}}",
+      "nothingLeft": "Nie ma nic do zmiany. Pozostałe elementy są ukończone i zostaną pominięte.",
+      "added": "{count, plural, one {# element zostanie dodany} few {# elementy zostaną dodane} many {# elementów zostanie dodanych} other {# elementów zostanie dodanych}}",
+      "leaving": "{count, plural, one {# element opuści inne wydanie} few {# elementy opuszczą inne wydanie} many {# elementów opuści inne wydanie} other {# elementów opuści inne wydanie}}",
+      "from": "z {version}",
+      "keepsStatus": "{count, plural, one {# element zachowa swój status} few {# elementy zachowają swój status} many {# elementów zachowa swój status} other {# elementów zachowa swój status}}",
+      "keepsStatusNote": "Elementy o statusie „Planowanie” lub „Do zaplanowania” pozostają w nim.",
+      "skipped": "{count, plural, one {# element zostanie pominięty, bo jest ukończony} few {# elementy zostaną pominięte, bo są ukończone} many {# elementów zostanie pominiętych, bo są ukończone} other {# elementów zostanie pominiętych, bo są ukończone}}",
+      "skippedClear": "{count, plural, one {# ukończony element zostanie pominięty i pozostanie w swoim wydaniu} few {# ukończone elementy zostaną pominięte i pozostaną w swoim wydaniu} many {# ukończonych elementów zostanie pominiętych i pozostanie w swoim wydaniu} other {# ukończonych elementów zostanie pominiętych i pozostanie w swoim wydaniu}}",
+      "unchanged": "{count, plural, one {# element jest już w {version} i pozostanie bez zmian} few {# elementy są już w {version} i pozostaną bez zmian} many {# elementów jest już w {version} i pozostanie bez zmian} other {# elementów jest już w {version} i pozostanie bez zmian}}",
+      "unchangedClear": "{count, plural, one {# element nie ma wydania i pozostanie bez zmian} few {# elementy nie mają wydania i pozostaną bez zmian} many {# elementów nie ma wydania i pozostanie bez zmian} other {# elementów nie ma wydania i pozostanie bez zmian}}",
+      "cleared": "{count, plural, one {Wydanie # elementu zostanie usunięte} few {Wydanie # elementów zostanie usunięte} many {Wydanie # elementów zostanie usunięte} other {Wydanie # elementów zostanie usunięte}}",
+      "comesWith": "Razem z {key}",
+      "confirmAdd": "{count, plural, one {Dodaj # element} few {Dodaj # elementy} many {Dodaj # elementów} other {Dodaj # elementów}}",
+      "confirmClear": "{count, plural, one {Usuń z # elementu} few {Usuń z # elementów} many {Usuń z # elementów} other {Usuń z # elementów}}",
+      "confirmMoveAdd": "Przenieś {count} do „Do zrobienia” i dodaj",
+      "confirmMoveCreate": "Przenieś {count} do „Do zrobienia” i utwórz",
+      "saveFailed": "Nie udało się zapisać tej zmiany. Żaden element nie został zmieniony."
+    },
+    "warning": {
+      "title": "{count, plural, one {# element wróci do „Do zrobienia”} few {# elementy wrócą do „Do zrobienia”} many {# elementów wróci do „Do zrobienia”} other {# elementów wróci do „Do zrobienia”}}",
+      "again": "{count, plural, one {Nic jeszcze nie zapisano. Teraz także kolejny element wróciłby do „Do zrobienia”.} few {Nic jeszcze nie zapisano. Teraz także # kolejne elementy wróciłyby do „Do zrobienia”.} many {Nic jeszcze nie zapisano. Teraz także # kolejnych elementów wróciłoby do „Do zrobienia”.} other {Nic jeszcze nie zapisano. Teraz także # kolejnych elementów wróciłoby do „Do zrobienia”.}}",
+      "new": "Nowy",
+      "body": "{count, plural, one {Praca nad tym elementem już się rozpoczęła i trzeba go uruchomić ponownie. Powiązane z nim pull requesty pozostają otwarte i powiązane. Oczekujące zatwierdzenie zostanie wycofane.} few {Praca nad tymi elementami już się rozpoczęła i trzeba je uruchomić ponownie. Powiązane z nimi pull requesty pozostają otwarte i powiązane. Oczekujące zatwierdzenie zostanie wycofane.} many {Praca nad tymi elementami już się rozpoczęła i trzeba je uruchomić ponownie. Powiązane z nimi pull requesty pozostają otwarte i powiązane. Oczekujące zatwierdzenie zostanie wycofane.} other {Praca nad tymi elementami już się rozpoczęła i trzeba je uruchomić ponownie. Powiązane z nimi pull requesty pozostają otwarte i powiązane. Oczekujące zatwierdzenie zostanie wycofane.}}",
+      "parents": "{count, plural, one {# element nadrzędny przejdzie za podrzędnymi do „Do zrobienia”} few {# elementy nadrzędne przejdą za podrzędnymi do „Do zrobienia”} many {# elementów nadrzędnych przejdzie za podrzędnymi do „Do zrobienia”} other {# elementów nadrzędnych przejdzie za podrzędnymi do „Do zrobienia”}}"
+    },
+    "refused": {
+      "cardDone": "Element {key} jest ukończony, więc nie można go dodać do wydania.",
+      "allDone": "{count, plural, one {Zaznaczony element jest ukończony, więc nie można go dodać do wydania.} few {Wszystkie # zaznaczone elementy są ukończone, więc żadnego nie można dodać do wydania.} many {Wszystkie # zaznaczonych elementów jest ukończonych, więc żadnego nie można dodać do wydania.} other {Wszystkie # zaznaczonych elementów jest ukończonych, więc żadnego nie można dodać do wydania.}}",
+      "notOpenNext": "Wydanie {version} nie jest już otwarte i nie przyjmuje elementów. Następne otwarte wydanie to {next}, {date}.",
+      "notOpen": "Wydanie {version} nie jest już otwarte i nie przyjmuje elementów. Żadne inne wydanie nie jest otwarte.",
+      "gone": "To wydanie zostało usunięte. Żaden element nie został zmieniony.",
+      "other": "Ta zmiana została odrzucona. Żaden element nie został zmieniony."
+    }
   }
 }

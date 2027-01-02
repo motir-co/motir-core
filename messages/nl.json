@@ -20447,5 +20447,64 @@
       "versionTaken": "Dit project heeft al een release {version}. Gebruik een andere versie.",
       "released": "Deze release is al uitgebracht en kan daarom niet worden gewijzigd of verwijderd."
     }
+  },
+  "cardRelease": {
+    "field": "Release",
+    "none": "Geen release",
+    "dayOver": "Datum verstreken",
+    "action": "Release instellen",
+    "picker": {
+      "search": "Zoeken op versie",
+      "noMatch": "Geen open release komt overeen.",
+      "reading": "Releases worden gelezen…",
+      "readFailed": "De releases lezen is mislukt.",
+      "noneOpenAdmin": "Er is geen release open. Je kunt er een aanmaken op de <link>pagina Releases</link>.",
+      "noneOpen": "Er is geen release open. Een projectbeheerder kan er een aanmaken.",
+      "currentClosed": "{version} is niet meer open. Je kunt een andere release kiezen of deze wissen.",
+      "doneCard": "Dit item is klaar, dus de release kan alleen worden gewist."
+    },
+    "saveFailed": "De release van dit item opslaan is mislukt. Er is niets gewijzigd.",
+    "review": {
+      "titleAdd": "Toevoegen aan {version}",
+      "titleClear": "Release wissen",
+      "titleCreate": "{version} aanmaken met deze items",
+      "lead": "Er wordt niets opgeslagen totdat je bevestigt.",
+      "reading": "Lezen wat er met deze items gebeurt…",
+      "readFailed": "Lezen wat er met deze items gebeurt is mislukt. Er is niets gewijzigd.",
+      "nothingToAdd": "{count, plural, one {Er is niets te wijzigen. Dit item zit al in {version}.} other {Er is niets te wijzigen. Alle # items zitten al in {version}.}}",
+      "nothingToClear": "{count, plural, one {Er is niets te wijzigen. Dit item heeft geen release.} other {Er is niets te wijzigen. Geen van deze # items heeft een release.}}",
+      "nothingLeft": "Er is niets te wijzigen. De andere items zijn klaar en worden overgeslagen.",
+      "added": "{count, plural, one {# item wordt toegevoegd} other {# items worden toegevoegd}}",
+      "leaving": "{count, plural, one {# item verlaat een andere release} other {# items verlaten een andere release}}",
+      "from": "uit {version}",
+      "keepsStatus": "{count, plural, one {# item houdt zijn status} other {# items houden hun status}}",
+      "keepsStatusNote": "Items met de status ‘In planning’ of ‘Te plannen’ blijven daar.",
+      "skipped": "{count, plural, one {# item wordt overgeslagen omdat het klaar is} other {# items worden overgeslagen omdat ze klaar zijn}}",
+      "skippedClear": "{count, plural, one {# afgerond item wordt overgeslagen en blijft in zijn release} other {# afgeronde items worden overgeslagen en blijven in hun release}}",
+      "unchanged": "{count, plural, one {# item zit al in {version} en blijft zoals het is} other {# items zitten al in {version} en blijven zoals ze zijn}}",
+      "unchangedClear": "{count, plural, one {# item heeft geen release en blijft zoals het is} other {# items hebben geen release en blijven zoals ze zijn}}",
+      "cleared": "{count, plural, one {Van # item wordt de release gewist} other {Van # items wordt de release gewist}}",
+      "comesWith": "Komt mee met {key}",
+      "confirmAdd": "{count, plural, one {# item toevoegen} other {# items toevoegen}}",
+      "confirmClear": "{count, plural, one {Van # item wissen} other {Van # items wissen}}",
+      "confirmMoveAdd": "{count} naar ‘Te doen’ verplaatsen en toevoegen",
+      "confirmMoveCreate": "{count} naar ‘Te doen’ verplaatsen en aanmaken",
+      "saveFailed": "Deze wijziging opslaan is mislukt. Er is geen item gewijzigd."
+    },
+    "warning": {
+      "title": "{count, plural, one {# item gaat terug naar ‘Te doen’} other {# items gaan terug naar ‘Te doen’}}",
+      "again": "{count, plural, one {Er is nog niets opgeslagen. Nu zou nog een item teruggaan naar ‘Te doen’.} other {Er is nog niets opgeslagen. Nu zouden nog # items teruggaan naar ‘Te doen’.}}",
+      "new": "Nieuw",
+      "body": "{count, plural, one {Het werk aan dit item is begonnen en moet opnieuw worden uitgevoerd. De gekoppelde pull requests blijven open en gekoppeld. Een openstaande goedkeuring wordt ingetrokken.} other {Het werk aan deze items is begonnen en moet opnieuw worden uitgevoerd. De gekoppelde pull requests blijven open en gekoppeld. Een openstaande goedkeuring wordt ingetrokken.}}",
+      "parents": "{count, plural, one {# bovenliggend item volgt zijn onderliggende items naar ‘Te doen’} other {# bovenliggende items volgen hun onderliggende items naar ‘Te doen’}}"
+    },
+    "refused": {
+      "cardDone": "{key} is klaar en kan dus niet aan een release worden toegevoegd.",
+      "allDone": "{count, plural, one {Het geselecteerde item is klaar en kan dus niet aan een release worden toegevoegd.} other {Alle # geselecteerde items zijn klaar, dus geen ervan kan aan een release worden toegevoegd.}}",
+      "notOpenNext": "{version} is niet meer open en neemt geen items op. De volgende open release is {next}, op {date}.",
+      "notOpen": "{version} is niet meer open en neemt geen items op. Er is geen andere release open.",
+      "gone": "Deze release is verwijderd. Er is geen item gewijzigd.",
+      "other": "Deze wijziging is geweigerd. Er is geen item gewijzigd."
+    }
   }
 }

@@ -20438,5 +20438,64 @@
       "versionTaken": "此项目已有发布 {version}。请使用其他版本。",
       "released": "此发布已经推出，因此无法更改或删除。"
     }
+  },
+  "cardRelease": {
+    "field": "发布",
+    "none": "无发布",
+    "dayOver": "日期已过",
+    "action": "设置发布",
+    "picker": {
+      "search": "按版本搜索",
+      "noMatch": "没有匹配的开放发布。",
+      "reading": "正在读取发布…",
+      "readFailed": "无法读取发布。",
+      "noneOpenAdmin": "没有开放的发布。可以在<link>“发布”页面</link>创建一个。",
+      "noneOpen": "没有开放的发布。项目管理员可以创建一个。",
+      "currentClosed": "{version} 已不再开放。可以选择其他发布，或清除它。",
+      "doneCard": "此工作项已完成，因此只能清除其发布。"
+    },
+    "saveFailed": "无法保存此工作项的发布。未做任何更改。",
+    "review": {
+      "titleAdd": "添加到 {version}",
+      "titleClear": "清除发布",
+      "titleCreate": "使用这些工作项创建 {version}",
+      "lead": "确认之前不会保存任何内容。",
+      "reading": "正在读取这些工作项会发生的变化…",
+      "readFailed": "无法读取这些工作项会发生的变化。未做任何更改。",
+      "nothingToAdd": "{count, plural, other {没有需要更改的内容。全部 # 个工作项都已在 {version} 中。}}",
+      "nothingToClear": "{count, plural, other {没有需要更改的内容。这 # 个工作项都没有发布。}}",
+      "nothingLeft": "没有需要更改的内容。其他工作项已完成，将被跳过。",
+      "added": "{count, plural, other {添加 # 个工作项}}",
+      "leaving": "{count, plural, other {# 个工作项离开其他发布}}",
+      "from": "来自 {version}",
+      "keepsStatus": "{count, plural, other {# 个工作项保持其状态}}",
+      "keepsStatusNote": "处于“规划中”或“待规划”的工作项保持不变。",
+      "skipped": "{count, plural, other {# 个工作项已完成，将被跳过}}",
+      "skippedClear": "{count, plural, other {# 个已完成的工作项将被跳过，并留在其发布中}}",
+      "unchanged": "{count, plural, other {# 个工作项已在 {version} 中，保持不变}}",
+      "unchangedClear": "{count, plural, other {# 个工作项没有发布，保持不变}}",
+      "cleared": "{count, plural, other {清除 # 个工作项的发布}}",
+      "comesWith": "随 {key} 一起",
+      "confirmAdd": "{count, plural, other {添加 # 个工作项}}",
+      "confirmClear": "{count, plural, other {清除 # 个工作项}}",
+      "confirmMoveAdd": "将 {count} 个移至“待办”并添加",
+      "confirmMoveCreate": "将 {count} 个移至“待办”并创建",
+      "saveFailed": "无法保存此更改。未更改任何工作项。"
+    },
+    "warning": {
+      "title": "{count, plural, other {# 个工作项将回到“待办”}}",
+      "again": "{count, plural, other {尚未保存任何内容。现在还有 # 个工作项也会回到“待办”。}}",
+      "new": "新增",
+      "body": "{count, plural, other {这些工作项的工作已经开始，需要重新运行。已关联的拉取请求保持打开和关联。等待中的批准会被撤回。}}",
+      "parents": "{count, plural, other {# 个父项随子项回到“待办”}}"
+    },
+    "refused": {
+      "cardDone": "{key} 已完成，因此无法添加到发布。",
+      "allDone": "{count, plural, other {选中的 # 个工作项都已完成，因此都无法添加到发布。}}",
+      "notOpenNext": "{version} 已不再开放，因此不接收工作项。下一个开放的发布是 {next}，日期为 {date}。",
+      "notOpen": "{version} 已不再开放，因此不接收工作项。没有其他开放的发布。",
+      "gone": "此发布已被删除。未更改任何工作项。",
+      "other": "此更改被拒绝。未更改任何工作项。"
+    }
   }
 }

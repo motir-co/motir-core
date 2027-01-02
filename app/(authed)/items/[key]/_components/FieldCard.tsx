@@ -39,6 +39,7 @@ export function Avatar({ name }: { name: string }) {
 // no right to lack.
 export function FieldCard({
   label,
+  mark,
   editable = true,
   readOnlyReason,
   editing,
@@ -46,6 +47,8 @@ export function FieldCard({
   children,
 }: {
   label: string;
+  /** Beside the label: what just happened to the field (MOTIR-13915). */
+  mark?: ReactNode;
   editable?: boolean;
   readOnlyReason?: string;
   editing?: boolean;
@@ -57,8 +60,9 @@ export function FieldCard({
   return (
     <Card className="px-3.5 py-2.5 shadow-(--shadow-card)">
       <div className="flex items-start justify-between gap-2">
-        <div className="font-sans text-[11px] font-semibold tracking-wide text-(--el-text-secondary) uppercase">
+        <div className="flex items-center gap-1.5 font-sans text-[11px] font-semibold tracking-wide text-(--el-text-secondary) uppercase">
           {label}
+          {mark}
         </div>
         {editable && readOnlyReason ? (
           <Tooltip content={readOnlyReason}>

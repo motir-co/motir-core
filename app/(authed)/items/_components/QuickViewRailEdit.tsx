@@ -62,6 +62,7 @@ export type RailEditKey =
   | 'status'
   | 'assignee'
   | 'sprint'
+  | 'release'
   | 'parent'
   | 'folder'
   | 'labels'
@@ -108,6 +109,12 @@ export interface QuickViewRailEdit {
     optimistic: Partial<QuickViewData>,
     run: () => Promise<IssueActionResult>,
   ) => Promise<void>;
+  /**
+   * Show what one write stored when it reached more than its own field (MOTIR-13915): a
+   * card's release can move its status too. `updatedAt` is the next edit's token, when the
+   * card could be read back.
+   */
+  adopt: (stored: Partial<QuickViewData>, updatedAt: string | null) => void;
 }
 
 /**
@@ -232,6 +239,15 @@ export function useQuickViewRailEdit(
     [finish, t],
   );
 
+  const adopt = useCallback<QuickViewRailEdit['adopt']>(
+    (stored, updatedAt) => {
+      setOverrides((o) => ({ ...o, ...stored }));
+      if (updatedAt) setAckUpdatedAt(updatedAt);
+      noteEdited();
+    },
+    [noteEdited],
+  );
+
   const commit = useCallback<QuickViewRailEdit['commit']>(
     (key, optimistic, patch) =>
       commitVia(key, optimistic, () =>
@@ -258,6 +274,7 @@ export function useQuickViewRailEdit(
     stale,
     commit,
     commitVia,
+    adopt,
   };
 }
 
@@ -275,6 +292,7 @@ export function EditableRailField({
   edit,
   control,
   marker,
+  note,
   children,
 }: {
   label: string;
@@ -289,6 +307,8 @@ export function EditableRailField({
    * has to associate by position.
    */
   marker?: ReactNode;
+  /** Under the value: how the row's own write is going (MOTIR-13915, the Release row). */
+  note?: ReactNode;
   children: ReactNode;
 }) {
   const t = useTranslations('issueViews');
@@ -307,7 +327,7 @@ export function EditableRailField({
   }, [isEditing]);
 
   return (
-    <div className="flex min-w-0 flex-col gap-1.5" ref={boxRef}>
+    <div className="flex min-w-0 flex-col gap-1.5" ref={boxRef} data-rail-field={fieldKey}>
       <dt className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-(--el-text-secondary) uppercase">
         {label}
         {marker}
@@ -345,6 +365,7 @@ export function EditableRailField({
       >
         {isEditing ? control : children}
       </dd>
+      {note}
       {isPending ? (
         // No spinner and no disabled row, on purpose: the value the user picked
         // is ALREADY on screen (the optimistic commit), so the response only

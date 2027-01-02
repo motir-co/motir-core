@@ -20444,5 +20444,64 @@
       "versionTaken": "このプロジェクトにはすでにリリース {version} があります。別のバージョンを使用してください。",
       "released": "このリリースはすでに公開されているため、変更も削除もできません。"
     }
+  },
+  "cardRelease": {
+    "field": "リリース",
+    "none": "リリースなし",
+    "dayOver": "日付超過",
+    "action": "リリースを設定",
+    "picker": {
+      "search": "バージョンで検索",
+      "noMatch": "一致する受付中のリリースはありません。",
+      "reading": "リリースを読み込み中…",
+      "readFailed": "リリースを読み取れませんでした。",
+      "noneOpenAdmin": "受付中のリリースはありません。<link>リリースページ</link>で作成できます。",
+      "noneOpen": "受付中のリリースはありません。プロジェクト管理者が作成できます。",
+      "currentClosed": "{version} はもう受付中ではありません。別のリリースを選ぶか、解除できます。",
+      "doneCard": "この項目は完了しているため、リリースは解除しかできません。"
+    },
+    "saveFailed": "この項目のリリースを保存できませんでした。何も変更されていません。",
+    "review": {
+      "titleAdd": "{version} に追加",
+      "titleClear": "リリースを解除",
+      "titleCreate": "これらの項目で {version} を作成",
+      "lead": "確定するまで何も保存されません。",
+      "reading": "これらの項目がどうなるかを読み込み中…",
+      "readFailed": "これらの項目がどうなるかを読み取れませんでした。何も変更されていません。",
+      "nothingToAdd": "{count, plural, other {変更するものはありません。# 件の項目はすべて {version} に入っています。}}",
+      "nothingToClear": "{count, plural, other {変更するものはありません。# 件の項目にはリリースが設定されていません。}}",
+      "nothingLeft": "変更するものはありません。ほかの項目は完了しているためスキップされます。",
+      "added": "{count, plural, other {# 件の項目が追加されます}}",
+      "leaving": "{count, plural, other {# 件の項目が別のリリースから外れます}}",
+      "from": "{version} から",
+      "keepsStatus": "{count, plural, other {# 件の項目はステータスが変わりません}}",
+      "keepsStatusNote": "「計画中」または「計画待ち」の項目はそのままです。",
+      "skipped": "{count, plural, other {# 件の項目は完了しているためスキップされます}}",
+      "skippedClear": "{count, plural, other {完了した # 件の項目はスキップされ、リリースに残ります}}",
+      "unchanged": "{count, plural, other {# 件の項目はすでに {version} に入っており、変わりません}}",
+      "unchangedClear": "{count, plural, other {# 件の項目にはリリースがなく、変わりません}}",
+      "cleared": "{count, plural, other {# 件の項目のリリースが解除されます}}",
+      "comesWith": "{key} と一緒に",
+      "confirmAdd": "{count, plural, other {# 件の項目を追加}}",
+      "confirmClear": "{count, plural, other {# 件の項目を解除}}",
+      "confirmMoveAdd": "{count} 件を「未着手」に戻して追加",
+      "confirmMoveCreate": "{count} 件を「未着手」に戻して作成",
+      "saveFailed": "この変更を保存できませんでした。変更された項目はありません。"
+    },
+    "warning": {
+      "title": "{count, plural, other {# 件の項目が「未着手」に戻ります}}",
+      "again": "{count, plural, other {まだ何も保存されていません。さらに # 件の項目も「未着手」に戻ることになります。}}",
+      "new": "新規",
+      "body": "{count, plural, other {これらの項目の作業はすでに始まっており、再度実行する必要があります。リンクされたプルリクエストはオープンのまま、リンクも残ります。待機中の承認は取り下げられます。}}",
+      "parents": "{count, plural, other {# 件の親が子に合わせて「未着手」に戻ります}}"
+    },
+    "refused": {
+      "cardDone": "{key} は完了しているため、リリースに追加できません。",
+      "allDone": "{count, plural, other {選択した # 件の項目はすべて完了しているため、リリースに追加できるものはありません。}}",
+      "notOpenNext": "{version} はもう受付中ではないため、項目を追加できません。次に受付中のリリースは {next}（{date}）です。",
+      "notOpen": "{version} はもう受付中ではないため、項目を追加できません。ほかに受付中のリリースはありません。",
+      "gone": "このリリースは削除されました。変更された項目はありません。",
+      "other": "この変更は拒否されました。変更された項目はありません。"
+    }
   }
 }

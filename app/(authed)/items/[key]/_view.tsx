@@ -1005,6 +1005,11 @@ export default async function ItemView({
                         canManageComponents: held.has('component:manage'),
                       }}
                       sprints={sprints}
+                      releases={
+                        ctx.project.phase === 'live'
+                          ? { projectKey: ctx.project.identifier }
+                          : undefined
+                      }
                     />
                     {/* Epic-level privacy (Story 6.14 · 6.14.7) — the project-admin
               set/unset control, EPIC-kind only. A non-admin member sees it

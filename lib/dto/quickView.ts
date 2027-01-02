@@ -19,6 +19,7 @@ import type { LinkedPullRequestDto, WorkItemDeliveryDto } from '@/lib/dto/github
 import type { RepoDelivery } from '@/lib/workItems/repoDelivery';
 import type { WorkflowDto } from '@/lib/dto/workflows';
 import type { WorkspaceMemberDTO } from '@/lib/dto/workspaces';
+import type { CardReleaseDto } from '@/lib/dto/releases';
 import type { SprintDto } from '@/lib/dto/sprints';
 import type { ComponentDto } from '@/lib/dto/components';
 import type { EstimationConfigDto } from '@/lib/dto/estimation';
@@ -187,6 +188,12 @@ export interface QuickViewData {
    * label (Backlog vs None, keyed off `statusCategory`) when this is null.
    */
   sprintName: string | null;
+  /**
+   * The release the card is in, or null (Story MOTIR-7139 · MOTIR-13915). Left out on a
+   * developing project, which has no releases, and for a proposal that is no card yet: the
+   * rail then draws no Release field.
+   */
+  release?: CardReleaseDto | null;
   /** The agile STORY-POINT estimate (Story 4.3), or null when unestimated. */
   storyPoints: number | null;
   estimateLabel: string | null;

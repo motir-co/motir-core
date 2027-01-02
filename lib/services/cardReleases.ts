@@ -7,8 +7,9 @@ import { workItemRepository } from '@/lib/repositories/workItemRepository';
  * THE RELEASE OF EACH CARD A READ ANSWERS (Story MOTIR-7139 · MOTIR-13913), in one query for
  * all of them. A card in no release has no entry, nor has any card of a developing project.
  *
- * ⚠️ NEVER FOR A VISITOR: the public view of a project shows no releases, so a Visitor's
- * read does not ask and its rows leave the field out.
+ * ⚠️ NEVER FOR A VISITOR'S LISTS: the public view of a project shows no releases, so a
+ * Visitor's lists do not ask and their rows leave the field out. The one card a Visitor
+ * opens does show its own (MOTIR-13915).
  */
 export async function readCardReleases(
   ids: readonly string[],

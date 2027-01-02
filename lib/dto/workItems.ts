@@ -254,7 +254,7 @@ export interface WorkItemDto {
    */
   targetRepositories?: WorkItemRepositoryDto[];
   /** The card's release, or null for none (MOTIR-13913). Absent when the read did not ask
-   *  for it, and for a Visitor: the public view of a project shows no releases. */
+   *  for it. A Visitor reads it on the card's own page and quick view alone (MOTIR-13915). */
   release?: CardReleaseDto | null;
   /**
    * Work-item PROVENANCE (Story MOTIR-1685) — how the item was PLANNED and how it

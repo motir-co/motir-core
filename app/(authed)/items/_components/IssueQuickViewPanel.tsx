@@ -79,6 +79,7 @@ import { ObsolescenceField } from '@/components/issues/ObsolescenceField';
 import { canCarryObsolescence } from '@/lib/issues/obsolescence';
 import { DatePicker } from '@motir/design-system';
 import { Input } from '@/components/ui/Input';
+import { QuickViewReleaseField } from './QuickViewReleaseField';
 import { EditableRailField, RailStaleNotice, useQuickViewRailEdit } from './QuickViewRailEdit';
 import { QuickViewFolderControl } from './QuickViewFolderField';
 import { useFolderCommands } from '@/components/folders/FolderCommands';
@@ -1839,6 +1840,12 @@ export function IssueQuickViewPanel(props: IssueQuickViewPanelProps) {
                 <span className="text-(--el-text-secondary)">{sprintEmptyLabel}</span>
               )}
             </EditableRailField>
+          ) : null}
+
+          {/* Release (Story MOTIR-7139 · MOTIR-13915) — after Sprint, and after Due date on
+              an epic. Every kind has it, on a live project alone. */}
+          {view.release !== undefined ? (
+            <QuickViewReleaseField card={{ ...view, release: view.release }} edit={edit} />
           ) : null}
 
           {/* Story points — the agile estimate, distinct from the TIME estimate. */}

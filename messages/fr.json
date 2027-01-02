@@ -20447,5 +20447,64 @@
       "versionTaken": "Ce projet a déjà une version {version}. Utilisez un autre numéro.",
       "released": "Cette version est déjà publiée, elle ne peut donc être ni modifiée ni supprimée."
     }
+  },
+  "cardRelease": {
+    "field": "Version",
+    "none": "Aucune version",
+    "dayOver": "Date dépassée",
+    "action": "Définir la version",
+    "picker": {
+      "search": "Rechercher par numéro de version",
+      "noMatch": "Aucune version ouverte ne correspond.",
+      "reading": "Lecture des versions…",
+      "readFailed": "Impossible de lire les versions.",
+      "noneOpenAdmin": "Aucune version n’est ouverte. Vous pouvez en créer une sur la <link>page Versions</link>.",
+      "noneOpen": "Aucune version n’est ouverte. Un administrateur du projet peut en créer une.",
+      "currentClosed": "{version} n’est plus ouverte. Vous pouvez choisir une autre version, ou la retirer.",
+      "doneCard": "Cet élément est terminé : sa version peut seulement être retirée."
+    },
+    "saveFailed": "Impossible d’enregistrer la version de cet élément. Rien n’a été modifié.",
+    "review": {
+      "titleAdd": "Ajouter à {version}",
+      "titleClear": "Retirer la version",
+      "titleCreate": "Créer {version} avec ces éléments",
+      "lead": "Rien n’est enregistré tant que vous n’avez pas confirmé.",
+      "reading": "Lecture de ce qui arrivera à ces éléments…",
+      "readFailed": "Impossible de lire ce qui arrivera à ces éléments. Rien n’a été modifié.",
+      "nothingToAdd": "{count, plural, one {Il n’y a rien à modifier. Cet élément est déjà dans {version}.} other {Il n’y a rien à modifier. Les # éléments sont déjà dans {version}.}}",
+      "nothingToClear": "{count, plural, one {Il n’y a rien à modifier. Cet élément n’a pas de version.} other {Il n’y a rien à modifier. Aucun de ces # éléments n’a de version.}}",
+      "nothingLeft": "Il n’y a rien à modifier. Les autres éléments sont terminés et sont ignorés.",
+      "added": "{count, plural, one {# élément est ajouté} other {# éléments sont ajoutés}}",
+      "leaving": "{count, plural, one {# élément quitte une autre version} other {# éléments quittent une autre version}}",
+      "from": "de {version}",
+      "keepsStatus": "{count, plural, one {# élément garde son statut} other {# éléments gardent leur statut}}",
+      "keepsStatusNote": "Les éléments en « En planification » ou « À planifier » y restent.",
+      "skipped": "{count, plural, one {# élément est ignoré car il est terminé} other {# éléments sont ignorés car ils sont terminés}}",
+      "skippedClear": "{count, plural, one {# élément terminé est ignoré et reste dans sa version} other {# éléments terminés sont ignorés et restent dans leur version}}",
+      "unchanged": "{count, plural, one {# élément est déjà dans {version} et reste tel quel} other {# éléments sont déjà dans {version} et restent tels quels}}",
+      "unchangedClear": "{count, plural, one {# élément n’a pas de version et reste tel quel} other {# éléments n’ont pas de version et restent tels quels}}",
+      "cleared": "{count, plural, one {La version de # élément est retirée} other {La version de # éléments est retirée}}",
+      "comesWith": "Vient avec {key}",
+      "confirmAdd": "{count, plural, one {Ajouter # élément} other {Ajouter # éléments}}",
+      "confirmClear": "{count, plural, one {Retirer de # élément} other {Retirer de # éléments}}",
+      "confirmMoveAdd": "Remettre {count} à « À faire » et ajouter",
+      "confirmMoveCreate": "Remettre {count} à « À faire » et créer",
+      "saveFailed": "Impossible d’enregistrer cette modification. Aucun élément n’a été modifié."
+    },
+    "warning": {
+      "title": "{count, plural, one {# élément repasse à « À faire »} other {# éléments repassent à « À faire »}}",
+      "again": "{count, plural, one {Rien n’a encore été enregistré. Un autre élément repasserait maintenant aussi à « À faire ».} other {Rien n’a encore été enregistré. # autres éléments repasseraient maintenant aussi à « À faire ».}}",
+      "new": "Nouveau",
+      "body": "{count, plural, one {Le travail sur cet élément a commencé, et il faut l’exécuter à nouveau. Ses pull requests liées restent ouvertes et liées. Une approbation en attente est retirée.} other {Le travail sur ces éléments a commencé, et il faut les exécuter à nouveau. Leurs pull requests liées restent ouvertes et liées. Une approbation en attente est retirée.}}",
+      "parents": "{count, plural, one {# parent suit ses enfants à « À faire »} other {# parents suivent leurs enfants à « À faire »}}"
+    },
+    "refused": {
+      "cardDone": "{key} est terminé et ne peut donc pas être ajouté à une version.",
+      "allDone": "{count, plural, one {L’élément sélectionné est terminé et ne peut donc pas être ajouté à une version.} other {Les # éléments sélectionnés sont terminés : aucun ne peut être ajouté à une version.}}",
+      "notOpenNext": "{version} n’est plus ouverte et n’accepte pas d’éléments. La prochaine version ouverte est {next}, le {date}.",
+      "notOpen": "{version} n’est plus ouverte et n’accepte pas d’éléments. Aucune autre version n’est ouverte.",
+      "gone": "Cette version a été supprimée. Aucun élément n’a été modifié.",
+      "other": "Cette modification a été refusée. Aucun élément n’a été modifié."
+    }
   }
 }

@@ -20441,5 +20441,64 @@
       "versionTaken": "이 프로젝트에는 이미 {version} 릴리스가 있습니다. 다른 버전을 사용하세요.",
       "released": "이 릴리스는 이미 출시되어 변경하거나 삭제할 수 없습니다."
     }
+  },
+  "cardRelease": {
+    "field": "릴리스",
+    "none": "릴리스 없음",
+    "dayOver": "날짜 지남",
+    "action": "릴리스 설정",
+    "picker": {
+      "search": "버전으로 검색",
+      "noMatch": "일치하는 열린 릴리스가 없습니다.",
+      "reading": "릴리스를 읽는 중…",
+      "readFailed": "릴리스를 읽을 수 없습니다.",
+      "noneOpenAdmin": "열린 릴리스가 없습니다. <link>릴리스 페이지</link>에서 만들 수 있습니다.",
+      "noneOpen": "열린 릴리스가 없습니다. 프로젝트 관리자가 만들 수 있습니다.",
+      "currentClosed": "{version}은(는) 더 이상 열려 있지 않습니다. 다른 릴리스를 선택하거나 지울 수 있습니다.",
+      "doneCard": "이 항목은 완료되어 릴리스를 지우는 것만 가능합니다."
+    },
+    "saveFailed": "이 항목의 릴리스를 저장할 수 없습니다. 변경된 내용은 없습니다.",
+    "review": {
+      "titleAdd": "{version}에 추가",
+      "titleClear": "릴리스 지우기",
+      "titleCreate": "이 항목들로 {version} 만들기",
+      "lead": "확인하기 전까지는 아무것도 저장되지 않습니다.",
+      "reading": "이 항목들이 어떻게 되는지 읽는 중…",
+      "readFailed": "이 항목들이 어떻게 되는지 읽을 수 없습니다. 변경된 내용은 없습니다.",
+      "nothingToAdd": "{count, plural, other {변경할 내용이 없습니다. 항목 #개가 모두 이미 {version}에 있습니다.}}",
+      "nothingToClear": "{count, plural, other {변경할 내용이 없습니다. 항목 #개에 릴리스가 없습니다.}}",
+      "nothingLeft": "변경할 내용이 없습니다. 다른 항목은 완료되어 건너뜁니다.",
+      "added": "{count, plural, other {항목 #개가 추가됩니다}}",
+      "leaving": "{count, plural, other {항목 #개가 다른 릴리스에서 빠집니다}}",
+      "from": "{version}에서",
+      "keepsStatus": "{count, plural, other {항목 #개는 상태가 그대로 유지됩니다}}",
+      "keepsStatusNote": "‘계획 중’이나 ‘계획 필요’ 상태의 항목은 그대로 있습니다.",
+      "skipped": "{count, plural, other {항목 #개는 완료되어 건너뜁니다}}",
+      "skippedClear": "{count, plural, other {완료된 항목 #개는 건너뛰고 릴리스에 남습니다}}",
+      "unchanged": "{count, plural, other {항목 #개는 이미 {version}에 있어 그대로 유지됩니다}}",
+      "unchangedClear": "{count, plural, other {항목 #개는 릴리스가 없어 그대로 유지됩니다}}",
+      "cleared": "{count, plural, other {항목 #개의 릴리스가 지워집니다}}",
+      "comesWith": "{key}와(과) 함께",
+      "confirmAdd": "{count, plural, other {항목 #개 추가}}",
+      "confirmClear": "{count, plural, other {항목 #개 지우기}}",
+      "confirmMoveAdd": "{count}개를 ‘할 일’로 옮기고 추가",
+      "confirmMoveCreate": "{count}개를 ‘할 일’로 옮기고 만들기",
+      "saveFailed": "이 변경 사항을 저장할 수 없습니다. 변경된 항목은 없습니다."
+    },
+    "warning": {
+      "title": "{count, plural, other {항목 #개가 ‘할 일’로 돌아갑니다}}",
+      "again": "{count, plural, other {아직 아무것도 저장되지 않았습니다. 이제 항목 #개가 더 ‘할 일’로 돌아갑니다.}}",
+      "new": "새 항목",
+      "body": "{count, plural, other {이 항목들의 작업이 이미 시작되어 다시 실행해야 합니다. 연결된 풀 리퀘스트는 열린 상태로 연결이 유지됩니다. 대기 중인 승인은 철회됩니다.}}",
+      "parents": "{count, plural, other {상위 항목 #개가 하위 항목을 따라 ‘할 일’로 이동합니다}}"
+    },
+    "refused": {
+      "cardDone": "{key}은(는) 완료되어 릴리스에 추가할 수 없습니다.",
+      "allDone": "{count, plural, other {선택한 항목 #개가 모두 완료되어 릴리스에 추가할 수 없습니다.}}",
+      "notOpenNext": "{version}은(는) 더 이상 열려 있지 않아 항목을 받지 않습니다. 다음으로 열린 릴리스는 {next}({date})입니다.",
+      "notOpen": "{version}은(는) 더 이상 열려 있지 않아 항목을 받지 않습니다. 다른 열린 릴리스가 없습니다.",
+      "gone": "이 릴리스는 삭제되었습니다. 변경된 항목은 없습니다.",
+      "other": "이 변경은 거부되었습니다. 변경된 항목은 없습니다."
+    }
   }
 }

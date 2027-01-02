@@ -20444,5 +20444,64 @@
       "versionTaken": "This project already has a release {version}. Use another version.",
       "released": "This release has already gone out, so it can't be changed or deleted."
     }
+  },
+  "cardRelease": {
+    "field": "Release",
+    "none": "No release",
+    "dayOver": "Date passed",
+    "action": "Set release",
+    "picker": {
+      "search": "Search by version",
+      "noMatch": "No open release matches.",
+      "reading": "Reading the releases…",
+      "readFailed": "Couldn't read the releases.",
+      "noneOpenAdmin": "No release is open. You can create one on the <link>Releases page</link>.",
+      "noneOpen": "No release is open. A project admin can create one.",
+      "currentClosed": "{version} is no longer open. You can choose another release, or clear it.",
+      "doneCard": "This item is done, so its release can only be cleared."
+    },
+    "saveFailed": "Couldn't save the release of this item. Nothing was changed.",
+    "review": {
+      "titleAdd": "Add to {version}",
+      "titleClear": "Clear the release",
+      "titleCreate": "Create {version} with these items",
+      "lead": "Nothing is saved until you confirm.",
+      "reading": "Reading what will happen to these items…",
+      "readFailed": "Couldn't read what will happen to these items. Nothing was changed.",
+      "nothingToAdd": "{count, plural, one {There is nothing to change. This item is already in {version}.} other {There is nothing to change. All # items are already in {version}.}}",
+      "nothingToClear": "{count, plural, one {There is nothing to change. This item has no release.} other {There is nothing to change. None of these # items has a release.}}",
+      "nothingLeft": "There is nothing to change. The other items are done and are skipped.",
+      "added": "{count, plural, one {# item is added} other {# items are added}}",
+      "leaving": "{count, plural, one {# item leaves another release} other {# items leave another release}}",
+      "from": "from {version}",
+      "keepsStatus": "{count, plural, one {# item keeps its status} other {# items keep their status}}",
+      "keepsStatusNote": "Items at Planning or To plan stay there.",
+      "skipped": "{count, plural, one {# item is skipped because it is done} other {# items are skipped because they are done}}",
+      "skippedClear": "{count, plural, one {# done item is skipped and stays in its release} other {# done items are skipped and stay in their release}}",
+      "unchanged": "{count, plural, one {# item is already in {version} and stays as it is} other {# items are already in {version} and stay as they are}}",
+      "unchangedClear": "{count, plural, one {# item has no release and stays as it is} other {# items have no release and stay as they are}}",
+      "cleared": "{count, plural, one {# item has its release cleared} other {# items have their release cleared}}",
+      "comesWith": "Comes with {key}",
+      "confirmAdd": "{count, plural, one {Add # item} other {Add # items}}",
+      "confirmClear": "{count, plural, one {Clear # item} other {Clear # items}}",
+      "confirmMoveAdd": "Move {count} to To Do and add",
+      "confirmMoveCreate": "Move {count} to To Do and create",
+      "saveFailed": "Couldn't save this change. No item was changed."
+    },
+    "warning": {
+      "title": "{count, plural, one {# item goes back to To Do} other {# items go back to To Do}}",
+      "again": "{count, plural, one {Nothing was saved yet. Another item would now go back to To Do too.} other {Nothing was saved yet. # more items would now go back to To Do too.}}",
+      "new": "New",
+      "body": "{count, plural, one {Work on this item has started, and it has to be run again. Its linked pull requests stay open and linked. An approval waiting on it is withdrawn.} other {Work on these items has started, and they have to be run again. Their linked pull requests stay open and linked. An approval waiting on them is withdrawn.}}",
+      "parents": "{count, plural, one {# parent follows its children to To Do} other {# parents follow their children to To Do}}"
+    },
+    "refused": {
+      "cardDone": "{key} is done, so it can't be added to a release.",
+      "allDone": "{count, plural, one {The selected item is done, so it can't be added to a release.} other {All # selected items are done, so none of them can be added to a release.}}",
+      "notOpenNext": "{version} is no longer open, so it takes no items. The next open release is {next}, on {date}.",
+      "notOpen": "{version} is no longer open, so it takes no items. No other release is open.",
+      "gone": "This release was deleted. No item was changed.",
+      "other": "This change was refused. No item was changed."
+    }
   }
 }

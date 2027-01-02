@@ -30,3 +30,11 @@ export function isReleaseOpen(
 ): boolean {
   return release.stage === 'planned' && !isDayOver(release.releaseDate, now);
 }
+
+/** {@link isReleaseOpen} for a release as its DTO carries it. */
+export function isOpenRelease(
+  release: { stage: 'planned' | 'released'; releaseDate: string },
+  now: Date = new Date(),
+): boolean {
+  return release.stage === 'planned' && release.releaseDate >= dayOf(now);
+}

@@ -20447,5 +20447,64 @@
       "versionTaken": "Questo progetto ha già un rilascio {version}. Usa un’altra versione.",
       "released": "Questo rilascio è già uscito, quindi non può essere modificato né eliminato."
     }
+  },
+  "cardRelease": {
+    "field": "Rilascio",
+    "none": "Nessun rilascio",
+    "dayOver": "Data superata",
+    "action": "Imposta rilascio",
+    "picker": {
+      "search": "Cerca per versione",
+      "noMatch": "Nessun rilascio aperto corrisponde.",
+      "reading": "Lettura dei rilasci…",
+      "readFailed": "Impossibile leggere i rilasci.",
+      "noneOpenAdmin": "Nessun rilascio è aperto. Puoi crearne uno nella <link>pagina Rilasci</link>.",
+      "noneOpen": "Nessun rilascio è aperto. Un amministratore del progetto può crearne uno.",
+      "currentClosed": "{version} non è più aperto. Puoi scegliere un altro rilascio o rimuoverlo.",
+      "doneCard": "Questo elemento è completato, quindi il suo rilascio può solo essere rimosso."
+    },
+    "saveFailed": "Impossibile salvare il rilascio di questo elemento. Non è stato modificato nulla.",
+    "review": {
+      "titleAdd": "Aggiungi a {version}",
+      "titleClear": "Rimuovi il rilascio",
+      "titleCreate": "Crea {version} con questi elementi",
+      "lead": "Nulla viene salvato finché non confermi.",
+      "reading": "Lettura di cosa accadrà a questi elementi…",
+      "readFailed": "Impossibile leggere cosa accadrà a questi elementi. Non è stato modificato nulla.",
+      "nothingToAdd": "{count, plural, one {Non c’è nulla da modificare. Questo elemento è già in {version}.} other {Non c’è nulla da modificare. Tutti i # elementi sono già in {version}.}}",
+      "nothingToClear": "{count, plural, one {Non c’è nulla da modificare. Questo elemento non ha un rilascio.} other {Non c’è nulla da modificare. Nessuno di questi # elementi ha un rilascio.}}",
+      "nothingLeft": "Non c’è nulla da modificare. Gli altri elementi sono completati e vengono saltati.",
+      "added": "{count, plural, one {# elemento viene aggiunto} other {# elementi vengono aggiunti}}",
+      "leaving": "{count, plural, one {# elemento lascia un altro rilascio} other {# elementi lasciano un altro rilascio}}",
+      "from": "da {version}",
+      "keepsStatus": "{count, plural, one {# elemento mantiene il suo stato} other {# elementi mantengono il loro stato}}",
+      "keepsStatusNote": "Gli elementi in «In pianificazione» o «Da pianificare» restano lì.",
+      "skipped": "{count, plural, one {# elemento viene saltato perché è completato} other {# elementi vengono saltati perché sono completati}}",
+      "skippedClear": "{count, plural, one {# elemento completato viene saltato e resta nel suo rilascio} other {# elementi completati vengono saltati e restano nel loro rilascio}}",
+      "unchanged": "{count, plural, one {# elemento è già in {version} e resta com’è} other {# elementi sono già in {version} e restano come sono}}",
+      "unchangedClear": "{count, plural, one {# elemento non ha un rilascio e resta com’è} other {# elementi non hanno un rilascio e restano come sono}}",
+      "cleared": "{count, plural, one {Il rilascio di # elemento viene rimosso} other {Il rilascio di # elementi viene rimosso}}",
+      "comesWith": "Arriva con {key}",
+      "confirmAdd": "{count, plural, one {Aggiungi # elemento} other {Aggiungi # elementi}}",
+      "confirmClear": "{count, plural, one {Rimuovi da # elemento} other {Rimuovi da # elementi}}",
+      "confirmMoveAdd": "Sposta {count} in «Da fare» e aggiungi",
+      "confirmMoveCreate": "Sposta {count} in «Da fare» e crea",
+      "saveFailed": "Impossibile salvare questa modifica. Nessun elemento è stato modificato."
+    },
+    "warning": {
+      "title": "{count, plural, one {# elemento torna a «Da fare»} other {# elementi tornano a «Da fare»}}",
+      "again": "{count, plural, one {Non è stato ancora salvato nulla. Ora anche un altro elemento tornerebbe a «Da fare».} other {Non è stato ancora salvato nulla. Ora anche altri # elementi tornerebbero a «Da fare».}}",
+      "new": "Nuovo",
+      "body": "{count, plural, one {Il lavoro su questo elemento è iniziato e va eseguito di nuovo. Le pull request collegate restano aperte e collegate. Un’approvazione in attesa viene ritirata.} other {Il lavoro su questi elementi è iniziato e vanno eseguiti di nuovo. Le pull request collegate restano aperte e collegate. Un’approvazione in attesa viene ritirata.}}",
+      "parents": "{count, plural, one {# elemento padre segue i suoi figli in «Da fare»} other {# elementi padre seguono i loro figli in «Da fare»}}"
+    },
+    "refused": {
+      "cardDone": "{key} è completato, quindi non può essere aggiunto a un rilascio.",
+      "allDone": "{count, plural, one {L’elemento selezionato è completato, quindi non può essere aggiunto a un rilascio.} other {Tutti i # elementi selezionati sono completati, quindi nessuno può essere aggiunto a un rilascio.}}",
+      "notOpenNext": "{version} non è più aperto e non accetta elementi. Il prossimo rilascio aperto è {next}, il {date}.",
+      "notOpen": "{version} non è più aperto e non accetta elementi. Nessun altro rilascio è aperto.",
+      "gone": "Questo rilascio è stato eliminato. Nessun elemento è stato modificato.",
+      "other": "Questa modifica è stata rifiutata. Nessun elemento è stato modificato."
+    }
   }
 }
