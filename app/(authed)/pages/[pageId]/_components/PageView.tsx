@@ -1,6 +1,17 @@
 'use client';
 
-import { lazy, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ClipboardEvent,
+  type DragEvent,
+  type KeyboardEvent,
+} from 'react';
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import { History, Info, MessageSquare, TriangleAlert } from 'lucide-react';
@@ -760,6 +771,28 @@ export function PageView({
   );
 }
 
+/**
+ * A title is one logical line, however many it wraps onto: a run of whitespace that
+ * holds a line break — a paste, a drop, a title written through the API — is one space.
+ */
+function asOneLine(text: string): string {
+  return text.replace(/\s+/g, (run) => (/[\r\n]/.test(run) ? ' ' : run));
+}
+
+/**
+ * Insert a text that holds line breaks as one line, and say whether it was done. It is
+ * typed in by the browser's own edit, so undo takes it back; a value written from script
+ * is unknown to the undo history and corrupts it. `execCommand` is the one API for that.
+ */
+function insertAsOneLine(text: string): boolean {
+  return /[\r\n]/.test(text) && document.execCommand('insertText', false, asOneLine(text));
+}
+
+// A `<textarea>`, because a single-line `<input>` cannot wrap and clipped a long title
+// (MOTIR-13940). It fills a grid cell whose height is the title's own: the wrapper's
+// invisible `::after` holds the same text in the same type, so the browser lays the
+// field out as it lays out the read-only `<h1>` — in the server's HTML, when the column
+// narrows and when the web font arrives — with nothing to measure.
 function EditableTitle({
   pageId,
   initialTitle,
@@ -775,11 +808,11 @@ function EditableTitle({
   onEnter: () => void;
 }) {
   const t = useTranslations('pages');
-  const [title, setTitle] = useState(initialTitle);
+  const [title, setTitle] = useState(() => asOneLine(initialTitle));
   const [error, setError] = useState<RenameError>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   /** The title last sent (or loaded), so nothing is sent twice; null after a failure. */
-  const sentRef = useRef<string | null>(initialTitle);
+  const sentRef = useRef<string | null>(title);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Stamps each rename so an older response never overwrites a newer one's verdict. */
   const seqRef = useRef(0);
@@ -840,13 +873,37 @@ function EditableTitle({
     [pageId, maxLength, onSaved, t],
   );
 
-  const onChange = (next: string) => {
+  const onChange = ({ target }: ChangeEvent<HTMLTextAreaElement>) => {
+    const next = asOneLine(target.value);
+    if (next !== target.value) {
+      // Only what `onPaste` and `onDrop` could not insert themselves. Written here, not
+      // left to React, which would drop the caret at the end.
+      const caret = asOneLine(target.value.slice(0, target.selectionStart)).length;
+      target.value = next;
+      target.setSelectionRange(caret, caret);
+    }
     setTitle(next);
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => void send(next), TITLE_RENAME_QUIET_MS);
   };
 
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+  const onPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    if (insertAsOneLine(event.clipboardData.getData('text/plain'))) event.preventDefault();
+  };
+
+  const onDrop = (event: DragEvent<HTMLTextAreaElement>) => {
+    const field = event.currentTarget;
+    const text = event.dataTransfer.getData('text/plain');
+    if (!/[\r\n]/.test(text)) return;
+    // Where the text was let go; a browser that cannot say drops it itself.
+    const at = document.caretPositionFromPoint?.(event.clientX, event.clientY);
+    if (at?.offsetNode !== field) return;
+    field.focus();
+    field.setSelectionRange(at.offset, at.offset);
+    if (insertAsOneLine(text)) event.preventDefault();
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
     event.preventDefault();
     onEnter();
@@ -855,20 +912,33 @@ function EditableTitle({
   const errorId = `page-title-error-${pageId}`;
   return (
     <div className="mt-3">
-      <input
-        ref={inputRef}
-        type="text"
-        value={title}
-        maxLength={maxLength}
-        placeholder={t('untitled')}
-        aria-label={t('page.titleLabel')}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
-        onChange={(event) => onChange(event.target.value)}
-        onBlur={() => void send(title)}
-        onKeyDown={onKeyDown}
-        className={`${TITLE_CLASS} border-0 bg-transparent outline-none placeholder:text-(--el-text-muted)`}
-      />
+      <div
+        data-title={title}
+        className={cn(
+          TITLE_CLASS,
+          "grid grid-cols-1 after:invisible after:col-start-1 after:row-start-1 after:wrap-break-word after:whitespace-pre-wrap after:content-[attr(data-title)_'_']",
+        )}
+      >
+        <textarea
+          ref={inputRef}
+          rows={1}
+          value={title}
+          maxLength={maxLength}
+          placeholder={t('untitled')}
+          aria-label={t('page.titleLabel')}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+          onChange={onChange}
+          onPaste={onPaste}
+          onDrop={onDrop}
+          onBlur={() => void send(title)}
+          onKeyDown={onKeyDown}
+          className={cn(
+            TITLE_CLASS,
+            'col-start-1 row-start-1 h-full resize-none overflow-hidden border-0 bg-transparent outline-none placeholder:text-(--el-text-muted)',
+          )}
+        />
+      </div>
       {error ? (
         <p id={errorId} role="alert" className="mt-1 text-sm text-(--el-danger-on-surface)">
           {error.kind === 'tooLong'

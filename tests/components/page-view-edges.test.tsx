@@ -267,6 +267,106 @@ describe('the title’s rename refusals', () => {
   });
 });
 
+describe('the title is one logical line that wraps (MOTIR-13940)', () => {
+  const titleField = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Page title' });
+
+  it('a multi-line field, sized by a copy of the title that follows every keystroke', async () => {
+    await mount({ title: 'Runbook' });
+    const title = titleField();
+    expect(title.tagName).toBe('TEXTAREA');
+    expect(title.parentElement?.getAttribute('data-title')).toBe('Runbook');
+    fireEvent.change(title, { target: { value: 'Runbook for the release' } });
+    expect(title.parentElement?.getAttribute('data-title')).toBe('Runbook for the release');
+  });
+
+  it('pasted line breaks become spaces, the caret stays put, and one line is saved', async () => {
+    await mount({ title: 'Plan' });
+    answer('/api/pages/page-1', json({ title: 'One Two  three Plan' }));
+    const title = titleField();
+    // What the browser leaves after a paste before "Plan": the text, caret at its end.
+    title.focus();
+    const pasted = 'One\r\n\n  Two  three\n';
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
+      title,
+      `${pasted}Plan`,
+    );
+    title.setSelectionRange(title.value.indexOf('Plan'), title.value.indexOf('Plan'));
+    fireEvent.input(title);
+
+    expect(title.value).toBe('One Two  three Plan');
+    expect(title.selectionStart).toBe('One Two  three '.length);
+    expect(title.selectionEnd).toBe('One Two  three '.length);
+    fireEvent.blur(title);
+    await act(async () => {});
+    const sent = calls('/api/pages/page-1');
+    expect(sent).toHaveLength(1);
+    expect(JSON.parse(String(sent[0]![1]!.body))).toEqual({ title: 'One Two  three Plan' });
+  });
+
+  it('a stored title holding a line break shows on one line, and only reading it saves nothing', async () => {
+    await mount({ title: 'Release\nrunbook' });
+    const title = titleField();
+    expect(title.value).toBe('Release runbook');
+    fireEvent.blur(title);
+    await act(async () => {});
+    expect(calls('/api/pages/page-1')).toHaveLength(0);
+  });
+
+  it('Enter adds no line break', async () => {
+    await mount({ title: 'Runbook' });
+    // `false`: the default action — the line break — was prevented.
+    expect(fireEvent.keyDown(titleField(), { key: 'Enter' })).toBe(false);
+    expect(fireEvent.keyDown(titleField(), { key: 'Enter', shiftKey: true })).toBe(false);
+  });
+
+  // The edit itself and its undo are the browser's: `pages-smoke.spec.ts` proves them in one.
+  describe('a pasted or dropped text', () => {
+    const doc = document as unknown as Record<'execCommand' | 'caretPositionFromPoint', unknown>;
+    const carrying = (text: string) => ({ getData: () => text });
+    afterEach(() => {
+      Reflect.deleteProperty(doc, 'execCommand');
+      Reflect.deleteProperty(doc, 'caretPositionFromPoint');
+    });
+
+    it.each([
+      ['with line breaks goes in as one line, by the browser’s own edit', 'a\r\n  b', true, 'a b'],
+      ['with line breaks is left to the browser when it refuses that edit', 'a\nb', false, 'a b'],
+      ['on one line is left to the browser', 'a  b', true, null],
+    ])('a paste %s', async (_name, text, accepts, inserted) => {
+      await mount({ title: 'Plan' });
+      const execCommand = (doc.execCommand = vi.fn(() => accepts));
+      const left = fireEvent.paste(titleField(), { clipboardData: carrying(text) });
+      expect(left).toBe(!(accepts && inserted));
+      expect(execCommand.mock.calls).toEqual(inserted ? [['insertText', false, inserted]] : []);
+    });
+
+    it.each([
+      ['with line breaks goes in where it was let go', 'a\nb', 'field', true],
+      ['with line breaks is left to the browser when it refuses the edit', 'a\nb', 'field', false],
+      ['is left to the browser when the place is not in the title', 'a\nb', 'elsewhere', true],
+      ['is left to a browser that cannot say the place', 'a\nb', 'unknown', true],
+      ['on one line is left to the browser', 'a b', 'field', true],
+    ])('a drop %s', async (_name, text, place, accepts) => {
+      await mount({ title: 'Plan' });
+      const title = titleField();
+      const execCommand = (doc.execCommand = vi.fn(() => accepts));
+      if (place !== 'unknown')
+        doc.caretPositionFromPoint = () => ({
+          offsetNode: place === 'field' ? title : document.body,
+          offset: 2,
+        });
+      const tried = place === 'field' && text.includes('\n');
+      const left = fireEvent.drop(title, { dataTransfer: carrying(text) });
+      expect(left).toBe(!(tried && accepts));
+      expect(execCommand.mock.calls).toEqual(tried ? [['insertText', false, 'a b']] : []);
+      if (tried) {
+        expect(document.activeElement).toBe(title);
+        expect([title.selectionStart, title.selectionEnd]).toEqual([2, 2]);
+      }
+    });
+  });
+});
+
 describe('a 400 PAGE_UPDATE_MALFORMED from the save door (MOTIR-7281)', () => {
   // DECIDED: the host reads it as it reads every non-413 refusal — a plain
   // rejection, which the editor treats as `offline` and retries with backoff,

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { resetDatabase } from './_helpers/db-reset';
 import { signUp } from './_helpers/shell-session';
 
@@ -21,6 +21,21 @@ import { signUp } from './_helpers/shell-session';
 // them back. Nothing waits on a timer.
 
 const USER = 'e2e-pages-smoke@example.com';
+
+/** The title at its limit (`PAGE_TITLE_MAX_LENGTH`), ending in a word no other line holds. */
+const LONG_TITLE = `${'Release runbook for the billing service '.repeat(7).slice(0, 250)} last`;
+
+/** Nothing of the field's text lies outside its own box, and how many 32px lines it shows. */
+async function linesShownWhole(title: Locator): Promise<number> {
+  const box = await title.evaluate((el) => ({
+    over: el.scrollHeight - el.clientHeight,
+    across: el.scrollWidth - el.clientWidth,
+    height: el.clientHeight,
+  }));
+  expect(box.over, JSON.stringify(box)).toBe(0);
+  expect(box.across, JSON.stringify(box)).toBe(0);
+  return box.height / 32;
+}
 
 test.describe('@smoke the page at its own address', () => {
   test.describe.configure({ timeout: 120_000 });
@@ -75,6 +90,100 @@ test.describe('@smoke the page at its own address', () => {
       'Tag the commit, then push the tag.',
     );
     await expect(page).toHaveTitle('Release runbook');
+  });
+
+  test('a title longer than its column wraps and is shown whole (MOTIR-13940)', async ({
+    page,
+  }) => {
+    await signUp(page, USER);
+    expect(LONG_TITLE).toHaveLength(255);
+    const created = await page.request.post('/api/pages', { data: { title: LONG_TITLE } });
+    expect(created.status(), await created.text()).toBe(201);
+    const { id } = (await created.json()) as { id: string };
+
+    await page.goto(`/pages/${id}`);
+    await expect(page.getByRole('textbox', { name: 'Page body' })).toBeVisible();
+    const title = page.getByRole('textbox', { name: 'Page title' });
+    await expect(title).toHaveValue(LONG_TITLE);
+    const atRest = await linesShownWhole(title);
+    expect(atRest).toBeGreaterThan(1);
+
+    // The Discussion panel takes its width from the title's column.
+    const discussion = page.getByRole('button', { name: 'Discussion', exact: true });
+    await discussion.click();
+    await expect(discussion).toHaveAttribute('aria-expanded', 'true');
+    expect(await linesShownWhole(title)).toBeGreaterThan(atRest);
+    await discussion.click();
+    await expect(discussion).toHaveAttribute('aria-expanded', 'false');
+
+    // A phone-sized window.
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await linesShownWhole(title)).toBeGreaterThan(atRest);
+
+    // Typing: one line for a short title, and it grows again.
+    await title.fill('Plan');
+    expect(await linesShownWhole(title)).toBe(1);
+    await title.pressSequentially(' for a release that needs a longer name');
+    expect(await linesShownWhole(title)).toBeGreaterThan(1);
+  });
+
+  test('a title pasted or dropped over several lines is one line, and undo takes it back (MOTIR-13940)', async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await signUp(page, USER);
+    const created = await page.request.post('/api/pages', { data: { title: 'Billing runbook' } });
+    expect(created.status(), await created.text()).toBe(201);
+    const { id } = (await created.json()) as { id: string };
+    await page.goto(`/pages/${id}`);
+    await expect(page.getByRole('textbox', { name: 'Page body' })).toBeVisible();
+    const title = page.getByRole('textbox', { name: 'Page title' });
+
+    await title.press('End');
+    await title.pressSequentially(' v2');
+    await title.press('ControlOrMeta+a');
+    await page.evaluate(() => navigator.clipboard.writeText('wrong\ntext'));
+    await title.press('ControlOrMeta+v');
+    await expect(title).toHaveValue('wrong text');
+    await title.press('ControlOrMeta+z');
+    await expect(title).toHaveValue('Billing runbook v2');
+
+    // The limit counts the one line, not the breaks and indentation it arrived with.
+    await title.press('ControlOrMeta+a');
+    await page.evaluate(() =>
+      navigator.clipboard.writeText(Array.from({ length: 60 }, () => 'word').join('\n\n      ')),
+    );
+    await title.press('ControlOrMeta+v');
+    await expect(title).toHaveValue(
+      Array.from({ length: 60 }, () => 'word')
+        .join(' ')
+        .slice(0, 255),
+    );
+    await title.press('ControlOrMeta+z');
+    await expect(title).toHaveValue('Billing runbook v2');
+
+    // A drop from elsewhere on the page lands where it is let go. The undo left the title
+    // selected, and a browser takes no drop onto selected text.
+    await title.press('End');
+    await page.evaluate(() => {
+      const source = document.createElement('div');
+      source.draggable = true;
+      source.id = 'drag-source';
+      source.textContent = 'drag me';
+      source.style.cssText = 'position:fixed;left:0;bottom:0;z-index:9999';
+      source.addEventListener('dragstart', (e) =>
+        e.dataTransfer!.setData('text/plain', 'two\nlines '),
+      );
+      document.body.append(source);
+    });
+    await page
+      .locator('#drag-source')
+      .first()
+      .dragTo(title, { targetPosition: { x: 1, y: 16 } });
+    await expect(title).toHaveValue('two lines Billing runbook v2');
+    await title.press('ControlOrMeta+z');
+    await expect(title).toHaveValue('Billing runbook v2');
   });
 
   test('the Pages section: the rail entry, the tree, New page, then the row (MOTIR-7300 · MOTIR-7373)', async ({
