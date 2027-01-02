@@ -77,6 +77,10 @@ export interface SourceIssue {
   reporterName: string | null;
   labels: string[];
   comments: SourceComment[];
+  /** True when the source refused this issue's comments, so an empty `comments`
+   *  means "not read", not "none". The connector also reports the reason in
+   *  `page.errors`. */
+  commentsUnavailable?: boolean;
   attachments: SourceAttachmentRef[];
   /** The source parent's `externalId`, or null. Resolved to a Motir parent edge
    *  in a SECOND pass (a parent may import after its child) — MOTIR-941. */

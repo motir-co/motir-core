@@ -10652,7 +10652,7 @@
       "retry": "Ponów",
       "startImport": "Rozpocznij import",
       "incompleteTitle": "{count, plural, one {# element dotarł niekompletny} few {# elementy dotarły niekompletne} many {# elementów dotarło niekompletnych} other {# elementu dotarło niekompletne}}",
-      "incompleteHint": "Źródło nie mogło przekazać wszystkiego. Porównaj te elementy ze źródłem i dodaj w Motir to, czego brakuje.",
+      "incompleteHint": "Źródło nie mogło przekazać wszystkiego. Ponowny import doda komentarze, które były niedostępne. Pozostałe braki uzupełnij w Motir.",
       "logLabel": "Postęp importu"
     },
     "errors": {

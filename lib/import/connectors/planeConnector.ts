@@ -210,10 +210,12 @@ export class PlaneConnector implements IssueSourceConnector {
     const labels = labelNames(raw.label_details) ?? labelNames(objectLabels(raw.labels)) ?? [];
 
     let comments: SourceComment[] = [];
+    let commentsUnavailable = false;
     if (this.includeComments) {
       try {
         comments = await this.fetchComments(raw.id);
       } catch (err) {
+        commentsUnavailable = true;
         errors.push({ externalId: raw.id, message: `comments unavailable: ${String(err)}` });
       }
     }
@@ -231,6 +233,7 @@ export class PlaneConnector implements IssueSourceConnector {
       reporterName: reporter?.display_name ?? null,
       labels,
       comments,
+      commentsUnavailable,
       attachments: [], // Plane attachments live on a separate endpoint — not in this slice
       parentExternalId: raw.parent ?? null,
       links: [],

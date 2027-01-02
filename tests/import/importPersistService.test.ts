@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { db } from '@/lib/db';
 import { importRepository } from '@/lib/repositories/importRepository';
 import { importedIssueRepository } from '@/lib/repositories/importedIssueRepository';
+import { commentsService } from '@/lib/services/commentsService';
 import { workItemsService } from '@/lib/services/workItemsService';
 import { importEngineService } from '@/lib/import/engine/importEngineService';
 import {
@@ -391,6 +392,112 @@ describe('importPersistService.runImport', () => {
       ['(unknown)', 'no id at all'],
     ]);
     expect(items.map((e) => e.notes)).toEqual([['comments unavailable'], undefined, undefined]);
+  });
+
+  // MOTIR-13886: comments are imported once, so an issue created while the source
+  // refused them has to be recorded, or no later run ever adds them.
+  describe('an issue whose comments the source could not give', () => {
+    const comment = (body: string) => ({
+      authorEmail: null,
+      authorName: 'octo',
+      body,
+      createdAt: '2026-01-02T00:00:00Z',
+    });
+    const attributed = (body: string) =>
+      `_Imported comment — originally by octo on 2026-01-02T00:00:00Z_\n\n${body}`;
+    const REFUSED = makeSourceIssue({
+      externalId: 'GH-1',
+      title: 'Commented',
+      commentsUnavailable: true,
+    });
+    const GIVEN = {
+      ...REFUSED,
+      commentsUnavailable: false,
+      comments: [comment('a'), comment('b')],
+    };
+    const NOTE = { externalId: 'GH-1', message: 'comments unavailable: 502' };
+
+    async function setup() {
+      const fx = await makeWorkItemFixture();
+      const importId = await makeDraftImport(fx);
+      const ctx = await resolveCtx(fx);
+      const run = async (issue: SourceIssue, errors: SourceIssueError[] = []) => {
+        const connector = fakeConnector('github', [issue], errors);
+        const events = await drain(
+          importPersistService.runImport({ importId, connector, mapping: MAPPING, ctx }),
+        );
+        const item = events.find((e) => e.type === 'item');
+        if (item?.type !== 'item') throw new Error('no item event');
+        return item;
+      };
+      const mapped = () =>
+        adminDb.importedIssue.findFirstOrThrow({ where: { projectId: fx.projectId } });
+      const bodies = async () => {
+        const rows = await adminDb.comment.findMany({ orderBy: { createdAt: 'asc' } });
+        return rows.map((r) => r.bodyMd);
+      };
+      return { fx, run, mapped, bodies };
+    }
+
+    it('gets them from the first re-run that has them, and only once', async () => {
+      const { run, mapped, bodies } = await setup();
+
+      const first = await run(REFUSED, [
+        NOTE,
+        { externalId: 'GH-2', message: 'this one sends the run to Retry' },
+      ]);
+      expect(first).toMatchObject({ plan: 'create', notes: [NOTE.message] });
+      expect((await mapped()).commentsMissing).toBe(true);
+      expect(await bodies()).toEqual([]);
+
+      const retry = await run(GIVEN);
+      expect(retry).toMatchObject({ plan: 'update', warnings: [] });
+      expect(await bodies()).toEqual([attributed('a'), attributed('b')]);
+      expect((await mapped()).commentsMissing).toBe(false);
+
+      const later = await run({ ...GIVEN, comments: [comment('a'), comment('b'), comment('c')] });
+      expect(later.warnings).toEqual([
+        'source comments are imported once, on first import — not re-synced',
+      ]);
+      expect(await bodies()).toHaveLength(2);
+    });
+
+    it('stays marked while the source still refuses, also when its other fields change', async () => {
+      const { run, mapped, bodies } = await setup();
+      await run(REFUSED, [NOTE]);
+
+      expect(await run(REFUSED, [NOTE])).toMatchObject({ plan: 'skip', notes: [NOTE.message] });
+      expect(await run({ ...REFUSED, title: 'Renamed' }, [NOTE])).toMatchObject({
+        plan: 'update',
+        notes: [NOTE.message],
+      });
+      expect((await mapped()).commentsMissing).toBe(true);
+
+      await run({ ...GIVEN, title: 'Renamed' });
+      expect(await bodies()).toHaveLength(2);
+    });
+
+    it('adds only the rest when an earlier re-run stopped half way through them', async () => {
+      const { fx, run, mapped, bodies } = await setup();
+      await run(REFUSED, [NOTE]);
+      const { workItemId } = await mapped();
+      await commentsService.addComment(workItemId, { bodyMd: attributed('a') }, fx.ctx);
+
+      await run(GIVEN);
+
+      expect(await bodies()).toEqual([attributed('a'), attributed('b')]);
+    });
+
+    it('is not marked when its comments came in with the first import', async () => {
+      const { run, mapped, bodies } = await setup();
+      await run(GIVEN);
+
+      await run(REFUSED, [NOTE]);
+      expect((await mapped()).commentsMissing).toBe(false);
+
+      await run(GIVEN);
+      expect(await bodies()).toHaveLength(2);
+    });
   });
 
   it('is the SAME engine as the preview — preview classifies CREATE, the run persists, a re-preview classifies SKIP', async () => {

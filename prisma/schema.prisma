@@ -10136,22 +10136,26 @@ model Import {
 /// goes too, so a re-import re-creates it. Workspace-scoped → RLS in the same
 /// migration; every FK a both-sides `@relation` (the FK-`@relation` rule).
 model ImportedIssue {
-  id          String       @id @default(cuid())
-  workspaceId String       @map("workspace_id")
-  projectId   String       @map("project_id")
+  id              String       @id @default(cuid())
+  workspaceId     String       @map("workspace_id")
+  projectId       String       @map("project_id")
   /// The run that most recently wrote this mapping (provenance). Nullable +
   /// SET NULL: the map SURVIVES an import-run delete so re-runs stay idempotent.
-  importId    String?      @map("import_id")
-  source      ImportSource
+  importId        String?      @map("import_id")
+  source          ImportSource
   /// The source's stable id for the issue (Jira `PROJ-123`, Linear identifier,
   /// GitHub `owner/repo#42`, a CSV id column).
-  externalId  String       @map("external_id")
-  workItemId  String       @map("work_item_id")
+  externalId      String       @map("external_id")
+  workItemId      String       @map("work_item_id")
   /// Hash of the source issue's mapped fields at last import — lets a re-run
   /// detect a source-side change (re-sync) vs an unchanged issue (skip). Nullable.
-  sourceHash  String?      @map("source_hash")
-  createdAt   DateTime     @default(now()) @map("created_at")
-  updatedAt   DateTime     @updatedAt @map("updated_at")
+  sourceHash      String?      @map("source_hash")
+  /// The source could not give this issue's comments when it was created, and no
+  /// later import has added them (MOTIR-13886). Comments are imported once, so
+  /// without this a re-run cannot tell "already imported" from "never arrived".
+  commentsMissing Boolean      @default(false) @map("comments_missing")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)

@@ -10652,7 +10652,7 @@
       "retry": "Opnieuw proberen",
       "startImport": "Import starten",
       "incompleteTitle": "{count, plural, one {# item is} other {# items zijn}} onvolledig aangekomen",
-      "incompleteHint": "De bron kon niet alles leveren. Vergelijk deze items met de bron en voeg in Motir toe wat ontbreekt.",
+      "incompleteHint": "De bron kon niet alles leveren. Opnieuw importeren voegt opmerkingen toe die niet beschikbaar waren. Voeg in Motir toe wat verder nog ontbreekt.",
       "logLabel": "Voortgang van de import"
     },
     "errors": {

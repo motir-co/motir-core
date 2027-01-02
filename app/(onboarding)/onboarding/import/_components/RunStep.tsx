@@ -173,8 +173,9 @@ export function RunStep({
   }
 
   // phase === 'done'
-  // Issues that came in without everything the source holds: not failures, but a
-  // re-run does not bring the missing part back, so the person has to hear of it.
+  // Issues that came in without everything the source holds: not failures, so
+  // nothing else names them. Every attempt reports every issue, and one still
+  // incomplete is reported again, so this attempt's list is the whole list.
   const incompleteIssues =
     incomplete.length > 0 ? (
       <IssueReasons

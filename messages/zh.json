@@ -10643,7 +10643,7 @@
       "retry": "重试",
       "startImport": "开始导入",
       "incompleteTitle": "{count, plural, other {# 个工作项}}导入时内容不完整",
-      "incompleteHint": "来源未能提供全部内容。请将这些工作项与来源对照，并在 Motir 中补上缺少的部分。",
+      "incompleteHint": "来源未能提供全部内容。再次导入会补上当时无法获取的评论。其他缺少的部分请在 Motir 中补上。",
       "logLabel": "导入进度"
     },
     "errors": {

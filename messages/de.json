@@ -10652,7 +10652,7 @@
       "retry": "Erneut versuchen",
       "startImport": "Import starten",
       "incompleteTitle": "{count, plural, one {# Eintrag ist} other {# Einträge sind}} unvollständig angekommen",
-      "incompleteHint": "Die Quelle konnte nicht alles liefern. Vergleichen Sie diese Einträge mit der Quelle und ergänzen Sie in Motir, was fehlt.",
+      "incompleteHint": "Die Quelle konnte nicht alles liefern. Ein erneuter Import ergänzt Kommentare, die nicht verfügbar waren. Ergänzen Sie in Motir, was sonst noch fehlt.",
       "logLabel": "Importfortschritt"
     },
     "errors": {
