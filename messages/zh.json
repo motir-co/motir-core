@@ -10604,6 +10604,10 @@
       "toSkipMeta": "无变化 / 无 ID",
       "warnings": "{count, plural, other {# 条警告}}",
       "warningsHint": "它们仍会导入。请查看下方标记的行。",
+      "unreadTitle": "{count, plural, other {# 个工作项}}无法读取",
+      "unreadHint": "它们不会导入。请在来源中修正，然后返回并重新运行预览。",
+      "colReason": "原因",
+      "unreadNoId": "无 ID",
       "colId": "来源 ID",
       "colTitle": "标题",
       "colAction": "操作",
@@ -10638,6 +10642,8 @@
       "failedBody": "{reason}",
       "retry": "重试",
       "startImport": "开始导入",
+      "incompleteTitle": "{count, plural, other {# 个工作项}}导入时内容不完整",
+      "incompleteHint": "来源未能提供全部内容。请将这些工作项与来源对照，并在 Motir 中补上缺少的部分。",
       "logLabel": "导入进度"
     },
     "errors": {

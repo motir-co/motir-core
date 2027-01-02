@@ -424,3 +424,33 @@ The warm pass narrows to the primary button and small marks (the step dot, spinn
 ### Revision 6 (2026-10-12) — the importer runs inside the migrate wizard
 
 The migrate wizard no longer links to `/onboarding/import`. Its Import step renders this board's step rail and steps (Panels 3–10) inside the wizard page, with Skip import in the Cancel slot and Continue in place of View imported backlog; the vendor OAuth callbacks return to the wizard's Import step. See `design/onboarding-migrate/design-notes.md` § _Revision 6_ (Panels 4a–4f). The standalone route drawn here stays for the person who reaches it directly; Panel 0 now says so and no longer draws the wizard's Open the importer link, which retires.
+
+## 2027-01-02 — Preview: issues that could not be read (MOTIR-13865)
+
+Amends **Panel 3** above and panel 7 of `design/import/import-wizard--vibe-layout.mock.html`. Drawn in
+`design/import/import-wizard--unread-issues.mock.html`, rendered from the shipped `PreviewStep` and
+`RunStep`.
+
+The run has always failed an issue its source could not give. The preview now names it first, with the
+table Panel 5D already draws for failed rows.
+
+- **Where** — between the warnings callout and the plan table. Nothing is drawn when everything was read.
+- **Notice** — `--el-tint-rose`, `--radius-card`, text `--el-text-strong`. Title
+  `import.preview.unreadTitle`, "2 issues could not be read"; body `import.preview.unreadHint`, "They will
+  not be imported. Fix them in the source, then go back and run the preview again."
+- **Table** — Source ID (`import.preview.colId`, mono, `--el-text-secondary`) and Reason
+  (`import.preview.colReason`, `--el-text`). An issue with no id reads `import.preview.unreadNoId`,
+  "No ID". Cells use `--spacing-control-x-12` / `--spacing-control-y-8`. Paged by 25 like the plan, with
+  its own pager.
+- **Counts** — the tiles and Confirm count only the plan, never an unread issue.
+- **An issue that arrived incomplete is not unread.** A CSV row with no title, or an issue whose comments
+  were unavailable, stays in the plan with the reason as a warning pill, because it will import.
+- **Nothing could be read** — the notice and its table replace "No issues found", no plan table is drawn,
+  and Confirm is disabled.
+- **Re-run** — "Every issue is already imported" is not shown while an issue is unread.
+- **The finished run names issues that arrived incomplete** (amends **Panel 4**; panel C of the mock) —
+  under the counts, on the complete and the partial-failure state. Same notice and table, on
+  `--el-tint-peach` because these issues were imported. Title `import.run.incompleteTitle`, "2 issues
+  arrived incomplete"; body `import.run.incompleteHint`, "The source could not give everything. Compare
+  these issues with the source and add what is missing in Motir." One row an issue; several reasons are
+  joined with "; ". An issue that failed is not listed here.

@@ -18,7 +18,13 @@ import { importedIssueRepository } from '@/lib/repositories/importedIssueReposit
 import type { IssueSourceConnector, SourceIssue } from '../connectors/types';
 import { resolveIssue } from './importResolver';
 import { classifyByHash, computeSourceHash } from './importIdempotency';
-import type { ImportMapping, ImportPlanRow, ImportResolveContext } from './types';
+import { splitPageErrors } from './importPageErrors';
+import type {
+  ImportMapping,
+  ImportPlanRow,
+  ImportPreviewEntry,
+  ImportResolveContext,
+} from './types';
 import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
 
 /** Injectable read seams (default to the real repositories). */
@@ -135,21 +141,27 @@ export const importEngineService = {
   /**
    * Drive a paginated CONNECTOR to exhaustion and stream the dry-run plan —
    * pages are fetched lazily (never all-into-memory) and each issue is
-   * classified as it arrives.
+   * classified as it arrives. Each page's errors come through too: an issue the
+   * source could not give is its own `unread` entry, and a note about an issue
+   * that did arrive joins that row's warnings (MOTIR-13865).
    */
   async *previewFromConnector(
     connector: IssueSourceConnector,
     mapping: ImportMapping,
     ctx: ImportResolveContext,
     deps: ImportEngineDeps = {},
-  ): AsyncGenerator<ImportPlanRow> {
+  ): AsyncGenerator<ImportPreviewEntry> {
     let cursor: string | null = null;
     const seen = new Set<string>();
     for (;;) {
       const page = await connector.listIssues(cursor);
+      const { unread, notes } = splitPageErrors(page);
       for (const issue of page.issues) {
-        yield await this.classifyIssue(connector.source, issue, mapping, ctx, deps);
+        const row = await this.classifyIssue(connector.source, issue, mapping, ctx, deps);
+        row.warnings.push(...(notes.get(issue.externalId) ?? []));
+        yield { type: 'row', row };
       }
+      for (const issue of unread) yield { type: 'unread', issue };
       if (page.nextCursor === null || seen.has(page.nextCursor)) return;
       seen.add(page.nextCursor);
       cursor = page.nextCursor;

@@ -10613,6 +10613,10 @@
       "toSkipMeta": "sin cambios / sin ID",
       "warnings": "{count, plural, one {# advertencia} other {# advertencias}}",
       "warningsHint": "Se importarán igualmente. Revisa las filas marcadas abajo.",
+      "unreadTitle": "{count, plural, one {No se pudo leer # elemento} other {No se pudieron leer # elementos}}",
+      "unreadHint": "No se importarán. Corrígelos en el origen, vuelve atrás y ejecuta de nuevo la vista previa.",
+      "colReason": "Motivo",
+      "unreadNoId": "Sin ID",
       "colId": "ID de origen",
       "colTitle": "Título",
       "colAction": "Acción",
@@ -10647,6 +10651,8 @@
       "failedBody": "{reason}",
       "retry": "Reintentar",
       "startImport": "Iniciar importación",
+      "incompleteTitle": "{count, plural, one {# elemento llegó incompleto} other {# elementos llegaron incompletos}}",
+      "incompleteHint": "El origen no pudo entregarlo todo. Compara estos elementos con el origen y añade en Motir lo que falte.",
       "logLabel": "Progreso de la importación"
     },
     "errors": {

@@ -10613,6 +10613,10 @@
       "toSkipMeta": "bez zmian / bez ID",
       "warnings": "{count, plural, one {# ostrzeżenie} few {# ostrzeżenia} many {# ostrzeżeń} other {# ostrzeżenia}}",
       "warningsHint": "Mimo to zostaną zaimportowane. Przejrzyj oznaczone wiersze poniżej.",
+      "unreadTitle": "{count, plural, one {Nie udało się odczytać # elementu} few {Nie udało się odczytać # elementów} many {Nie udało się odczytać # elementów} other {Nie udało się odczytać # elementu}}",
+      "unreadHint": "Nie zostaną zaimportowane. Popraw je w źródle, a potem wróć i uruchom podgląd ponownie.",
+      "colReason": "Powód",
+      "unreadNoId": "Brak ID",
       "colId": "ID źródłowe",
       "colTitle": "Tytuł",
       "colAction": "Działanie",
@@ -10647,6 +10651,8 @@
       "failedBody": "{reason}",
       "retry": "Ponów",
       "startImport": "Rozpocznij import",
+      "incompleteTitle": "{count, plural, one {# element dotarł niekompletny} few {# elementy dotarły niekompletne} many {# elementów dotarło niekompletnych} other {# elementu dotarło niekompletne}}",
+      "incompleteHint": "Źródło nie mogło przekazać wszystkiego. Porównaj te elementy ze źródłem i dodaj w Motir to, czego brakuje.",
       "logLabel": "Postęp importu"
     },
     "errors": {

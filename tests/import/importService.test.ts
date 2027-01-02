@@ -11,6 +11,7 @@ import { JiraOAuthExchangeError } from '@/lib/import/jira/errors';
 import { PlaneOAuthExchangeError } from '@/lib/import/plane/errors';
 import type { ImportConnectionConfig } from '@/lib/dto/import';
 import type { ImportMapping } from '@/lib/import/engine/types';
+import { CsvConnector } from '@/lib/import/connectors';
 import { DERIVED_PARENT_STATUS_WARNING } from '@/lib/import/engine/importDerivedStatus';
 import {
   ImportConnectionConfigError,
@@ -147,6 +148,65 @@ describe('importService', () => {
     const after = await importService.getImport(draft.id, fx.ctx);
     expect(after.status).toBe('previewed');
     expect(after.mapping).toMatchObject({ statusToKey: { open: 'todo', done: 'done' } });
+  });
+
+  // ── What the source could not give (MOTIR-13865) ───────────────────────────
+  //
+  // The run reports these, so the dry run must say them first. They come in two
+  // kinds: an issue that never arrived, and a note about one that did.
+
+  it('preview names an issue the source could not give, with the reason', async () => {
+    const fx = await makeWorkItemFixture();
+    const draft = await importService.createDraft(
+      { projectId: fx.projectId, source: 'csv' },
+      fx.ctx,
+    );
+    const real = new CsvConnector({
+      filename: 'export.csv',
+      content: [CSV_HEADER, 'ACME-1,First,Task,Open,,,,,'].join('\n'),
+    });
+    vi.spyOn(importService, 'buildConnector').mockResolvedValueOnce({
+      source: 'csv',
+      connect: () => real.connect(),
+      discoverFields: () => real.discoverFields(),
+      listIssues: async (c) => ({
+        ...(await real.listIssues(c)),
+        errors: [{ externalId: 'ACME-2', message: 'comment thread refused' }],
+      }),
+    });
+
+    const result = await importService.preview(
+      draft.id,
+      { mapping: CSV_MAPPING, connection: csvConnection() },
+      fx.ctx,
+    );
+
+    expect(result.unread).toEqual([{ externalId: 'ACME-2', message: 'comment thread refused' }]);
+    // It is not in the plan, so it is not in the plan's counts either.
+    expect(result.rows.map((r) => r.externalId)).toEqual(['ACME-1']);
+    expect(result.counts).toEqual({ create: 1, update: 0, skip: 0 });
+  });
+
+  it('preview warns on a CSV row that arrived incomplete, and does not call it unread', async () => {
+    const fx = await makeWorkItemFixture();
+    const draft = await importService.createDraft(
+      { projectId: fx.projectId, source: 'csv' },
+      fx.ctx,
+    );
+
+    const result = await importService.preview(
+      draft.id,
+      {
+        mapping: CSV_MAPPING,
+        connection: csvConnection('ACME-1,,Task,Open,,,,,', ',No key,Task,Open,,,,,'),
+      },
+      fx.ctx,
+    );
+
+    expect(result.unread).toEqual([]);
+    expect(result.counts).toEqual({ create: 2, update: 0, skip: 0 });
+    expect(result.rows[0]!.warnings).toEqual(['row 1: no title — using a placeholder']);
+    expect(result.rows[1]!.warnings[0]).toMatch(/^row 2: empty 'Issue key'/);
   });
 
   // ── The derived-parent-status disclosure (MOTIR-2974 · status-derivation §3c)

@@ -45,6 +45,7 @@ import type { RelationshipKind } from '@/lib/dto/workItemLinks';
 import { canParent, type IssueType } from '@/lib/issues/parentRules';
 import type { IssueSourceConnector, SourceIssue } from '../connectors/types';
 import { importEngineService, type ImportEngineDeps } from './importEngineService';
+import { splitPageErrors } from './importPageErrors';
 import type {
   ImportMapping,
   ImportResolveContext,
@@ -75,6 +76,9 @@ export type ImportRunProgress =
       /** The work item's identifier (e.g. `MOTIR-42`) on create/update, else null. */
       workItemKey: string | null;
       warnings: string[];
+      /** What the source could not give of this issue, which did arrive. Not a
+       *  failure; the finished run names these issues. */
+      notes?: string[];
       /** Set when this issue FAILED to persist (counted in `failed`). */
       error?: string;
     }
@@ -155,6 +159,7 @@ export const importPersistService = {
     const seenCursors = new Set<string>();
     for (;;) {
       const page = await connector.listIssues(cursor);
+      const { unread, notes } = splitPageErrors(page);
       for (const issue of page.issues) {
         const progress = await persistOnePass1(
           issue,
@@ -164,12 +169,14 @@ export const importPersistService = {
           pending,
           counts,
         );
-        yield progress;
+        const issueNotes = notes.get(issue.externalId);
+        yield issueNotes ? { ...progress, notes: issueNotes } : progress;
         if (++processed % COUNTS_FLUSH_EVERY === 0)
           await flushCounts(importId, ctx.workspaceId, counts);
       }
-      // A connector's own per-issue fetch errors surface as failed issues too.
-      for (const e of page.errors) {
+      // An issue the source could not give surfaces as a failed issue too — the
+      // same ones the preview listed as unread.
+      for (const e of unread) {
         counts.failed += 1;
         yield {
           type: 'item',
@@ -240,7 +247,7 @@ async function persistOnePass1(
   resolved: Map<string, ResolvedRef>,
   pending: PendingEdge[],
   counts: ImportRunCounts,
-): Promise<ImportRunProgress> {
+): Promise<Extract<ImportRunProgress, { type: 'item' }>> {
   const { source, mapping, ctx, svcCtx, importId } = env;
   try {
     // The SHARED classifier — the exact call the dry-run preview makes.

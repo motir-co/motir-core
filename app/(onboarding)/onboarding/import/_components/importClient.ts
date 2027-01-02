@@ -67,9 +67,17 @@ export interface PlanRow {
   existingWorkItemId: string | null;
 }
 
+/** An issue the source could not give, or gave incomplete: what it is, when the
+ *  source said, and why. */
+export interface IssueReason {
+  externalId: string | null;
+  message: string;
+}
+
 export interface PreviewResult {
   rows: PlanRow[];
   counts: { create: number; update: number; skip: number };
+  unread: IssueReason[];
 }
 
 export type RunProgress =
@@ -79,6 +87,8 @@ export type RunProgress =
       plan: ImportPlan;
       workItemKey: string | null;
       warnings: string[];
+      /** What the source could not give of an issue that did arrive. */
+      notes?: string[];
       error?: string;
     }
   | {
@@ -159,9 +169,11 @@ export async function preview(
       existingWorkItemId: string | null;
     }[];
     counts: { create: number; update: number; skip: number };
+    unread: IssueReason[];
   };
   return {
     counts: raw.counts,
+    unread: raw.unread,
     rows: raw.rows.map((r) => ({
       externalId: r.externalId,
       plan: r.plan,

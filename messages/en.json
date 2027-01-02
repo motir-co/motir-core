@@ -10610,6 +10610,10 @@
       "toSkipMeta": "unchanged / no id",
       "warnings": "{count, plural, one {# warning} other {# warnings}}",
       "warningsHint": "They will still import. Review the flagged rows below.",
+      "unreadTitle": "{count, plural, one {# issue} other {# issues}} could not be read",
+      "unreadHint": "They will not be imported. Fix them in the source, then go back and run the preview again.",
+      "colReason": "Reason",
+      "unreadNoId": "No ID",
       "colId": "Source ID",
       "colTitle": "Title",
       "colAction": "Action",
@@ -10644,6 +10648,8 @@
       "failedBody": "{reason}",
       "retry": "Retry",
       "startImport": "Start import",
+      "incompleteTitle": "{count, plural, one {# issue} other {# issues}} arrived incomplete",
+      "incompleteHint": "The source could not give everything. Compare these issues with the source and add what is missing in Motir.",
       "logLabel": "Import progress"
     },
     "errors": {

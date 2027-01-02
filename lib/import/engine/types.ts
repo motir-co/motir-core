@@ -5,7 +5,7 @@
 // can never diverge from the preview.
 
 import type { WorkItemKindDto, WorkItemPriorityDto } from '@/lib/dto/workItems';
-import type { SourceAttachmentRef, SourceLink } from '../connectors/types';
+import type { SourceAttachmentRef, SourceIssueError, SourceLink } from '../connectors/types';
 
 /** What happens to an unmatched assignee/reporter (ADR §2 unmatched-user
  *  policy — surfaced as a wizard choice, resolved here). */
@@ -98,3 +98,9 @@ export interface ImportPlanRow {
   /** The mapped work item on UPDATE/SKIP, else null. */
   existingWorkItemId: string | null;
 }
+
+/** One entry of the dry-run stream: a plan row, or an issue the source could not
+ *  give — which the real run will report as failed, so the preview names it. */
+export type ImportPreviewEntry =
+  | { type: 'row'; row: ImportPlanRow }
+  | { type: 'unread'; issue: SourceIssueError };
