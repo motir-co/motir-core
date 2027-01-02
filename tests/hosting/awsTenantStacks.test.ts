@@ -539,7 +539,7 @@ describe('function-release.yaml', () => {
     const fn = published('FrontDoorFunction');
     expect(fn).toMatchObject({
       FunctionName: { 'Fn::Sub': '${AppRef}-front-door' },
-      Runtime: 'nodejs22.x',
+      Runtime: 'nodejs24.x',
       Handler: 'index.handler',
       Environment: {
         Variables: {
