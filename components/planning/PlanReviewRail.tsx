@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -19,6 +19,7 @@ import { PlanChangeComposer } from '@/components/planning/PlanChangeComposer';
 import { PlanDeclineConfirm } from '@/components/planning/PlanDeclineConfirm';
 import { PlanStaleBand } from '@/components/planning/PlanChangeConfirmBar';
 import { PlanReviewNarration } from '@/components/planning/PlanReviewNarration';
+import { newestNarrationKey, useFollowNewest } from '@/components/planning/useFollowNewest';
 import type { PlanHistoryEventDto, PlanReviewDto } from '@/lib/dto/planReview';
 import type { StoppedPlanWayOnForViewer } from '@/lib/planChange/stoppedPlanWayOn';
 import type { PlanDecisionReasonDto } from '@/lib/dto/plans';
@@ -218,18 +219,21 @@ export function PlanReviewRail({
 
   // ⚠️ THE TRANSCRIPT OPENS AT ITS LATEST TURN (MOTIR-4023, design Part XIII §8).
   //
-  // On MOUNT, and again when a revision LANDS — the one event that appends a turn
-  // while the reader is on the page. Deliberately NOT a general stick-to-bottom:
-  // nothing else on this rail appends under a reader's eyes, and a region that
-  // yanks itself downward on every re-render is worse than one that does not
-  // move. `scrollTop` is set directly rather than through `scrollIntoView`, which
-  // would move the PAGE as well as the region.
-  const transcriptRef = useRef<HTMLDivElement | null>(null);
+  // On MOUNT, and again when a revision LANDS, wherever the reader is: it appends a
+  // turn of the plan's own.
+  //
+  // ⚠️ AND IT FOLLOWS THE PLANNER'S NOTES (MOTIR-13944), which append under a reader's
+  // eyes while the plan is written: a reader at the bottom is kept at the newest one,
+  // and one who scrolled up is left alone — the planning chat's rule, from one hook.
+  const {
+    ref: transcriptRef,
+    onScroll: onTranscriptScroll,
+    toNewest,
+  } = useFollowNewest<HTMLDivElement>(newestNarrationKey(review.id, review.narration?.entries));
   const revisionKey = review.revision?.heldBy ?? (revisionInFlight ? 'held' : 'none');
   useEffect(() => {
-    const el = transcriptRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [revisionKey]);
+    toNewest();
+  }, [revisionKey, toNewest]);
   const held = revisionInFlight || Boolean(revising);
   // The affordance is present only where a revision is POSSIBLE — which falls
   // out of the placement rather than needing a second predicate: a decided plan
@@ -291,6 +295,7 @@ export function PlanReviewRail({
           would leave the next unguarded field free to draw the bar again. */}
       <div
         ref={transcriptRef}
+        onScroll={onTranscriptScroll}
         data-testid="plan-review-transcript"
         className="flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto p-5"
       >

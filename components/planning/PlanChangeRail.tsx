@@ -35,6 +35,11 @@ import { GrillMeControl } from '@/components/planning/GrillMeControl';
 import { GrillOffConfirmDialog } from '@/components/planning/GrillOffConfirmDialog';
 import type { GrillPaneState } from '@/lib/planning/requirementPane';
 import { SharpenThread } from '@/components/planning/SharpenThread';
+import {
+  newestConversationNoteKey,
+  newestNarrationKey,
+  useFollowNewest,
+} from '@/components/planning/useFollowNewest';
 import { ConversationGrill } from '@/components/planning/ConversationGrill';
 import { useGrillOptIn } from '@/components/planning/useGrillOptIn';
 import { grillFailedAfterHandoff } from '@/lib/planning/grillHandoff';
@@ -1265,9 +1270,7 @@ export function PlanChangeRail({
   // scroll in its first thirty seconds. Following is what keeps the record
   // readable; NOT following once the reader has scrolled up is what makes the
   // pinned running bar (which repeats the live line) the right place to look
-  // instead. `stickRef` is "was the reader at the bottom before this act
-  // arrived", sampled on scroll rather than derived at append time, so an
-  // append that grows the region never counts as the reader leaving.
+  // instead. `useFollowNewest` holds the rule, shared with the plan page.
   // What the act rail draws. The hook keeps `progress` equal to the newest act,
   // so the two agree; a caller that hands the rail a live line and no record
   // (a host that never accumulated one) still gets that line drawn rather than
@@ -1355,14 +1358,20 @@ export function PlanChangeRail({
   // its run, ABOVE the old version's panel, which is decidable again.
   const failureAbovePanel =
     panelShown && !layout.currentTrailing && failure !== null && !awaitsResume;
-  const logRef = useRef<HTMLDivElement>(null);
-  const stickRef = useRef(true);
-  const actCount = acts.length + narrationEntries.length;
-  useEffect(() => {
-    const el = logRef.current;
-    if (!el || !stickRef.current || actCount === 0) return;
-    el.scrollTop = el.scrollHeight;
-  }, [actCount]);
+  // WHAT LANDED LAST, per source that writes into the transcript while the planner
+  // works: the act record, the plan's notes, and the notes stored on the conversation
+  // and on each grilling (Grill me's live notes come from nowhere else). The notes are
+  // named, not counted: their reads are windows, whose length stops growing (MOTIR-13944).
+  const landed = [
+    acts.length > 0 ? String(acts.length) : null,
+    newestNarrationKey(state.narrationKept?.planId, narration?.entries),
+    newestConversationNoteKey(state.session?.notes),
+    newestConversationNoteKey(grill.session?.notes),
+    newestConversationNoteKey(convGrillSession?.notes),
+  ];
+  const { ref: logRef, onScroll: onLogScroll } = useFollowNewest<HTMLDivElement>(
+    landed.some((key) => key !== null) ? JSON.stringify(landed) : null,
+  );
 
   // The briefing's chips: the summary's own refs (MOTIR-9697) over the session's
   // turn map, so a link no chat turn mentions still resolves live.
@@ -1679,11 +1688,7 @@ export function PlanChangeRail({
 
       <div
         ref={logRef}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          stickRef.current =
-            el.scrollHeight - el.scrollTop - el.clientHeight <= ACT_FOLLOW_SLACK_PX;
-        }}
+        onScroll={onLogScroll}
         className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4"
         role="log"
       >
@@ -3139,13 +3144,6 @@ const BUBBLE_FILL: Record<'default' | 'asking', string> = {
   default: 'bg-(--el-chat-bubble-ai) text-(--el-text)',
   asking: 'bg-(--el-warning-surface) text-(--el-warning-text)',
 };
-
-/**
- * How close to the bottom (px) still counts as "reading along" for the
- * follow-the-newest-act scroll. A line and a half: a reader who nudged the
- * wheel is still following; one who scrolled up to re-read is not.
- */
-const ACT_FOLLOW_SLACK_PX = 48;
 
 /** A debug turn's landing, as its outcome line reads it. */
 interface DebugOutcome {
