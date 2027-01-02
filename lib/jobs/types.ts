@@ -759,6 +759,21 @@ export interface DataExportRequestedData {
   requestId: string;
 }
 
+/**
+ * The `import/run.requested` event (MOTIR-13898): run a started import to its end.
+ * Emitted in the transaction that claims the import. Ids only: the mapping and the
+ * connection config are on the import's own row.
+ */
+export interface ImportRunRequestedData {
+  workspaceId: string;
+  importId: string;
+  /** The run to do. A job whose run was replaced does nothing. */
+  runId: string;
+  /** Who started it; the import reads its source and writes as them. */
+  userId: string;
+  idempotencyKey: string;
+}
+
 export interface JobEventDataMap {
   'system.daily-health-check': SystemScheduledData;
   'system.attachment-gc': SystemScheduledData;
@@ -975,6 +990,8 @@ export interface JobEventDataMap {
   'filter-subscription/deliver': FilterSubscriptionDeliverData;
   'public-follow/digest': PublicFollowDigestData;
   'account/data-export.requested': DataExportRequestedData;
+  /** An issue import, run to its end (MOTIR-13898). */
+  'import/run.requested': ImportRunRequestedData;
   /** A booted hosted run's supervision (Story MOTIR-683 · MOTIR-690). */
   'hosted-run/supervise': HostedRunSuperviseData;
   /** A booted first-build generation container's supervision (Story MOTIR-8361 · MOTIR-13155). */

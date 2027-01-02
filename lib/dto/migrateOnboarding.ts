@@ -97,7 +97,8 @@ export type MigrateLatestImportStatusDto =
   | 'running'
   | 'succeeded'
   | 'partially_failed'
-  | 'failed';
+  | 'failed'
+  | 'stopped';
 
 /**
  * The project's latest import as the migrate run reports it (MOTIR-8770).

@@ -10653,6 +10653,11 @@
       "failedBody": "{reason}",
       "retry": "Riprova",
       "startImport": "Avvia importazione",
+      "stopping": "Interruzione in corso…",
+      "stoppedTitle": "Importazione interrotta",
+      "stoppedBody": "Motir ha elaborato {done} elementi su {total}. Ciò che è stato importato resta in {project} e importare il resto non crea duplicati.",
+      "importRest": "Importa il resto",
+      "newImport": "Avvia una nuova importazione",
       "incompleteTitle": "{count, plural, one {# elemento è arrivato incompleto} other {# elementi sono arrivati incompleti}}",
       "incompleteHint": "L’origine non ha potuto fornire tutto. Una nuova importazione aggiunge i commenti che non erano disponibili. Aggiungi in Motir ciò che manca ancora.",
       "logLabel": "Avanzamento dell’importazione"

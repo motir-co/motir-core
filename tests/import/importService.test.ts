@@ -270,7 +270,7 @@ describe('importService', () => {
     );
   });
 
-  it('run wires the connector into the persist engine — CSV rows become work items end-to-end', async () => {
+  it('a run wires the connector into the persist engine — CSV rows become work items end-to-end', async () => {
     const fx = await makeWorkItemFixture();
     const draft = await importService.createDraft(
       { projectId: fx.projectId, source: 'csv' },
@@ -278,14 +278,14 @@ describe('importService', () => {
     );
     const conn = csvConnection('ACME-1,First,Task,Open,,,,,', 'ACME-2,Second,Bug,Done,,,,,');
 
-    const gen = await importService.run(
-      draft.id,
-      { mapping: CSV_MAPPING, connection: conn },
-      fx.ctx,
-    );
-    let summary: { created: number } | null = null;
-    for await (const p of gen) if (p.type === 'summary') summary = p.counts;
-    expect(summary?.created).toBe(2);
+    await importService.startRun(draft.id, { mapping: CSV_MAPPING, connection: conn }, fx.ctx);
+    const { runId } = await adminDb.import.findUniqueOrThrow({ where: { id: draft.id } });
+    await importService.executeRun({
+      workspaceId: fx.workspaceId,
+      importId: draft.id,
+      runId: runId!,
+      userId: fx.ownerId,
+    });
 
     const items = await adminDb.workItem.findMany({ where: { projectId: fx.projectId } });
     expect(items).toHaveLength(2);
@@ -312,8 +312,7 @@ describe('importService', () => {
         'CSV-3,Row three,Task,Open,,,,,',
       ),
     };
-    const first = await importService.run(draft.id, args, fx.ctx);
-    await first.next();
+    await importService.startRun(draft.id, args, fx.ctx);
     const readSource = vi.spyOn(CsvConnector.prototype, 'listIssues');
 
     await expect(
@@ -321,18 +320,21 @@ describe('importService', () => {
     ).rejects.toBeInstanceOf(ImportAlreadyRunningError);
     expect(readSource).not.toHaveBeenCalled();
     readSource.mockRestore();
-    expect(await adminDb.import.findUniqueOrThrow({ where: { id: draft.id } })).toMatchObject({
-      status: 'running',
-      mapping: null,
-    });
+    const held = await adminDb.import.findUniqueOrThrow({ where: { id: draft.id } });
+    expect(held).toMatchObject({ status: 'running', mapping: CSV_MAPPING });
 
-    const second = await importService.run(draft.id, args, fx.ctx);
-    await expect(second.next()).rejects.toBeInstanceOf(ImportAlreadyRunningError);
+    await expect(importService.startRun(draft.id, args, fx.ctx)).rejects.toBeInstanceOf(
+      ImportAlreadyRunningError,
+    );
 
     // The first run is untouched, and once it is done the import previews again.
-    for await (const event of first) {
-      if (event.type === 'summary') expect(event).toMatchObject({ status: 'succeeded' });
-    }
+    const finished = await importService.executeRun({
+      workspaceId: fx.ctx.workspaceId,
+      importId: draft.id,
+      runId: held.runId!,
+      userId: fx.ctx.userId,
+    });
+    expect(finished.status).toBe('succeeded');
     expect(await adminDb.workItem.count({ where: { projectId: fx.projectId } })).toBe(3);
     expect((await importService.preview(draft.id, args, fx.ctx)).counts.skip).toBe(3);
   });
@@ -347,12 +349,11 @@ describe('importService', () => {
       mapping: CSV_MAPPING,
       connection: csvConnection('CSV-1,Row one,Task,Open,,,,,', 'CSV-2,Row two,Task,Open,,,,,'),
     };
-    const run = await importService.run(draft.id, args, fx.ctx);
     const listIssues = CsvConnector.prototype.listIssues;
     const readSource = vi
       .spyOn(CsvConnector.prototype, 'listIssues')
       .mockImplementationOnce(async function (this: CsvConnector, cursor) {
-        await run.next();
+        await importService.startRun(draft.id, args, fx.ctx);
         return listIssues.call(this, cursor);
       });
 
@@ -362,9 +363,8 @@ describe('importService', () => {
     readSource.mockRestore();
     expect(await adminDb.import.findUniqueOrThrow({ where: { id: draft.id } })).toMatchObject({
       status: 'running',
-      mapping: null,
+      mapping: CSV_MAPPING,
     });
-    await run.return(undefined);
   });
 
   it('previews an import whose running process died', async () => {
@@ -394,7 +394,7 @@ describe('importService', () => {
       fx.ctx,
     );
     await expect(
-      importService.run(
+      importService.startRun(
         draft.id,
         { connection: csvConnection('ACME-1,First,Task,Open,,,,,') },
         fx.ctx,
@@ -996,7 +996,7 @@ describe('importService — the import:run gate', () => {
     };
   }
 
-  it('refuses a project MEMBER every one of the five — the revocation, stated', async () => {
+  it('refuses a project MEMBER every one of them — the revocation, stated', async () => {
     const a = await makeActors();
     // create is refused outright…
     await expect(
@@ -1019,8 +1019,14 @@ describe('importService — the import:run gate', () => {
       importService.preview(draft.id, { connection, mapping: CSV_MAPPING }, a.memberCtx),
     ).rejects.toBeInstanceOf(PermissionDeniedError);
     await expect(
-      importService.run(draft.id, { connection, mapping: CSV_MAPPING }, a.memberCtx),
+      importService.startRun(draft.id, { connection, mapping: CSV_MAPPING }, a.memberCtx),
     ).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(importService.stopRun(draft.id, a.memberCtx)).rejects.toBeInstanceOf(
+      PermissionDeniedError,
+    );
+    await expect(importService.getRunningImport(a.projectId, a.memberCtx)).rejects.toBeInstanceOf(
+      PermissionDeniedError,
+    );
   });
 
   it('admits a project ADMIN through the whole wizard', async () => {

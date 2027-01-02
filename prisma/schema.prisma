@@ -10063,7 +10063,8 @@ enum ImportSource {
 /// import is PREVIEWED before it writes (the dry-run is the run minus the
 /// writes): `draft` (created, no mapping confirmed) → `previewed` (the dry-run
 /// plan computed) → `running` → a terminal `succeeded` / `partially_failed` (some
-/// issues failed, the rest committed) / `failed`.
+/// issues failed, the rest committed) / `failed` / `stopped` (a person ended it
+/// part way; what it had imported stays).
 enum ImportStatus {
   draft
   previewed
@@ -10071,6 +10072,7 @@ enum ImportStatus {
   succeeded
   partially_failed
   failed
+  stopped
 
   @@map("import_status")
 }
@@ -10090,26 +10092,43 @@ enum ImportStatus {
 /// project teardown), `createdBy` SET NULL (a deleted initiator never destroys
 /// import history — the `plan.decidedBy` precedent).
 model Import {
-  id           String       @id @default(cuid())
-  workspaceId  String       @map("workspace_id")
-  projectId    String       @map("project_id")
-  source       ImportSource
+  id              String       @id @default(cuid())
+  workspaceId     String       @map("workspace_id")
+  projectId       String       @map("project_id")
+  source          ImportSource
   /// The connected project / repo / file ref the issues come from (Jira project
   /// key, GitHub `owner/repo`, an uploaded-file handle). Nullable — a `draft`
   /// import may not have picked its source ref yet.
-  sourceRef    String?      @map("source_ref")
+  sourceRef       String?      @map("source_ref")
   /// The confirmed field-mapping config as typed JSON (MOTIR-938's mapping table:
   /// type/status/priority/users/labels/…). Nullable — a `draft` has none yet; the
   /// engine (MOTIR-941) reads it, this card only stores it.
-  mapping      Json?
-  status       ImportStatus @default(draft)
-  createdCount Int          @default(0) @map("created_count")
-  updatedCount Int          @default(0) @map("updated_count")
-  skippedCount Int          @default(0) @map("skipped_count")
-  failedCount  Int          @default(0) @map("failed_count")
-  createdById  String?      @map("created_by_id")
-  createdAt    DateTime     @default(now()) @map("created_at")
-  updatedAt    DateTime     @updatedAt @map("updated_at")
+  mapping         Json?
+  status          ImportStatus @default(draft)
+  createdCount    Int          @default(0) @map("created_count")
+  updatedCount    Int          @default(0) @map("updated_count")
+  skippedCount    Int          @default(0) @map("skipped_count")
+  failedCount     Int          @default(0) @map("failed_count")
+  /// How many issues the last preview planned, whatever their plan: what a run's
+  /// progress is measured against. Null until a preview ran.
+  plannedCount    Int?         @map("planned_count")
+  /// The current (or last) run of this import. A run is a background job
+  /// (`import/run.requested`); its event names this id, so a job whose run was
+  /// replaced writes nothing.
+  runId           String?      @map("run_id")
+  /// The pass of that job writing now. A job re-run after a deploy takes the run
+  /// over by writing its own, which fences out the pass it replaced.
+  runOwner        String?      @map("run_owner")
+  /// The connection config the run reads its source with (a CSV carries its file
+  /// here, never a credential). Kept only while the run needs it.
+  runConnection   Json?        @map("run_connection")
+  /// What the run screen shows beside the counts (`ImportRunProgressRecord`).
+  runProgress     Json?        @map("run_progress")
+  /// A person asked the current run to stop; it ends before its next issue.
+  stopRequestedAt DateTime?    @map("stop_requested_at")
+  createdById     String?      @map("created_by_id")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
 
   workspace      Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   project        Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
@@ -10152,8 +10171,16 @@ model ImportedIssue {
   /// Hash of the source issue's mapped fields at last import — lets a re-run
   /// detect a source-side change (re-sync) vs an unchanged issue (skip). Null from
   /// the moment the work item is created until every other write of that issue is
-  /// in, its parent and links included, so a run that fails in between is retried (MOTIR-13897).
+  /// in, so a run that fails in between is retried (MOTIR-13897).
   sourceHash      String?      @map("source_hash")
+  /// The run (`Import.runId`) that last wrote this issue, and what it did with it.
+  /// A run that starts over after a deploy reports that outcome again instead of
+  /// counting the issue as unchanged.
+  runId           String?      @map("run_id")
+  runPlan         String?      @map("run_plan")
+  /// The issue has a parent or links that are not wired yet: they are wired after
+  /// every issue exists, so a run cut short leaves them for the next one.
+  edgesPending    Boolean      @default(false) @map("edges_pending")
   /// The source could not give this issue's comments when it was created
   /// (MOTIR-13886), or the import failed before they were all in (MOTIR-13897), and
   /// no later import has added them. Comments are imported once, so

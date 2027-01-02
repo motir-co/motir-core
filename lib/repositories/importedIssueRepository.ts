@@ -26,6 +26,11 @@ export interface UpsertImportedIssueInput {
    *  detect a source-side change (re-sync) vs an unchanged issue (skip). Null while
    *  the issue is not fully imported, so the next run takes it up again. */
   sourceHash?: string | null;
+  /** The run writing it (`Import.runId`), and what the run did with the issue. */
+  runId?: string | null;
+  runPlan?: 'create' | 'update' | null;
+  /** It has a parent or links still to be wired. */
+  edgesPending?: boolean;
   /** Source comments of this issue are not all in yet, so the next run that has them
    *  adds them. Omitted → false. */
   commentsMissing?: boolean;
@@ -83,8 +88,16 @@ export const importedIssueRepository = {
     input: UpsertImportedIssueInput,
     tx: Prisma.TransactionClient,
   ): Promise<ImportedIssue> {
-    const { projectId, source, externalId, workspaceId, workItemId, importId, sourceHash } = input;
-    const commentsMissing = input.commentsMissing ?? false;
+    const { projectId, source, externalId, workspaceId } = input;
+    const written = {
+      workItemId: input.workItemId,
+      importId: input.importId ?? null,
+      sourceHash: input.sourceHash ?? null,
+      runId: input.runId ?? null,
+      runPlan: input.runPlan ?? null,
+      edgesPending: input.edgesPending ?? false,
+      commentsMissing: input.commentsMissing ?? false,
+    };
     return tx.importedIssue.upsert({
       where: { projectId_source_externalId: { projectId, source, externalId } },
       create: {
@@ -92,17 +105,22 @@ export const importedIssueRepository = {
         projectId,
         source,
         externalId,
-        workItemId,
-        importId: importId ?? null,
-        sourceHash: sourceHash ?? null,
-        commentsMissing,
+        ...written,
       },
-      update: {
-        workItemId,
-        importId: importId ?? null,
-        sourceHash: sourceHash ?? null,
-        commentsMissing,
-      },
+      update: written,
+    });
+  },
+
+  /** The issue's parent and links are wired. A write, so `tx` is required. */
+  async markEdgesWired(
+    projectId: string,
+    source: ImportSource,
+    externalId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    await tx.importedIssue.updateMany({
+      where: { projectId, source, externalId },
+      data: { edgesPending: false },
     });
   },
 };

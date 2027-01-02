@@ -49,12 +49,14 @@ export default async function OnboardingImportPage({
   // (same words) and goes where the Connect step's Cancel goes.
   const bar = (
     <OnboardingWizardBar flowName={t('chrome.title')} userInitial={userInitial}>
-      <Link
+      {/* A full navigation, so Back reads the page again and opens on an import
+          started since, not on the payload the Router Cache kept from before it. */}
+      <a
         href={ONBOARDING_ENTRY_PATH}
         className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), BAR_GHOST_HOVER)}
       >
         {tm('common.saveExit')}
-      </Link>
+      </a>
     </OnboardingWizardBar>
   );
 
@@ -113,6 +115,7 @@ export default async function OnboardingImportPage({
             statuses={data.statuses}
             connected={data.connected}
             existingImportId={data.existingImport?.id ?? null}
+            runningImportId={data.runningImport?.id ?? null}
             justConnected={justConnected}
           />
         </div>

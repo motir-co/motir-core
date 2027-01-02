@@ -10653,6 +10653,11 @@
       "failedBody": "{reason}",
       "retry": "Opnieuw proberen",
       "startImport": "Import starten",
+      "stopping": "Stoppen…",
+      "stoppedTitle": "Import gestopt",
+      "stoppedBody": "Motir heeft {done} van {total} items verwerkt. Wat is geïmporteerd, blijft in {project} staan, en de rest importeren levert geen duplicaten op.",
+      "importRest": "De rest importeren",
+      "newImport": "Nieuwe import starten",
       "incompleteTitle": "{count, plural, one {# item is} other {# items zijn}} onvolledig aangekomen",
       "incompleteHint": "De bron kon niet alles leveren. Opnieuw importeren voegt opmerkingen toe die niet beschikbaar waren. Voeg in Motir toe wat verder nog ontbreekt.",
       "logLabel": "Voortgang van de import"

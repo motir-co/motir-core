@@ -31,17 +31,26 @@
 // A child may be imported before its parent, so parent/link edges resolve in a
 // second pass over a compact in-run index (falling back to the persisted map
 // for a parent imported in a PRIOR run). The kind-parent matrix is honoured —
-// an illegal edge is a surfaced WARNING, never a 500. An issue with a parent or
-// links gets its source hash in this pass, so a run cut short before it leaves the
-// issue unfinished, and the next run wires it.
+// an illegal edge is a surfaced WARNING, never a 500.
+//
+// ── A run can be cut short anywhere (MOTIR-13898) ─────────────────────────
+// A run is a background job, so a deploy can end the process and the job engine
+// starts the handler again from the top. Three things on the rows make that safe:
+//   • the RUN FENCE (`Import.runId` + `runOwner`): a pass writes its import only
+//     while it owns the run, and ends at the next issue once it does not;
+//   • `ImportedIssue.runId` + `runPlan`: an issue this run already brought in is
+//     counted as it was, not written again;
+//   • `ImportedIssue.edgesPending`: pass 2 still owes this issue its parent and
+//     links, so the next pass, or the next run, wires them. It stays set when the
+//     parent or a link target failed in the run.
 
 import { Prisma } from '@/generated/prisma/client';
-import type { Import, ImportSource } from '@/generated/prisma/client';
+import type { Import, ImportedIssue, ImportSource } from '@/generated/prisma/client';
 import { workItemsService } from '@/lib/services/workItemsService';
 import { labelsService } from '@/lib/services/labelsService';
 import { commentsService } from '@/lib/services/commentsService';
 import { commentRepository } from '@/lib/repositories/commentRepository';
-import { importRepository } from '@/lib/repositories/importRepository';
+import { importRepository, type ImportRunFence } from '@/lib/repositories/importRepository';
 import { importedIssueRepository } from '@/lib/repositories/importedIssueRepository';
 import { workItemRepository } from '@/lib/repositories/workItemRepository';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
@@ -56,7 +65,7 @@ import type {
 } from '../connectors/types';
 import { importEngineService, type ImportEngineDeps } from './importEngineService';
 import { incompleteNotes, splitPageErrors } from './importPageErrors';
-import { IMPORT_RUN_HEARTBEAT_MS, importRunLeaseCutoff } from './importRunLease';
+import { IMPORT_RUN_HEARTBEAT_MS, IMPORT_RUN_PROGRESS_MS } from './importRunLease';
 import type {
   ImportMapping,
   ImportResolveContext,
@@ -64,7 +73,7 @@ import type {
   ResolvedComment,
   ResolvedWorkItemPayload,
 } from './types';
-import { ImportAlreadyRunningError } from '../errors';
+import type { ImportRunProgressRecord } from '@/lib/dto/import';
 import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
 import { MarkedCardCannotReopenError } from '@/lib/workItems/errors';
 
@@ -76,9 +85,9 @@ export interface ImportRunCounts {
   failed: number;
 }
 
-/** One streamed progress event. A per-issue `item` as each is persisted, then a
- *  terminal `summary` with the final counts + status. Consumed by the run
- *  route's streaming response and the vitest assertions. */
+/** One progress event. A per-issue `item` as each is persisted, then a terminal
+ *  `summary` with the final counts + status. A run another pass took over ends
+ *  without a summary: its end is that pass's to report. */
 export type ImportRunProgress =
   | {
       type: 'item';
@@ -95,10 +104,10 @@ export type ImportRunProgress =
     }
   | { type: 'summary'; counts: ImportRunCounts; status: Import['status'] };
 
-/** How often (in processed issues) the run flushes its live counts to the
- *  `Import` row so `GET /api/import/:id` reflects progress mid-run. A slow run
- *  flushes on its heartbeat as well (`startHeartbeat`). */
-const COUNTS_FLUSH_EVERY = 50;
+/** How many of the last issues the run screen's log shows. */
+const LOG_WINDOW = 40;
+
+export type ImportRunItem = Extract<ImportRunProgress, { type: 'item' }>;
 
 /** A resolved item, indexed by its source externalId for the 2nd pass. */
 interface ResolvedRef {
@@ -115,35 +124,29 @@ interface PendingEdge {
   desiredKind: IssueType;
   parentExternalId: string | null;
   links: ResolvedWorkItemPayload['links'];
-  /** The finished mapping, recorded once the edges are wired. */
-  mapping: IssueMapping;
-}
-
-/** One issue's `imported_issue` row. A null `sourceHash` says it is not all in yet. */
-interface IssueMapping {
-  workspaceId: string;
-  projectId: string;
-  source: ImportSource;
-  externalId: string;
-  workItemId: string;
-  importId: string;
-  sourceHash: string | null;
-  commentsMissing: boolean;
 }
 
 export interface RunImportParams {
-  /** The draft/previewed `Import` row's id (owns source + mapping + counts). */
+  /** The claimed `Import` row's id (owns source + mapping + counts). */
   importId: string;
+  /** The run, and the pass of it that this call is. */
+  run: ImportRunPass;
   /** The paginated source connector (its `.source` tags the idempotency key). */
   connector: IssueSourceConnector;
   /** The user-confirmed field mapping (from `Import.mapping`). */
   mapping: ImportMapping;
   /** The per-run resolve context (built by `importEngineService.buildResolveContext`). */
   ctx: ImportResolveContext;
-  /** Aborted when nobody waits for the run any more. The run then ends at once if
-   *  it is waiting for the source, and after the issue in hand if it is writing. */
-  signal?: AbortSignal;
 }
+
+export interface ImportRunPass extends ImportRunFence {
+  /** The issues an earlier pass of this run had counted. The counts a screen
+   *  shows do not go below them while this pass goes over the same issues. */
+  processedBefore: number;
+}
+
+/** Why a run ended before its last issue. */
+type Interruption = 'stopped' | 'superseded';
 
 export const importPersistService = {
   /**
@@ -153,9 +156,14 @@ export const importPersistService = {
    * then a final summary). The SAME `classifyIssue` the dry-run preview uses
    * decides CREATE/UPDATE/SKIP — writes are the only addition.
    *
+   * The caller has claimed the import (`importService.startRun`) and taken the run
+   * (`importRepository.takeRun`).
+   *
    * However the run ends, the import leaves `running`: a source that fails part
    * way, or a consumer that stops reading, closes it as `failed` with the counts
-   * so far, and the error still reaches the caller. Either way it can run again.
+   * so far, and the error still reaches the caller; a person's stop closes it as
+   * `stopped`. Either way it can run again. The one run that closes nothing is the
+   * one another pass took over.
    *
    * `engineDeps` injects the classifier's READ seams (default: the real
    * repositories) so the classify half stays unit-testable; the WRITE half runs
@@ -165,89 +173,103 @@ export const importPersistService = {
     params: RunImportParams,
     engineDeps: ImportEngineDeps = {},
   ): AsyncGenerator<ImportRunProgress> {
-    const { importId, ctx } = params;
-
-    // ── Run-status guard ──────────────────────────────────────────────────
-    // Flip draft/previewed/(retryable) → running ATOMICALLY; a second concurrent
-    // run of the SAME import (already `running`) is rejected. This is the
-    // primary defence against a re-run racing itself into duplicate creates —
-    // the per-issue `FOR UPDATE` + `@@unique` cover the rarer cross-import race.
-    // A `running` row whose process died is claimable again (`importRunLease`).
-    const claimed = await withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
-      importRepository.claimForRun(importId, importRunLeaseCutoff(), tx),
-    );
-    if (!claimed) throw new ImportAlreadyRunningError(importId);
-
-    const counts: ImportRunCounts = { created: 0, updated: 0, skipped: 0, failed: 0 };
+    const { importId, ctx, run } = params;
+    const report = startReport(importId, ctx.workspaceId, run);
+    const { counts } = report;
+    const resolved = new Map<string, ResolvedRef>();
     let status: Import['status'] = 'failed';
+    let errorCode = 'UNKNOWN';
     let closed = false;
     try {
-      const written = yield* persistAllIssues(params, engineDeps, counts);
+      const interruption = yield* persistAllIssues(params, engineDeps, report, resolved);
+      if (interruption === 'superseded') {
+        closed = true;
+        return;
+      }
 
       // ── Finalise the run status + counts ────────────────────────────────
-      // `written` counts every issue whose work item was written, also one that failed
-      // afterwards: an import that left work items behind did not simply fail.
-      status =
-        counts.failed === 0
-          ? 'succeeded'
-          : written + counts.skipped > 0
-            ? 'partially_failed'
-            : 'failed';
-      await writeRun(importId, ctx.workspaceId, counts, status);
+      if (interruption === 'stopped') status = 'stopped';
+      else if (counts.failed === 0) status = 'succeeded';
+      // Every issue that has a work item, also one that failed after it was written: an
+      // import that left work items behind did not simply fail.
+      else if (resolved.size > 0) status = 'partially_failed';
+      await report.close(status, null);
       closed = true;
+    } catch (err) {
+      errorCode = errorCodeOf(err);
+      throw err;
     } finally {
       // The run was cut short: the source threw, or the consumer stopped reading.
-      if (!closed) await closeUnfinishedRun(importId, ctx.workspaceId, counts);
+      if (!closed) await closeUnfinished(report, importId, errorCode);
     }
     yield { type: 'summary', counts, status };
   },
+
+  /** Close a run that could not begin (its source is no longer connected). */
+  async failRun(
+    importId: string,
+    workspaceId: string,
+    run: ImportRunPass,
+    err: unknown,
+  ): Promise<void> {
+    await closeUnfinished(startReport(importId, workspaceId, run), importId, errorCodeOf(err));
+  },
 };
 
+/** The stable code of a typed error, which is what the run screen branches on. */
+function errorCodeOf(err: unknown): string {
+  const code = (err as { code?: unknown } | null)?.code;
+  return typeof code === 'string' ? code : 'UNKNOWN';
+}
+
 /** Both passes of a run: every issue, then the edges between them. Tallies into
- *  the caller's `counts`, so what was done is known however the passes end. */
+ *  the report's `counts`, so what was done is known however the passes end. */
 async function* persistAllIssues(
   params: RunImportParams,
   engineDeps: ImportEngineDeps,
-  counts: ImportRunCounts,
-): AsyncGenerator<ImportRunProgress, number> {
-  const { importId, connector, mapping, ctx, signal } = params;
+  report: RunReport,
+  resolved: Map<string, ResolvedRef>,
+): AsyncGenerator<ImportRunProgress, Interruption | null> {
+  const { importId, connector, mapping, ctx, run } = params;
   const source = connector.source as ImportSource;
   const svcCtx: ServiceContext = { userId: ctx.importingUserId, workspaceId: ctx.workspaceId };
-  const heartbeat = startHeartbeat(importId, ctx.workspaceId, counts);
+  const { counts } = report;
 
-  const resolved = new Map<string, ResolvedRef>();
   const pending = new Map<string, PendingEdge>();
   const failed = new Set<string>();
-  let processed = 0;
 
   // ── Pass 1 — create/update every issue (no parent edges yet) ──────────
   let cursor: string | null = null;
   const seenCursors = new Set<string>();
   for (;;) {
-    const page: SourceIssuePage = await heartbeat.during(connector.listIssues(cursor), signal);
+    const atPage = await report.interruption();
+    if (atPage) return atPage;
+    const page = await report.awaitPage(connector.listIssues(cursor));
+    if (typeof page === 'string') return page;
     const { unread, notes } = splitPageErrors(page);
     for (const issue of page.issues) {
-      signal?.throwIfAborted();
+      const interrupted = await report.interruption();
+      if (interrupted) return interrupted;
       const item = await persistOnePass1(
         issue,
         notes.get(issue.externalId),
-        { source, mapping, ctx, svcCtx, importId },
+        { source, mapping, ctx, svcCtx, importId, runId: run.runId },
         engineDeps,
         resolved,
         pending,
         counts,
       );
       if (item.error !== undefined) failed.add(issue.externalId);
+      report.record(item);
       yield item;
-      if (++processed % COUNTS_FLUSH_EVERY === 0) await heartbeat.beat();
-      else await heartbeat.beatIfDue();
+      await report.writeIfDue();
     }
     // An issue the source could not give surfaces as a failed issue too — the
     // same ones the preview listed as unread.
     for (const e of unread) {
       counts.failed += 1;
       if (e.externalId) failed.add(e.externalId);
-      yield {
+      const item: ImportRunItem = {
         type: 'item',
         externalId: e.externalId ?? '(unknown)',
         plan: 'create',
@@ -255,6 +277,8 @@ async function* persistAllIssues(
         warnings: [],
         error: e.message,
       };
+      report.record(item);
+      yield item;
     }
     if (page.nextCursor === null || seenCursors.has(page.nextCursor)) break;
     seenCursors.add(page.nextCursor);
@@ -263,15 +287,18 @@ async function* persistAllIssues(
 
   // ── Pass 2 — wire parents + relationship links now every item exists ──
   for (const edge of pending.values()) {
-    signal?.throwIfAborted();
+    const interrupted = await report.interruption();
+    if (interrupted) return interrupted;
     const warnings = await wireEdges(edge, { source, ctx, svcCtx }, resolved);
-    // An issue whose parent or link target failed in this run stays unfinished: the
-    // retry that brings the other one in has to wire it.
+    // A parent or link target that failed in this run is still owed: the retry that
+    // brings it in wires it.
     const targets = [edge.parentExternalId, ...edge.links.map((l) => l.targetExternalId)];
     if (!targets.some((id) => id !== null && failed.has(id) && !resolved.has(id))) {
-      await upsertMappingSafely(edge.mapping);
+      await withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
+        importedIssueRepository.markEdgesWired(ctx.projectId, source, edge.externalId, tx),
+      );
     }
-    await heartbeat.beatIfDue();
+    await report.writeIfDue();
     if (warnings.length > 0) {
       yield {
         type: 'item',
@@ -282,7 +309,7 @@ async function* persistAllIssues(
       };
     }
   }
-  return resolved.size;
+  return null;
 }
 
 /** Persist ONE issue (pass 1): classify (identical to preview) → CREATE / UPDATE
@@ -298,33 +325,58 @@ async function persistOnePass1(
     ctx: ImportResolveContext;
     svcCtx: ServiceContext;
     importId: string;
+    runId: string;
   },
   engineDeps: ImportEngineDeps,
   resolved: Map<string, ResolvedRef>,
   pending: Map<string, PendingEdge>,
   counts: ImportRunCounts,
-): Promise<Extract<ImportRunProgress, { type: 'item' }>> {
-  const { source, mapping, ctx, svcCtx, importId } = env;
+): Promise<ImportRunItem> {
+  const { source, mapping, ctx, svcCtx, importId, runId } = env;
   try {
     // The SHARED classifier — the exact call the dry-run preview makes.
     const row = await importEngineService.classifyIssue(source, issue, mapping, ctx, engineDeps);
     const { plan, payload } = row;
+    const desiredKind = payload.kind;
+    const hasEdges = payload.parentExternalId !== null || payload.links.length > 0;
+    const index = (workItemId: string, edgesPending: boolean): void => {
+      resolved.set(issue.externalId, { workItemId, desiredKind });
+      if (!edgesPending) return;
+      pending.set(issue.externalId, {
+        externalId: issue.externalId,
+        workItemId,
+        desiredKind,
+        parentExternalId: payload.parentExternalId,
+        links: payload.links,
+      });
+    };
     const incomplete = incompleteNotes(sourceNotes, row);
     const notes = incomplete.length > 0 ? { notes: incomplete } : {};
 
-    if (plan === 'skip') {
-      counts.skipped += 1;
+    const mapped = await withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
+      importedIssueRepository.findBySourceId(ctx.projectId, source, issue.externalId, tx),
+    );
+    // A source can list an issue twice; only an EARLIER pass's outcome is repeated.
+    const earlier = mapped && !resolved.has(issue.externalId) ? outcomeInRun(mapped, runId) : null;
+    const outcome = earlier ?? plan;
+    // Nothing to write: unchanged in the source, or an earlier pass of this run
+    // brought it in, all of it (a null hash says it did not finish the issue). The
+    // parent and links a cut-short run left are still owed.
+    if (mapped && (plan === 'skip' || (outcome !== plan && mapped.sourceHash !== null))) {
+      index(mapped.workItemId, hasEdges && mapped.edgesPending);
+      if (outcome === 'create') counts.created += 1;
+      else if (outcome === 'update') counts.updated += 1;
+      else counts.skipped += 1;
       return {
         type: 'item',
         externalId: issue.externalId,
-        plan,
-        workItemKey: row.existingWorkItemId,
+        plan: outcome,
+        workItemKey: mapped.workItemId,
         warnings: row.warnings,
         ...notes,
       };
     }
 
-    const desiredKind = payload.kind;
     // A subtask MUST have a parent (parentRules `TYPES_REQUIRING_PARENT`), but a
     // parent may be imported LATER — so create a deferred-parent subtask as a
     // parent-legal `task` and restore its kind alongside the edge in pass 2.
@@ -367,6 +419,9 @@ async function persistOnePass1(
                 workItemId: item.id,
                 importId,
                 sourceHash: null,
+                runId,
+                runPlan: 'create',
+                edgesPending: hasEdges,
                 commentsMissing:
                   payload.comments.length > 0 || (issue.commentsUnavailable ?? false),
               },
@@ -443,9 +498,9 @@ async function persistOnePass1(
         ? [`reporter ${payload.reporterEmail} preserved as the importing user (unmatched)`]
         : [];
 
-    // Complete the idempotency mapping (locked + P2002-converged). The source hash
-    // says the issue is fully imported, so one with edges gets it in pass 2.
-    const finished: IssueMapping = {
+    // Complete the idempotency mapping (locked + P2002-converged): the source hash
+    // says all but the edges is in, and `edgesPending` says whether those are owed.
+    await upsertMappingSafely({
       workspaceId: ctx.workspaceId,
       projectId: ctx.projectId,
       source,
@@ -453,33 +508,25 @@ async function persistOnePass1(
       workItemId,
       importId,
       sourceHash: row.sourceHash,
+      runId,
+      runPlan: outcome === 'create' ? 'create' : 'update',
+      edgesPending: hasEdges,
       // Stays set until a run brings comments: an empty list on a later run does
       // not prove the source has none.
       commentsMissing:
         plan === 'create'
           ? (issue.commentsUnavailable ?? false)
           : row.commentsMissing && payload.comments.length === 0,
-    };
-    const hasEdges = payload.parentExternalId !== null || payload.links.length > 0;
-    await upsertMappingSafely(hasEdges ? { ...finished, sourceHash: null } : finished);
-    if (hasEdges) {
-      pending.set(issue.externalId, {
-        externalId: issue.externalId,
-        workItemId,
-        desiredKind,
-        parentExternalId: payload.parentExternalId,
-        links: payload.links,
-        mapping: finished,
-      });
-    }
+    });
+    index(workItemId, hasEdges);
 
     // Counted only once every write is in, so a failed issue is counted once.
-    if (plan === 'create') counts.created += 1;
+    if (outcome === 'create') counts.created += 1;
     else counts.updated += 1;
     return {
       type: 'item',
       externalId: issue.externalId,
-      plan,
+      plan: outcome,
       workItemKey,
       warnings: [
         ...row.warnings,
@@ -502,6 +549,15 @@ async function persistOnePass1(
       error: err instanceof Error ? err.message : String(err),
     };
   }
+}
+
+/** What this run already did with an issue, or null when it has not written it. */
+function outcomeInRun(
+  mapped: Pick<ImportedIssue, 'runId' | 'runPlan'>,
+  runId: string,
+): 'create' | 'update' | null {
+  if (mapped.runId !== runId) return null;
+  return mapped.runPlan === 'create' || mapped.runPlan === 'update' ? mapped.runPlan : null;
 }
 
 /** Pass 2 for ONE item: resolve its parent edge (kind-parent matrix honoured;
@@ -590,7 +646,19 @@ async function resolveRef(
  *  lock, converging a concurrent first-insert race on the `@@unique` via a
  *  single P2002-retry (the row then exists → the upsert takes its UPDATE arm).
  *  The lock-before-read-derived-update rule (`notes.html` #35). */
-async function upsertMappingSafely(input: IssueMapping): Promise<void> {
+async function upsertMappingSafely(input: {
+  workspaceId: string;
+  projectId: string;
+  source: ImportSource;
+  externalId: string;
+  workItemId: string;
+  importId: string;
+  sourceHash: string;
+  runId: string;
+  runPlan: 'create' | 'update';
+  edgesPending: boolean;
+  commentsMissing: boolean;
+}): Promise<void> {
   const write = () =>
     withWorkspaceServiceContext(input.workspaceId, async (tx) => {
       await importedIssueRepository.lockBySourceId(
@@ -670,84 +738,120 @@ function commentWithAttribution(c: ResolvedComment): string {
   return `_Imported comment — originally by ${who}${when}_\n\n${c.body}`;
 }
 
-/** Write a run's counts, and its status once it has one. Every write renews the
- *  row's `updatedAt`, which is what keeps the run's claim (`importRunLease`). */
-async function writeRun(
-  importId: string,
-  workspaceId: string,
-  counts: ImportRunCounts,
-  status?: Import['status'],
-): Promise<void> {
-  await withWorkspaceServiceContext(workspaceId, (tx) =>
-    importRepository.update(
-      importId,
-      {
-        status,
-        createdCount: counts.created,
-        updatedCount: counts.updated,
-        skippedCount: counts.skipped,
-        failedCount: counts.failed,
-      },
-      tx,
-    ),
-  );
-}
-
 /** Close a run that was cut short. It is `failed` whatever it had already
  *  imported, never `partially_failed`: that status says the whole source was read,
  *  and the migrate wizard takes it as a finished import. A close that cannot be
  *  written is logged, so the error that ended the run is the one that leaves; the
  *  lease then frees the row. */
-async function closeUnfinishedRun(
+async function closeUnfinished(
+  report: RunReport,
   importId: string,
-  workspaceId: string,
-  counts: ImportRunCounts,
+  errorCode: string,
 ): Promise<void> {
   try {
-    await writeRun(importId, workspaceId, counts, 'failed');
+    await report.close('failed', errorCode);
   } catch (err) {
     console.error('[importPersistService] could not close an unfinished import', { importId, err });
   }
 }
 
-/** Rejects with the signal's reason once it is aborted. */
-function aborted(signal: AbortSignal): Promise<never> {
-  return new Promise((_, reject) => {
-    if (signal.aborted) reject(signal.reason);
-    signal.addEventListener('abort', () => reject(signal.reason), { once: true });
-  });
-}
+type RunReport = ReturnType<typeof startReport>;
 
-/** Renews a live run's row and flushes its counts (mid-run progress for
- *  `GET /:id`). A beat that cannot be written never ends the run. */
-function startHeartbeat(importId: string, workspaceId: string, counts: ImportRunCounts) {
-  let lastBeatAt = Date.now();
-  const beat = async (): Promise<void> => {
-    lastBeatAt = Date.now();
+/**
+ * What a run tells its import row, and asks it. The run screen reads the row, so
+ * the counts and the log go there as the run works. Every write renews the row's
+ * `updatedAt`, which is what keeps the run's claim (`importRunLease`), and is
+ * fenced: a pass whose run was taken over writes nothing.
+ *
+ * A progress write that fails never ends the run. A close that fails throws.
+ */
+function startReport(importId: string, workspaceId: string, run: ImportRunPass) {
+  const counts: ImportRunCounts = { created: 0, updated: 0, skipped: 0, failed: 0 };
+  const log: ImportRunProgressRecord['log'] = [];
+  const incomplete: ImportRunProgressRecord['incomplete'] = [];
+  let lastWriteAt = Date.now();
+
+  const write = (data: Prisma.ImportUncheckedUpdateManyInput): Promise<boolean> =>
+    withWorkspaceServiceContext(workspaceId, (tx) =>
+      importRepository.updateRun(importId, run, data, tx),
+    );
+  const countColumns = () => ({
+    createdCount: counts.created,
+    updatedCount: counts.updated,
+    skippedCount: counts.skipped,
+    failedCount: counts.failed,
+  });
+  const caughtUp = (): boolean =>
+    counts.created + counts.updated + counts.skipped + counts.failed >= run.processedBefore;
+  const progress = (final: Pick<ImportRunProgressRecord, 'incomplete' | 'errorCode'>) => ({
+    runProgress: { log, ...final } satisfies ImportRunProgressRecord,
+  });
+
+  const writeProgress = async (): Promise<void> => {
+    lastWriteAt = Date.now();
     try {
-      await writeRun(importId, workspaceId, counts);
+      await write(
+        caughtUp()
+          ? { ...countColumns(), ...progress({ incomplete: [], errorCode: null }) }
+          : { updatedAt: new Date() },
+      );
     } catch (err) {
       console.error('[importPersistService] could not renew a running import', { importId, err });
     }
   };
+
+  /** Asked before each issue, so a stop takes effect at the next one. */
+  const interruption = async (): Promise<Interruption | null> => {
+    const row = await withWorkspaceServiceContext(workspaceId, (tx) =>
+      importRepository.findRunControl(importId, tx),
+    );
+    if (row?.runId !== run.runId || row.runOwner !== run.owner) return 'superseded';
+    return row.stopRequestedAt ? 'stopped' : null;
+  };
+
   return {
-    beat,
-    /** Between issues: beat once the last one is a heartbeat old. */
-    beatIfDue: async (): Promise<void> => {
-      if (Date.now() - lastBeatAt >= IMPORT_RUN_HEARTBEAT_MS) await beat();
-    },
-    /** While the source is asked for a page, which its retries can make long. An
-     *  abort ends the wait: a page still on its way has written nothing. */
-    during: async <T>(work: Promise<T>, signal?: AbortSignal): Promise<T> => {
-      let beating = Promise.resolve();
-      const timer = setInterval(() => (beating = beat()), IMPORT_RUN_HEARTBEAT_MS);
-      try {
-        return await (signal ? Promise.race([work, aborted(signal)]) : work);
-      } finally {
-        clearInterval(timer);
-        // A late beat must not write its older counts over newer ones.
-        await beating;
+    counts,
+    /** Keep an issue's outcome for the screen's log and its incomplete list. */
+    record: (item: ImportRunItem): void => {
+      log.push({ externalId: item.externalId, plan: item.plan, failed: Boolean(item.error) });
+      if (log.length > LOG_WINDOW) log.shift();
+      if (item.notes?.length && !item.error) {
+        incomplete.push({ externalId: item.externalId, message: item.notes.join('; ') });
       }
+    },
+    writeIfDue: async (): Promise<void> => {
+      if (Date.now() - lastWriteAt >= IMPORT_RUN_PROGRESS_MS) await writeProgress();
+    },
+    /** Wait for the source's next page, which its retries can make long. The run
+     *  stays claimed meanwhile, and a stop ends the wait: a page still on its way
+     *  has written nothing. */
+    awaitPage: async (work: Promise<SourceIssuePage>): Promise<SourceIssuePage | Interruption> => {
+      // A page nobody waits for any more may still fail.
+      work.catch(() => {});
+      for (;;) {
+        let timer: NodeJS.Timeout | undefined;
+        const tick = new Promise<null>((resolve) => {
+          timer = setTimeout(() => resolve(null), IMPORT_RUN_PROGRESS_MS);
+        });
+        const page = await Promise.race([work, tick]).finally(() => clearTimeout(timer));
+        if (page) return page;
+        const interrupted = await interruption();
+        if (interrupted) return interrupted;
+        if (Date.now() - lastWriteAt >= IMPORT_RUN_HEARTBEAT_MS) await writeProgress();
+      }
+    },
+    interruption,
+    /** End the run, and let go of the connection config it was reading with. */
+    close: async (status: Import['status'], errorCode: string | null): Promise<void> => {
+      // A pass cut short before it caught up with an earlier one counted fewer issues
+      // than the run brought in.
+      const cutShort = status === 'stopped' || errorCode !== null;
+      await write({
+        status,
+        ...(cutShort && !caughtUp() ? {} : countColumns()),
+        ...progress({ incomplete, errorCode }),
+        runConnection: Prisma.DbNull,
+      });
     },
   };
 }
