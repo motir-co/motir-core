@@ -102,6 +102,7 @@ import { codeGraphIndexCatchUpService } from '@/lib/services/codeGraphIndexCatch
 import { abandonedPlanService } from '@/lib/services/abandonedPlanService';
 import { jobRunsService } from '@/lib/services/jobRunsService';
 import { jobQueueRetentionService } from '@/lib/services/jobQueueRetentionService';
+import { importService } from '@/lib/services/importService';
 import { dataExportService } from '@/lib/services/dataExportService';
 import { publicHostnameReservationService } from '@/lib/services/publicHostnameReservationService';
 import { accountErasureSweepService } from '@/lib/services/accountErasureSweepService';
@@ -269,6 +270,8 @@ export const jobServices = {
   // The personal-data export (Story 8.4 · MOTIR-3701) — the build job and
   // the retention sweep are both its callers.
   dataExport: dataExportService,
+  // An issue import (MOTIR-13898).
+  import: importService,
   // The expired name-hold sweep (Story MOTIR-4528 · MOTIR-9509): deletes the
   // public-hostname reservations whose hold has lapsed.
   publicHostnameReservation: publicHostnameReservationService,

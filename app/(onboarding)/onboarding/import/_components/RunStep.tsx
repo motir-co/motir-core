@@ -1,129 +1,71 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { ArrowRight, CheckCircle2, XCircle } from 'lucide-react';
+import { ArrowRight, CheckCircle2, CircleStop, XCircle } from 'lucide-react';
 import { WarmButton as Button } from '@/components/onboarding/layout/WarmButton';
 import { Spinner } from '@/components/ui/Spinner';
 import { cn } from '@/lib/utils/cn';
 import { Footer } from './ConnectStep';
 import { IssueReasons } from './IssueReasons';
-import {
-  runImport,
-  ImportApiError,
-  type ConnectionConfig,
-  type ImportPlan,
-  type IssueReason,
-  type Mapping,
-  type RunProgress,
-} from './importClient';
-
-type RunPhase = 'running' | 'done' | 'error';
-interface RunCounts {
-  created: number;
-  updated: number;
-  skipped: number;
-  failed: number;
-}
-const ZERO: RunCounts = { created: 0, updated: 0, skipped: 0, failed: 0 };
-const LOG_WINDOW = 40;
+import { useImportRun } from './useImportRun';
+import type { ConnectionConfig, ImportState, Mapping } from './importClient';
 
 /**
- * The import RUN step — streams the NDJSON progress from the run route into a
- * live `aria-live` counts region (design Panel 4). `phase` starts as `running`
- * so the streaming effect never performs a synchronous `setState` in its body
- * (every update lands in a post-`await` stream callback — the set-state-in-effect
- * lint rule + deterministic-signal discipline). Terminal states: complete /
- * partial-failure / failed, each offering the right next action.
+ * The import RUN step — starts the import and shows how far it is in a live
+ * `aria-live` counts region (design Panel 4). The import runs in the background
+ * (MOTIR-13898): this step only reads it, so leaving the page does not end it and
+ * Stop is a request of its own. Terminal states: complete / partial failure /
+ * failed / stopped, each offering the right next action.
  */
 export function RunStep({
   importId,
-  connection,
-  mapping,
+  start,
   project,
-  confirmCount,
   onContinue,
   continueLabel,
+  onNewImport,
 }: {
   importId: string;
-  connection: ConnectionConfig;
-  mapping: Mapping;
+  /** What to run the import with, or null to follow one that is already running:
+   *  the page was opened again, and the connection details are not here. */
+  start: { connection: ConnectionConfig; mapping: Mapping } | null;
   project: { id: string; name: string };
-  confirmCount: number;
   /** When the importer runs inside the migrate wizard (MOTIR-8254, design
    *  Revision 6, Panel 4f): the finished state's action continues the wizard
    *  instead of leaving for the backlog, which would end onboarding half way. */
   onContinue?: () => void;
   continueLabel?: string;
+  /** Back to the first step for a new import. */
+  onNewImport: () => void;
 }) {
   const t = useTranslations('import');
+  const { run, startError, stopping, stop, runAgain } = useImportRun(importId, start);
 
-  const [attempt, setAttempt] = useState(0);
-  const [phase, setPhase] = useState<RunPhase>('running');
-  const [counts, setCounts] = useState<RunCounts>(ZERO);
-  const [finalStatus, setFinalStatus] = useState<string | null>(null);
-  const [errorCode, setErrorCode] = useState<string | null>(null);
-  const [log, setLog] = useState<RunProgress[]>([]);
-  const [incomplete, setIncomplete] = useState<IssueReason[]>([]);
-  const abortRef = useRef<AbortController | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    void runImport(
-      importId,
-      mapping,
-      connection,
-      (event) => {
-        if (cancelled) return;
-        if (event.type === 'summary') {
-          setCounts(event.counts);
-          setFinalStatus(event.status);
-          setPhase('done');
-        } else {
-          setLog((prev) => [...prev, event].slice(-LOG_WINDOW));
-          setCounts((prev) => tally(prev, event.plan, Boolean(event.error)));
-          const { externalId, notes, error } = event;
-          if (notes?.length && !error) {
-            setIncomplete((prev) => [...prev, { externalId, message: notes.join('; ') }]);
-          }
-        }
-      },
-      controller.signal,
-    ).catch((err) => {
-      // `cancelled` is this step going away. A run the person stopped lands here
-      // too, and has to leave the running state like any run that did not finish.
-      if (cancelled) return;
-      setErrorCode(err instanceof ImportApiError ? err.code : 'UNKNOWN');
-      setPhase('error');
-    });
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-    // Re-runs on `attempt` bump (retry); the import id/mapping/connection are
-    // fixed for the life of this step.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [attempt]);
-
-  const total = confirmCount;
+  const counts = run?.counts ?? { created: 0, updated: 0, skipped: 0, failed: 0 };
   const done = counts.created + counts.updated;
+  // Progress is every issue the run has dealt with, out of every issue in the
+  // plan: a run that goes on after a stop passes over the ones already imported.
+  const processed = done + counts.skipped + counts.failed;
+  const total = Math.max(run?.plannedCount ?? 0, processed);
   // Full navigation (not next/Link) so the destination re-reads server-side and
   // never serves a stale Router-Cache payload after the import write (notes #134).
   const issuesHref = '/backlog';
 
-  function retry() {
-    setPhase('running');
-    setCounts(ZERO);
-    setFinalStatus(null);
-    setErrorCode(null);
-    setLog([]);
-    setIncomplete([]);
-    setAttempt((a) => a + 1);
-  }
+  /** Run the import again, or begin a new one where this page cannot. */
+  const again = (label: string, variant?: 'secondary') => (
+    <Button variant={variant} onClick={start ? runAgain : onNewImport}>
+      {start ? label : t('run.newImport')}
+    </Button>
+  );
+  const leave = onContinue ? (
+    <Button onClick={onContinue} rightIcon={<ArrowRight className="size-4" />}>
+      {continueLabel}
+    </Button>
+  ) : (
+    <a href={issuesHref}>
+      <Button>{t('run.viewBacklog')}</Button>
+    </a>
+  );
 
   // Counts region — always present, aria-live so the advancing totals are heard.
   const countsRegion = (
@@ -132,7 +74,7 @@ export function RunStep({
     </p>
   );
 
-  if (phase === 'running') {
+  if (!startError && (!run || run.status === 'running')) {
     return (
       <section className="flex flex-col gap-6">
         <div className="flex flex-col items-center gap-4 rounded-(--radius-card) border border-(--el-border) p-8 text-center">
@@ -141,16 +83,16 @@ export function RunStep({
             {t('run.importing', { ref: project.name })}
           </p>
           <p className="text-sm text-(--el-text-muted) tabular-nums">
-            {t('run.progress', { done, total: total || done })}
+            {t('run.progress', { done: processed, total })}
           </p>
-          <ProgressBar value={done} total={total || Math.max(done, 1)} />
+          <ProgressBar value={processed} total={total} />
           {countsRegion}
           <p className="text-xs text-(--el-text-tertiary)">{t('run.runningNote')}</p>
         </div>
-        <LiveLog log={log} label={t('run.logLabel')} />
+        <LiveLog log={run?.progress.log ?? []} label={t('run.logLabel')} />
         <Footer>
-          <Button variant="secondary" onClick={() => abortRef.current?.abort()}>
-            {t('run.stop')}
+          <Button variant="secondary" onClick={stop} disabled={!run || stopping}>
+            {stopping ? t('run.stopping') : t('run.stop')}
           </Button>
           <span />
         </Footer>
@@ -158,7 +100,8 @@ export function RunStep({
     );
   }
 
-  if (phase === 'error') {
+  const errorCode = startError ?? (run?.status === 'failed' ? run.progress.errorCode : null);
+  if (!run || errorCode) {
     return (
       <TerminalState
         icon={<XCircle className="size-6 text-(--el-danger)" />}
@@ -169,14 +112,14 @@ export function RunStep({
             ? t('errors.notConnected')
             : t('errors.generic')
         }
-        action={<Button onClick={retry}>{t('run.retry')}</Button>}
+        action={again(t('run.retry'))}
       />
     );
   }
 
-  // phase === 'done'
   // Issues that came in without everything the source holds: not failures, but a
   // re-run does not bring the missing part back, so the person has to hear of it.
+  const { incomplete } = run.progress;
   const incompleteIssues =
     incomplete.length > 0 ? (
       <IssueReasons
@@ -186,30 +129,34 @@ export function RunStep({
         issues={incomplete}
       />
     ) : null;
-  const partial = finalStatus === 'partially_failed' || counts.failed > 0;
-  if (partial) {
+  const ended = (action: React.ReactNode) => (
+    <div className="flex flex-wrap items-center justify-center gap-3">
+      {action}
+      {leave}
+    </div>
+  );
+  if (run.status === 'stopped') {
+    return (
+      <TerminalState
+        icon={<CircleStop className="size-6 text-(--el-text-strong)" />}
+        tint="bg-(--el-tint-sky)"
+        title={t('run.stoppedTitle')}
+        body={t('run.stoppedBody', { done: processed, total, project: project.name })}
+        action={ended(again(t('run.importRest'), 'secondary'))}
+      >
+        {countsRegion}
+        {incompleteIssues}
+      </TerminalState>
+    );
+  }
+  if (counts.failed > 0) {
     return (
       <TerminalState
         icon={<CheckCircle2 className="size-6 text-(--el-warning)" />}
         tint="bg-(--el-tint-peach)"
-        title={t('run.partialTitle', { done, total: total || done, failed: counts.failed })}
+        title={t('run.partialTitle', { done, total: done + counts.failed, failed: counts.failed })}
         body={t('run.partialBody')}
-        action={
-          <div className="flex items-center gap-3">
-            <Button variant="secondary" onClick={retry}>
-              {t('run.retry')}
-            </Button>
-            {onContinue ? (
-              <Button onClick={onContinue} rightIcon={<ArrowRight className="size-4" />}>
-                {continueLabel}
-              </Button>
-            ) : (
-              <a href={issuesHref}>
-                <Button>{t('run.viewBacklog')}</Button>
-              </a>
-            )}
-          </div>
-        }
+        action={ended(again(t('run.retry'), 'secondary'))}
       >
         {countsRegion}
         {incompleteIssues}
@@ -230,29 +177,12 @@ export function RunStep({
         updated: counts.updated,
         skipped: counts.skipped,
       })}
-      action={
-        onContinue ? (
-          <Button onClick={onContinue} rightIcon={<ArrowRight className="size-4" />}>
-            {continueLabel}
-          </Button>
-        ) : (
-          <a href={issuesHref}>
-            <Button>{t('run.viewBacklog')}</Button>
-          </a>
-        )
-      }
+      action={leave}
     >
       {countsRegion}
       {incompleteIssues}
     </TerminalState>
   );
-}
-
-function tally(prev: RunCounts, plan: ImportPlan, failed: boolean): RunCounts {
-  if (failed) return { ...prev, failed: prev.failed + 1 };
-  if (plan === 'create') return { ...prev, created: prev.created + 1 };
-  if (plan === 'update') return { ...prev, updated: prev.updated + 1 };
-  return { ...prev, skipped: prev.skipped + 1 };
 }
 
 function ProgressBar({ value, total }: { value: number; total: number }) {
@@ -273,9 +203,9 @@ function ProgressBar({ value, total }: { value: number; total: number }) {
   );
 }
 
-/** The streaming per-issue echo — decorative (`aria-hidden`), since the counts
+/** The per-issue echo — decorative (`aria-hidden`), since the counts
  *  region already announces the same totals to a screen reader. */
-function LiveLog({ log, label }: { log: RunProgress[]; label: string }) {
+function LiveLog({ log, label }: { log: ImportState['progress']['log']; label: string }) {
   if (log.length === 0) return null;
   return (
     <div
@@ -284,26 +214,24 @@ function LiveLog({ log, label }: { log: RunProgress[]; label: string }) {
     >
       <span className="sr-only">{label}</span>
       <ul className="flex flex-col gap-0.5 font-mono text-xs">
-        {log.map((event, i) =>
-          event.type === 'item' ? (
-            <li key={`${event.externalId}-${i}`} className="flex items-center gap-2">
-              <span
-                className={cn(
-                  event.error
-                    ? 'text-(--el-danger)'
-                    : event.plan === 'create'
-                      ? 'text-(--el-success)'
-                      : event.plan === 'update'
-                        ? 'text-(--el-info)'
-                        : 'text-(--el-text-muted)',
-                )}
-              >
-                {event.error ? 'Failed' : event.plan}
-              </span>
-              <span className="text-(--el-text-muted)">{event.externalId}</span>
-            </li>
-          ) : null,
-        )}
+        {log.map((entry, i) => (
+          <li key={`${entry.externalId}-${i}`} className="flex items-center gap-2">
+            <span
+              className={cn(
+                entry.failed
+                  ? 'text-(--el-danger)'
+                  : entry.plan === 'create'
+                    ? 'text-(--el-success)'
+                    : entry.plan === 'update'
+                      ? 'text-(--el-info)'
+                      : 'text-(--el-text-muted)',
+              )}
+            >
+              {entry.failed ? 'Failed' : entry.plan}
+            </span>
+            <span className="text-(--el-text-muted)">{entry.externalId}</span>
+          </li>
+        ))}
       </ul>
     </div>
   );

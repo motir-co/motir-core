@@ -10648,6 +10648,11 @@
       "failedBody": "{reason}",
       "retry": "再試行",
       "startImport": "インポートを開始",
+      "stopping": "停止しています…",
+      "stoppedTitle": "インポートを停止しました",
+      "stoppedBody": "Motir は {total} 件中 {done} 件の項目を処理しました。インポート済みの項目は {project} に残り、残りをインポートしても重複は作成されません。",
+      "importRest": "残りをインポート",
+      "newImport": "新しいインポートを開始",
       "incompleteTitle": "{count, plural, other {# 件の項目}}が不完全な状態で届きました",
       "incompleteHint": "インポート元がすべての内容を渡せませんでした。これらの項目をインポート元と見比べ、足りない内容を Motir で追加してください。",
       "logLabel": "インポートの進捗"

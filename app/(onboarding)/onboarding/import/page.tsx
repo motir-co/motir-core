@@ -113,6 +113,8 @@ export default async function OnboardingImportPage({
             statuses={data.statuses}
             connected={data.connected}
             existingImportId={data.existingImport?.id ?? null}
+            // Back from connecting a source, the person is starting another import.
+            runningImportId={justConnected ? null : (data.runningImport?.id ?? null)}
             justConnected={justConnected}
           />
         </div>

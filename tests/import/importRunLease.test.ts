@@ -21,6 +21,12 @@ function importRow(status: Import['status'], renewedMsAgo: number): Import {
     updatedCount: 0,
     skippedCount: 0,
     failedCount: 0,
+    plannedCount: null,
+    runId: 'run-1',
+    runOwner: 'pass-1',
+    runConnection: null,
+    runProgress: null,
+    stopRequestedAt: new Date(),
     createdById: null,
     createdAt: updatedAt,
     updatedAt,
@@ -37,5 +43,12 @@ describe('the status an import reports', () => {
     const row = importRow(c.status, c.renewedMsAgo);
     expect(toImportDto(row).status).toBe(c.reported);
     expect(toMigrateLatestImportDto(row).status).toBe(c.reported);
+  });
+
+  it('gives a dead run a reason, and no longer calls it stopping', () => {
+    const live = toImportDto(importRow('running', 0));
+    expect(live).toMatchObject({ stopRequested: true, progress: { errorCode: null } });
+    const dead = toImportDto(importRow('running', IMPORT_RUN_LEASE_MS + 5_000));
+    expect(dead).toMatchObject({ stopRequested: false, progress: { errorCode: 'UNKNOWN' } });
   });
 });

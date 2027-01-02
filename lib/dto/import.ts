@@ -6,7 +6,7 @@
 
 import type { ImportSource, ImportStatus } from '@/generated/prisma/client';
 import type { CsvColumnMap } from '@/lib/import/connectors/csvConnector';
-import type { ImportMapping } from '@/lib/import/engine/types';
+import type { ImportMapping, ImportPlan } from '@/lib/import/engine/types';
 import type { SourceFieldVocabulary } from '@/lib/import/connectors/types';
 
 /**
@@ -37,8 +37,26 @@ export interface ImportDto {
     skipped: number;
     failed: number;
   };
+  /** How many issues the last preview planned, or null before one ran. */
+  plannedCount: number | null;
+  /** A person asked the running import to stop, and it has not ended yet. */
+  stopRequested: boolean;
+  progress: ImportRunProgressRecord;
   createdAt: string;
   updatedAt: string;
+}
+
+/** What the run screen shows beside the counts. Stored as JSON on the import and
+ *  written by the run's job, so a screen opened later sees the same. */
+export interface ImportRunProgressRecord {
+  /** The last issues the run dealt with, oldest first. */
+  log: { externalId: string; plan: ImportPlan; failed: boolean }[];
+  /** Issues that arrived without everything the source holds, and why. Written
+   *  when the run ends. */
+  incomplete: { externalId: string; message: string }[];
+  /** Why the run did not get through the whole source: a typed error's code, or
+   *  `UNKNOWN`. Null when it did, also where every issue failed. */
+  errorCode: string | null;
 }
 
 /**

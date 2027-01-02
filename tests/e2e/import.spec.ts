@@ -2,7 +2,7 @@
 // end over the real stack (Next routes + Postgres). A signed-in user drives the
 // whole wizard — connect → map → dry-run preview → run → progress — over the
 // CREDENTIAL-FREE CSV source, which exercises the REAL engine (mapping → persist
-// → idempotency → NDJSON run) and writes real work items. It proves three
+// → idempotency → the background run) and writes real work items. It proves three
 // promises from a user's seat: work items appear correctly mapped, a re-run
 // UPDATEs instead of duplicating, and the dry-run gate writes nothing until
 // Confirm.
@@ -104,15 +104,15 @@ async function mapToPreview(page: Page, opts: { resolveQa: boolean }): Promise<v
   await expect(page.getByText('Nothing has been written to Motir yet.')).toBeVisible();
 }
 
-/** Confirm the dry-run and wait for the run to COMMIT: the /run POST returns 200
- *  (armed before the click — the RunStep fires it on mount) and the terminal
- *  heading + the aria-live counts region land. */
+/** Confirm the dry-run and wait for the run to END: the /run POST starts it with a
+ *  202 (armed before the click — the RunStep fires it on mount), the job worker
+ *  runs it, and the terminal heading + the aria-live counts region land. */
 async function confirmAndRun(page: Page, expectedCount: number, project: string): Promise<void> {
-  const runDone = page.waitForResponse(
+  const runStarted = page.waitForResponse(
     (r) => /\/api\/import\/[^/]+\/run$/.test(r.url()) && r.request().method() === 'POST',
   );
   await page.getByRole('button', { name: /^Confirm & import/ }).click();
-  expect((await runDone).status()).toBe(200);
+  expect((await runStarted).status()).toBe(202);
   await expect(
     page.getByRole('heading', {
       name: new RegExp(`Imported ${expectedCount} issues? into ${project}`),

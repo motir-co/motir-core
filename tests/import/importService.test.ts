@@ -268,7 +268,7 @@ describe('importService', () => {
     );
   });
 
-  it('run wires the connector into the persist engine — CSV rows become work items end-to-end', async () => {
+  it('a run wires the connector into the persist engine — CSV rows become work items end-to-end', async () => {
     const fx = await makeWorkItemFixture();
     const draft = await importService.createDraft(
       { projectId: fx.projectId, source: 'csv' },
@@ -276,14 +276,14 @@ describe('importService', () => {
     );
     const conn = csvConnection('ACME-1,First,Task,Open,,,,,', 'ACME-2,Second,Bug,Done,,,,,');
 
-    const gen = await importService.run(
-      draft.id,
-      { mapping: CSV_MAPPING, connection: conn },
-      fx.ctx,
-    );
-    let summary: { created: number } | null = null;
-    for await (const p of gen) if (p.type === 'summary') summary = p.counts;
-    expect(summary?.created).toBe(2);
+    await importService.startRun(draft.id, { mapping: CSV_MAPPING, connection: conn }, fx.ctx);
+    const { runId } = await adminDb.import.findUniqueOrThrow({ where: { id: draft.id } });
+    await importService.executeRun({
+      workspaceId: fx.workspaceId,
+      importId: draft.id,
+      runId: runId!,
+      userId: fx.ownerId,
+    });
 
     const items = await adminDb.workItem.findMany({ where: { projectId: fx.projectId } });
     expect(items).toHaveLength(2);
@@ -299,7 +299,7 @@ describe('importService', () => {
       fx.ctx,
     );
     await expect(
-      importService.run(
+      importService.startRun(
         draft.id,
         { connection: csvConnection('ACME-1,First,Task,Open,,,,,') },
         fx.ctx,
@@ -901,7 +901,7 @@ describe('importService — the import:run gate', () => {
     };
   }
 
-  it('refuses a project MEMBER every one of the five — the revocation, stated', async () => {
+  it('refuses a project MEMBER every one of them — the revocation, stated', async () => {
     const a = await makeActors();
     // create is refused outright…
     await expect(
@@ -924,8 +924,14 @@ describe('importService — the import:run gate', () => {
       importService.preview(draft.id, { connection, mapping: CSV_MAPPING }, a.memberCtx),
     ).rejects.toBeInstanceOf(PermissionDeniedError);
     await expect(
-      importService.run(draft.id, { connection, mapping: CSV_MAPPING }, a.memberCtx),
+      importService.startRun(draft.id, { connection, mapping: CSV_MAPPING }, a.memberCtx),
     ).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(importService.stopRun(draft.id, a.memberCtx)).rejects.toBeInstanceOf(
+      PermissionDeniedError,
+    );
+    await expect(importService.getRunningImport(a.projectId, a.memberCtx)).rejects.toBeInstanceOf(
+      PermissionDeniedError,
+    );
   });
 
   it('admits a project ADMIN through the whole wizard', async () => {

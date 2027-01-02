@@ -25,6 +25,11 @@ export interface UpsertImportedIssueInput {
   /** Hash of the source issue's mapped fields at this import — lets a later run
    *  detect a source-side change (re-sync) vs an unchanged issue (skip). */
   sourceHash?: string | null;
+  /** The run writing it (`Import.runId`), and what the run did with the issue. */
+  runId?: string | null;
+  runPlan?: 'create' | 'update' | null;
+  /** It has a parent or links still to be wired. */
+  edgesPending?: boolean;
 }
 
 export const importedIssueRepository = {
@@ -79,7 +84,15 @@ export const importedIssueRepository = {
     input: UpsertImportedIssueInput,
     tx: Prisma.TransactionClient,
   ): Promise<ImportedIssue> {
-    const { projectId, source, externalId, workspaceId, workItemId, importId, sourceHash } = input;
+    const { projectId, source, externalId, workspaceId } = input;
+    const written = {
+      workItemId: input.workItemId,
+      importId: input.importId ?? null,
+      sourceHash: input.sourceHash ?? null,
+      runId: input.runId ?? null,
+      runPlan: input.runPlan ?? null,
+      edgesPending: input.edgesPending ?? false,
+    };
     return tx.importedIssue.upsert({
       where: { projectId_source_externalId: { projectId, source, externalId } },
       create: {
@@ -87,15 +100,22 @@ export const importedIssueRepository = {
         projectId,
         source,
         externalId,
-        workItemId,
-        importId: importId ?? null,
-        sourceHash: sourceHash ?? null,
+        ...written,
       },
-      update: {
-        workItemId,
-        importId: importId ?? null,
-        sourceHash: sourceHash ?? null,
-      },
+      update: written,
+    });
+  },
+
+  /** The issue's parent and links are wired. A write, so `tx` is required. */
+  async markEdgesWired(
+    projectId: string,
+    source: ImportSource,
+    externalId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    await tx.importedIssue.updateMany({
+      where: { projectId, source, externalId },
+      data: { edgesPending: false },
     });
   },
 };

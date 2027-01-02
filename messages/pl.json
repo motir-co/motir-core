@@ -10651,6 +10651,11 @@
       "failedBody": "{reason}",
       "retry": "Ponów",
       "startImport": "Rozpocznij import",
+      "stopping": "Zatrzymywanie…",
+      "stoppedTitle": "Import zatrzymany",
+      "stoppedBody": "Motir przetworzył elementy: {done} z {total}. To, co zostało zaimportowane, pozostaje w projekcie {project}, a import reszty nie tworzy duplikatów.",
+      "importRest": "Importuj resztę",
+      "newImport": "Rozpocznij nowy import",
       "incompleteTitle": "{count, plural, one {# element dotarł niekompletny} few {# elementy dotarły niekompletne} many {# elementów dotarło niekompletnych} other {# elementu dotarło niekompletne}}",
       "incompleteHint": "Źródło nie mogło przekazać wszystkiego. Porównaj te elementy ze źródłem i dodaj w Motir to, czego brakuje.",
       "logLabel": "Postęp importu"

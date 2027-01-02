@@ -80,22 +80,30 @@ export interface PreviewResult {
   unread: IssueReason[];
 }
 
-export type RunProgress =
-  | {
-      type: 'item';
-      externalId: string;
-      plan: ImportPlan;
-      workItemKey: string | null;
-      warnings: string[];
-      /** What the source could not give of an issue that did arrive. */
-      notes?: string[];
-      error?: string;
-    }
-  | {
-      type: 'summary';
-      counts: { created: number; updated: number; skipped: number; failed: number };
-      status: string;
-    };
+/** Mirror of the server `ImportDto`: what the run step reads of an import. */
+export interface ImportState {
+  id: string;
+  status:
+    | 'draft'
+    | 'previewed'
+    | 'running'
+    | 'succeeded'
+    | 'partially_failed'
+    | 'failed'
+    | 'stopped';
+  counts: { created: number; updated: number; skipped: number; failed: number };
+  /** How many issues the preview planned. */
+  plannedCount: number | null;
+  stopRequested: boolean;
+  progress: {
+    /** The last issues the run dealt with, oldest first. */
+    log: { externalId: string; plan: ImportPlan; failed: boolean }[];
+    /** Issues that arrived without everything the source holds. */
+    incomplete: { externalId: string; message: string }[];
+    /** Why the run did not get through the whole source, or null when it did. */
+    errorCode: string | null;
+  };
+}
 
 /** A typed error the wizard can render — carries the server error `code` (e.g.
  *  `IMPORT_SOURCE_NOT_CONNECTED`) so the UI branches without string-matching. */
@@ -185,61 +193,32 @@ export async function preview(
   };
 }
 
-/**
- * POST /api/import/:id/run — execute the import, streaming NDJSON progress. Each
- * newline-delimited line is one `RunProgress` event; `onProgress` fires per
- * event as it arrives (the aria-live counts advance from it). A pre-run 4xx is a
- * real status code (the generator is primed before the 200 stream opens), thrown
- * here as an `ImportApiError` BEFORE any streaming begins. A run that finished
- * always ends its stream with a `summary`; a stream that ends without one is a run
- * that failed part way, thrown as `IMPORT_RUN_INCOMPLETE`.
- */
-export async function runImport(
+/** POST /api/import/:id/run — start the import. It runs in the background from
+ *  then on, whatever this page does; `getImport` says how far it is. */
+export async function startImport(
   importId: string,
   mapping: Mapping,
   connection: ConnectionConfig,
-  onProgress: (event: RunProgress) => void,
-  signal?: AbortSignal,
-): Promise<void> {
+): Promise<ImportState> {
   const res = await fetch(`/api/import/${importId}/run`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ mapping, connection }),
-    signal,
   });
   if (!res.ok) await readError(res);
-  const incomplete = new ImportApiError('IMPORT_RUN_INCOMPLETE', res.status);
-  if (!res.body) throw incomplete;
-
-  let finished = false;
-  const deliver = (event: RunProgress) => {
-    if (event.type === 'summary') finished = true;
-    onProgress(event);
-  };
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    let nl = buffer.indexOf('\n');
-    while (nl !== -1) {
-      const line = buffer.slice(0, nl).trim();
-      buffer = buffer.slice(nl + 1);
-      if (line) emit(line, deliver);
-      nl = buffer.indexOf('\n');
-    }
-  }
-  const tail = buffer.trim();
-  if (tail) emit(tail, deliver);
-  if (!finished) throw incomplete;
+  return (await res.json()) as ImportState;
 }
 
-function emit(line: string, onProgress: (event: RunProgress) => void): void {
-  try {
-    onProgress(JSON.parse(line) as RunProgress);
-  } catch {
-    /* ignore a malformed line rather than aborting the whole stream */
-  }
+/** GET /api/import/:id — the import as it stands now. */
+export async function getImport(importId: string): Promise<ImportState> {
+  const res = await fetch(`/api/import/${importId}`, { cache: 'no-store' });
+  if (!res.ok) await readError(res);
+  return (await res.json()) as ImportState;
+}
+
+/** POST /api/import/:id/stop — end the running import before its next issue. */
+export async function stopImport(importId: string): Promise<ImportState> {
+  const res = await fetch(`/api/import/${importId}/stop`, { method: 'POST' });
+  if (!res.ok) await readError(res);
+  return (await res.json()) as ImportState;
 }

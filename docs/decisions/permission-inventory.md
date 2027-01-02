@@ -115,8 +115,8 @@ carries a decided policy, and no row says `new`.
 >   `[user, source, workspace]`). The 3LO round trip binds the actor's stored provider credential to
 >   a workspace; the actor's project is not a fact that exists at that point in the flow. They are
 >   `workspace-scoped` / R3, exactly as the GitHub and GitLab legs above. **`import:run` is not
->   weakened** — the five project-scoped importer operations it governs (`/api/import`,
->   `/api/import/[id]`, `discover`, `preview`, `run`) keep it, and attaching an imported project's
+>   weakened** — the project-scoped importer operations it governs (`/api/import`,
+>   `/api/import/[id]`, `discover`, `preview`, `run`, `stop`) keep it, and attaching an imported project's
 >   work is not what an OAuth leg does.
 > - **The two `/api/idea-draft` operations** were mapped to `ai:plan`. Both run BEFORE the visitor
 >   has an account: the POST is the public cross-origin receiver (`no-gate` / R48), the claim leg
@@ -711,7 +711,8 @@ MOTIR-2277 grows the catalog and MOTIR-2256 wires the enforcement.
 | `/api/import/[id]`                  | GET   | `importService.getImport` → `assertPermission`                                                                         | `import:run` | existing         | R39 |
 | `/api/import/[id]/discover`         | POST  | `importService.discoverFields` → `assertPermission`                                                                    | `import:run` | existing         | R39 |
 | `/api/import/[id]/preview`          | POST  | `importService.preview` → `assertPermission`                                                                           | `import:run` | existing         | R39 |
-| `/api/import/[id]/run`              | POST  | `importService.run` → `assertPermission`                                                                               | `import:run` | existing         | R39 |
+| `/api/import/[id]/run`              | POST  | `importService.startRun` → `assertPermission`                                                                          | `import:run` | existing         | R39 |
+| `/api/import/[id]/stop`             | POST  | `importService.stopRun` → `assertPermission`                                                                           | `import:run` | existing         | R39 |
 | `/api/import/jira/oauth/callback`   | GET   | workspace only — `resolveWorkspaceContext(req)`; binds the provider credential to a WORKSPACE, no project              | —            | workspace-scoped | R3  |
 | `/api/import/jira/oauth/start`      | GET   | workspace only — `resolveWorkspaceContext(req)`; no project resolved                                                   | —            | workspace-scoped | R3  |
 | `/api/import/linear/oauth/callback` | GET   | workspace only — `getWorkspaceContext()`; no project resolved                                                          | —            | workspace-scoped | R3  |

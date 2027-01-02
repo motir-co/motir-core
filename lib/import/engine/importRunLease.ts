@@ -8,6 +8,10 @@
 
 import type { Import } from '@/generated/prisma/client';
 
+/** How often a run that is getting through issues writes its progress, which the
+ *  run screen polls. */
+export const IMPORT_RUN_PROGRESS_MS = 1_000;
+
 /** How often a live run renews its row. */
 export const IMPORT_RUN_HEARTBEAT_MS = 30_000;
 

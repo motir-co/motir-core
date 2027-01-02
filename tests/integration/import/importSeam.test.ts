@@ -4,10 +4,7 @@ import { workspacesService } from '@/lib/services/workspacesService';
 import { importRepository } from '@/lib/repositories/importRepository';
 import { importedIssueRepository } from '@/lib/repositories/importedIssueRepository';
 import { importEngineService } from '@/lib/import/engine/importEngineService';
-import {
-  importPersistService,
-  type ImportRunProgress,
-} from '@/lib/import/engine/importPersistService';
+import type { ImportRunProgress } from '@/lib/import/engine/importPersistService';
 import { CsvConnector } from '@/lib/import/connectors/csvConnector';
 import type { ImportMapping, ImportResolveContext } from '@/lib/import/engine/types';
 import type {
@@ -20,6 +17,7 @@ import { truncateAuthTables } from '../../helpers/db';
 import { makeWorkItemFixture, createTestUser } from '../../fixtures';
 import type { WorkItemFixture } from '../../fixtures/workItemFixtures';
 import { withWorkspaceServiceContext } from '@/lib/workspaces/context';
+import { claimAndRunImport } from '../../helpers/importRun';
 
 // ── Story-816 (issue importer) INTEGRATION SEAM (MOTIR-944 · 7.16.8) ─────────
 //
@@ -146,7 +144,7 @@ async function runOnce(
   source: IssueSourceConnector['source'] = 'jira',
 ): Promise<ImportRunProgress[]> {
   return drain(
-    importPersistService.runImport({
+    claimAndRunImport({
       importId,
       connector: fakeConnector(source, issues),
       mapping,
@@ -214,7 +212,7 @@ describe('MOTIR-944 seam · mapping correctness (end-to-end through persist)', (
     expect(preview!.payload.closedAt).toBe('2023-01-03T00:00:00.000Z');
 
     const events = await drain(
-      importPersistService.runImport({
+      claimAndRunImport({
         importId,
         connector: fakeConnector('jira', [issue]),
         mapping: MAPPING,
@@ -381,7 +379,7 @@ describe('MOTIR-944 seam · mapping correctness (end-to-end through persist)', (
     });
 
     const events = await drain(
-      importPersistService.runImport({
+      claimAndRunImport({
         importId,
         connector: csv,
         mapping: MAPPING,
@@ -519,7 +517,7 @@ describe('MOTIR-944 seam · idempotency (re-run creates no duplicates)', () => {
 
     const results = await Promise.allSettled([
       drain(
-        importPersistService.runImport({
+        claimAndRunImport({
           importId: impA,
           connector: fakeConnector('jira', issue),
           mapping: MAPPING,
@@ -527,7 +525,7 @@ describe('MOTIR-944 seam · idempotency (re-run creates no duplicates)', () => {
         }),
       ),
       drain(
-        importPersistService.runImport({
+        claimAndRunImport({
           importId: impB,
           connector: fakeConnector('jira', issue),
           mapping: MAPPING,

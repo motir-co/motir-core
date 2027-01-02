@@ -10648,6 +10648,11 @@
       "failedBody": "{reason}",
       "retry": "Retry",
       "startImport": "Start import",
+      "stopping": "Stopping…",
+      "stoppedTitle": "Import stopped",
+      "stoppedBody": "Motir got through {done} of {total} issues. What it imported stays in {project}, and importing the rest creates no duplicates.",
+      "importRest": "Import the rest",
+      "newImport": "Start a new import",
       "incompleteTitle": "{count, plural, one {# issue} other {# issues}} arrived incomplete",
       "incompleteHint": "The source could not give everything. Compare these issues with the source and add what is missing in Motir.",
       "logLabel": "Import progress"

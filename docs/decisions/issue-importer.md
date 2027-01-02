@@ -157,6 +157,8 @@ owned by the **`Import` model + external-id map (MOTIR-939)**. A re-run resolves
 
 **We adopt the EXPLICIT mapping-table shape, not a per-project custom field.** Verified precedent: Jira's CSV / external-system import records the source id in an **"External issue ID"** field and **skips rows whose external id already exists** (Atlassian: _"Issues with an Issue ID that duplicates an existing External Issue ID value won't be imported"_). We adopt the _idempotency behaviour_ but the _explicit table_ over Jira's custom-field mechanism, because Atlassian documents that its custom-field-based check is **inconsistent across projects in Cloud** (it reliably fires only in the project where the field was first auto-created) — an owned join table has no such gap and keeps the source id out of user-visible custom fields.
 
+**The run is a background job (MOTIR-13898).** `POST /api/import/:id/run` claims the import and queues `import/run.requested` in one transaction, then answers; the screen polls `GET /api/import/:id`, and `POST /api/import/:id/stop` ends the run before its next issue (status `stopped`). The run does not depend on the page that started it. A deploy makes the job start over on the same run: an issue that run already brought in is counted as it was and not written again, and a parent or link not wired yet (`ImportedIssue.edgesPending`) is wired by the next pass or the next run.
+
 **Update policy on re-run (field ownership):**
 
 | Class                                        | On re-run                        | Fields                                                                                                                             |

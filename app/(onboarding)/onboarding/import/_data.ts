@@ -42,6 +42,8 @@ export interface ImportWizardData {
   statuses: StatusOption[];
   connected: Record<LiveSource, SourceConnection>;
   existingImport: ImportDto | null;
+  /** The import of this project that is running now, which the page follows. */
+  runningImport: ImportDto | null;
 }
 
 /** The project-picker fallback payload (no project resolved yet). */
@@ -83,7 +85,7 @@ export async function loadImportWizard(opts: {
     };
   }
 
-  const [statuses, jira, linear, github, plane, existingImport] = await Promise.all([
+  const [statuses, jira, linear, github, plane, existingImport, runningImport] = await Promise.all([
     workflowsService.listStatusesByProject(active.id, ctx.workspaceId),
     identity(ctx.userId, ctx.workspaceId, 'jira'),
     identity(ctx.userId, ctx.workspaceId, 'linear'),
@@ -92,6 +94,8 @@ export async function loadImportWizard(opts: {
     opts.importId
       ? importService.getImport(opts.importId, ctx).catch(() => null)
       : Promise.resolve(null),
+    // Null for a member who may not run imports.
+    importService.getRunningImport(active.id, ctx).catch(() => null),
   ]);
 
   return {
@@ -103,6 +107,7 @@ export async function loadImportWizard(opts: {
       statuses: statuses.map((s) => ({ key: s.key, label: s.label, category: s.category })),
       connected: { jira, linear, github, plane },
       existingImport,
+      runningImport,
     },
   };
 }
