@@ -416,3 +416,240 @@ These keys are new. A dotted name is a nested key, and a value in braces is fill
 ### What it leaves
 
 Which cards are added, skipped, moved or refused is settled before this design and only drawn here. It does not draw the page of one release, the delete question for a release with cards, the line that says a finished card is in a release that has not gone out, or a Release column and filter on the items list.
+
+## Reading and deleting a release — `releases--read-and-delete.mock.html`
+
+**A delta.** What a person reads once cards are in a release, and deleting a release that has some. It amends:
+
+| amended                                                                                           | what changes                                                                                                                   |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| § _The Releases page_, `design/releases/releases.mock.html` (P2, P9, P10)                         | A release opens its page. The delete question asks about cards when there are some. With none it is unchanged, word for word.  |
+| § _Putting cards into a release_, `design/releases/releases--add-cards.mock.html` (panels 1 to 3) | The Release field gets a line under its value on a done card. The picker is used in the delete question, without _No release_. |
+| `design/work-items/list.mock.html`                                                                | A Release column in the list view and the tree view, and how the row makes room for it.                                        |
+| `design/work-items/filter-builder.mock.html`                                                      | Release, one more field of the builder.                                                                                        |
+| `design/work-items/quick-view.mock.html`                                                          | The same line, in the same field.                                                                                              |
+| `design/work-items/activity-history.mock.html`                                                    | Two more sentences for the row History already has.                                                                            |
+
+Everything else about those surfaces stays as they draw it. The mock is rendered from the shipped components at the product's own axes: style `warm-editorial`, palette `motir`, type `motir`.
+
+### The elements
+
+| element                            | where                                                              | who sees it                         |
+| ---------------------------------- | ------------------------------------------------------------------ | ----------------------------------- |
+| **the way in**                     | the version of each release in the Releases list                   | everyone who can browse the project |
+| **the release page**               | `/releases/[releaseId]`                                            | the same people, alike for all      |
+| **the progress**                   | on the release page                                                | the same people                     |
+| **the card list**                  | on the release page                                                | the same people                     |
+| **the not-yet-released line**      | the card's page, its quick view, and a card on the release page    | everyone who can read the card      |
+| **the Release column**             | the items list, list view and tree view, between Points and Status | everyone who can browse the project |
+| **the Release filter**             | the filter builder                                                 | everyone who can browse the project |
+| **the delete question with cards** | over the Releases list                                             | a project admin                     |
+| **the History entries**            | a card's History, and the view that mixes it with comments         | everyone who can read the card      |
+
+### The panels
+
+| panel  | state                                                                                                                                                                                                                                                                                         |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1**  | The way in: the Releases list for a project admin and for a member, with planned, past and released releases. Each list has a version at rest, hovered and focused                                                                                                                            |
+| **2**  | The release page: planned, planned with its date passed, and released. The first also has a long title, a status the project named itself, parents beside their children, and a card hovered and one focused. Then the facts of a release with no description, and of one with a long version |
+| **3**  | The progress: none done, some, all, no card with points, and only some with points                                                                                                                                                                                                            |
+| **4**  | The card list beyond one page: the first, a middle and the last page, the next page arriving, and the next page failed                                                                                                                                                                        |
+| **5**  | The page's other states: arriving, no cards in an open, a past and a released release, a failed read, no access and not found                                                                                                                                                                 |
+| **6**  | The not-yet-released line in its three places: an open release, one whose date has passed, a long version, and a released one, where the line is gone. The field is drawn with its control and read only                                                                                      |
+| **7**  | The Release column with the tick boxes, ticked and not: the list view and the tree view at the narrowest width that shows every column, and the list view from 1384px. A card in a release, in none, and in one with a long version, and a folder                                             |
+| **8**  | The Release filter: one release, choosing several, its four conditions, none of the chosen ones, no release, some release, a project with no release, and a saved filter whose release was deleted                                                                                            |
+| **9**  | The delete question: with no cards, counting, a count that failed, many cards, one card, the picker open, a release chosen, taking the cards out, the picker reading and failed, no other open release, and a card that was added meanwhile                                                   |
+| **10** | After Delete: deleting, a delete that failed, the chosen release no longer open with and without another one, the chosen release deleted with and without another one, and this release gone out                                                                                              |
+| **11** | The History entries: set, changed and cleared among other entries, set and changed together with a parent, the same with a parent the reader may not see, a new card in its parent's release with and without a parent the reader may see, and a long version                                 |
+
+Panels 1 to 11 are in light at desktop width. **Panel 12 draws every one of them again in dark, and panel 13 at phone width (390px).** A state the surrounding surface already draws is not drawn again: the items list arriving or failing to load (the Release column has no value of its own there), and History arriving, empty or failing.
+
+### What is reused, and what is new
+
+| element                        | shipped parts it uses                                                                              | what is new, and why                                                                                        |
+| ------------------------------ | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| the way in                     | `ReleaseList`                                                                                      | The version is a link                                                                                       |
+| the release page               | the archived items' back link, `Pill`, `PageSkeleton`, `EmptyState`, `ErrorState`, `NoAccessState` | Nothing                                                                                                     |
+| the progress                   | the card surface; the bar of the project's credit block                                            | **Two bars side by side.** No shipped part shows a count and a sum against their totals                     |
+| the card list                  | `StatusPill`, `IssueTypeIcon`, `IssueListPager`; rows as in the sprint report                      | **The status group.** The sprint report has two fixed lists and no pages, and the items list does not group |
+| the not-yet-released line      | lucide `Clock`                                                                                     | **The line**, one component for its three places. A `Pill` would read as a second status                    |
+| the Release column             | `IssueListTable`, `IssueTreeTable`, `IssueTreeStaticTable`                                         | A heading that is visible and can't be sorted by                                                            |
+| the Release filter             | `FilterConditionBuilder`, `MultiSelectPicker`                                                      | Nothing                                                                                                     |
+| the delete question with cards | `Modal`, `Button`, the release picker, the two choices of the component delete                     | Nothing                                                                                                     |
+| the History entries            | `ActivityEntryRow`                                                                                 | Two sentences                                                                                               |
+
+### How each behaves
+
+**The way in**
+
+- **The version is the link, and nothing else in the row opens the release.** It has the link colour at rest, and an underline under the pointer. Edit and Delete are buttons at the other end of the row and never open the page. A released release opens too.
+- On the release page the left nav keeps **Releases** marked. **Back to releases** is the first thing on the page.
+
+**The release page**
+
+- From top to bottom: the version with its stage, the release date, the description, the progress and the card list. It uses the whole width, as the Releases page does.
+- **The stage is a word.** _Planned_, _Date passed_ or _Released_. Date passed also has a sentence under the date that says the release has not gone out, so it can't be taken for a released one.
+- The description is shown whole, with its line breaks. With none, it reads _No description yet._
+- **The page has no control that changes anything.** Editing and deleting a release stay on the list, and a card's release is set on the card or from a selection.
+
+**The progress**
+
+- It covers the whole release, whichever page of cards is open. Each bar has its words above it, _3 of 9 done_, and the bar only repeats them.
+- **With no points on any card there is no bar for points**, only a sentence. A bar would read as nothing done, and a full one as finished.
+- When some cards have no points, a line under the bar says how many are not in that number.
+
+**The card list**
+
+- A group for each status that has cards, in the order of the project's workflow, under the status's own chip. **The number is that status's cards in the whole release**, on every page.
+- A group that runs on to the next page is headed again there, with the same number and _Continued from the page before_.
+- A row is one link to the card: glyph, key, title, and its points at the end. A card with no points shows none. A parent stands in the list like any other card, and nothing is indented. Titles wrap and are never cut.
+- The pager is the items list's, and it appears when there is more than one page. While a page arrives, its rows are a frame, and the pager already shows the page that was asked for. A page that failed says so in the place of the rows, with **Try again**. The progress and the release's facts stay in both cases.
+
+**The page's other states**
+
+- **Arriving:** the way back is real, and the rest is a frame. It starts only once the release is known to exist.
+- **No cards:** the release's facts stay, and the progress is not drawn, because there is nothing to count. An open release says how cards get into it. Any other says only that there are none.
+- **A failed read** shows no facts, no number and no card. Try again reads all of it.
+- **No access** and **not found** are the product's own, without the way back and without a word about the release.
+
+**The not-yet-released line**
+
+- _In release 2.4.0, not yet released_, small, with a clock in front. It is the last thing in the Release field, and the last thing in a row on the release page. It wraps and is never cut.
+- It shows on a card whose status is in the done category while its release is not released, also when the release's date has passed.
+- **It says nothing about the status and does not change it.** When the release is released the line is gone, and nothing takes its place.
+
+**The Release column**
+
+- The version of the card's own release, or the list's empty value. A long version is cut with an ellipsis, and the whole version is its tooltip. A folder has nothing there. It can't be edited in place.
+- **Its heading is plain text**, in the same letters as the others, with no button, no hover and no arrow.
+- **What gives way.** The list shows all its columns from 1200px today, and the title is at its floor of 10rem there. The tick box and this column need 138px more. They come from four places, and the title keeps its floor:
+
+  | part                | today | below 1384px | from 1384px |
+  | ------------------- | ----- | ------------ | ----------- |
+  | gap between columns | 16px  | 12px         | 12px        |
+  | space at the end    | 28px  | 16px         | 16px        |
+  | Priority            | 120px | 104px        | 120px       |
+  | Reporter            | 150px | 88px         | 150px       |
+  | Release             |       | 78px         | 104px       |
+
+  The widths are those of the list itself, not of the window. **Below 1384px the reporter is the avatar alone**, with the name as its tooltip and its accessible name. Reporter is the column read least while scanning a list, and the full name is one click away in the quick view.
+
+- On a project that is not live there is no column, and the row is as it is today with the tick box.
+
+**The Release filter**
+
+- A field named **Release**, with the release glyph, and the builder's own four conditions: _is any of_, _is none of_, _is empty_ and _is not empty_. _Is none of_ includes the cards in no release, as it does for every other field.
+- The values are the project's releases by version, in the order of the Releases list, released and past ones included. A project with none says _No releases yet_.
+- **A release that was deleted** is the builder's _Unknown value_ chip, with its notice under the row: the value no longer exists, and the condition matches nothing. The chip can be taken out, and the other conditions go on working.
+- Wherever a filter is shown as text, a release reads as its current version.
+
+**The delete question with cards**
+
+- It counts the cards when it opens, and **Delete release** is unavailable until the number is known. With none, it is today's question. A count that failed has **Try again**.
+- It says how many cards there are, that done ones follow the choice and that no card is deleted.
+- **Moving comes first and is selected, with no release chosen.** Delete release is unavailable until one is. The picker leaves out the release being deleted and has no _No release_, because taking the cards out is the other choice. While it reads the releases, and when it can't, taking the cards out can still be chosen.
+- With no other open release, only taking them out is offered, and a line says why.
+- **Cards that came while it was open:** nothing was deleted, and the question now shows the number and the choice.
+- **While it deletes**, nothing in it can be changed and it can't be closed.
+- **A failure** keeps the choice and offers **Try again**, which takes the confirm's place.
+- **A chosen release that is no longer open, or was deleted**, is a refusal: it says that nothing was deleted and names the next open release, or says there is none. The choice is open again and no release is chosen. It has no Try again. With no other open release, taking the cards out is what is left.
+- **This release went out meanwhile:** today's answer, with only **Cancel**.
+
+**The History entries**
+
+- **Set, changed and cleared are the sentence every field has:** _changed the Release_, then the old and the new version. _None_ stands for no release.
+- **Together with a parent**, the sentence names it by its key, as a link. When the reader may not see that parent, or it was deleted, it says _its parent_ and no more.
+- **A new card that started in its parent's release** has one entry for both facts. A new card in no release reads as it does today.
+- **A version is text and never a link.** It is the version at the time of the change, so an entry still reads correctly after the release is renamed or deleted.
+- No entry says who put the card there first, or that a card waits at To Do. The move to To Do is its own status entry.
+
+### Accessibility
+
+- **The release page:** the version is the page's heading. Progress and each status are headings under it, and a status's heading reads its name, its number and, where it applies, that it continues. The cards of a status are a list of links, each named by kind, key, title, the line and the points.
+- **The progress bars** are progress bars named by the words above them, so a screen reader hears the words and the numbers.
+- **The way in** is a link named by the version, inside the row's heading.
+- While a page of cards arrives, _Reading the cards…_ is announced. A failed page and a failed read are alerts. After paging, the focus stays on the pager.
+- **The line** is text beside the value it belongs to. Its clock is hidden from assistive technology.
+- **The column's heading** is a column heading with no sort state. In the tree view its cell is reached as the others are.
+- **The delete question** is an alert dialog with its title and description. The two choices are a radio group named _What happens to the cards_, and the arrow keys move between them. Opening it puts the focus on its first control, as today, and never on the confirm. The focus does not move when the number arrives. _Counting the cards…_ is a status, and every failure and refusal is an alert. Closing returns the focus to the release's Delete button, or to the page when the release has gone.
+- **Nothing is told by colour alone.** The stages, the groups, the progress and the line are all words.
+
+### Phone width
+
+- The Releases list and the release page stack their parts, and the two progress bars are one above the other. Titles, versions and the line wrap, and the page does not scroll sideways.
+- **The items list keeps its table as it is today**, which shows the title first and clips the later columns. The Release column is among those, so a person on a phone reads a card's release in its quick view or on its page.
+- The filter builder scrolls inside its own box, as it does today.
+- In the delete question the buttons wrap when there is no room, and the picker is as wide as its choice.
+
+### Tokens
+
+| element                   | colour                                                                                                                               | shape                                                                               |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| the way in · the way back | `--el-link`, pressed `--el-link-pressed`, `--focus-ring-color`                                                                       | `--radius-control`                                                                  |
+| stage                     | Released `--el-tint-mint` with `--el-text-strong`; Planned and Date passed the neutral `Pill`                                        | the `Pill`'s own                                                                    |
+| facts                     | version, date value, sentence and description `--el-text`; the date's label and _No description yet._ `--el-text-secondary`          | none                                                                                |
+| progress                  | `--el-card`, `--el-border`; bar `--el-success` on `--el-muted`; words `--el-text`, notes `--el-text-secondary`                       | `--radius-card`, `--spacing-card-padding-16`, `--shadow-card`, bar `--radius-badge` |
+| status group              | heading `--el-surface-soft`, number `--el-text`, continued `--el-text-secondary`; rules `--el-border` and `--el-border-soft`         | `--spacing-card-padding`, `--spacing-card-padding-8`                                |
+| card row                  | key `--el-text-identifier`, title `--el-text`, points `--el-text-secondary`, hover `--el-surface`, focus `--focus-ring-color`        | `--spacing-card-padding`, `--spacing-control-y-8`                                   |
+| not-yet-released line     | `--el-text-secondary`, its clock too                                                                                                 | none                                                                                |
+| Release column            | version `--el-text`; heading and the empty value `--el-text-secondary`                                                               | the row's own                                                                       |
+| choice                    | border `--el-border`, selected `--el-accent`; title `--el-text`, note `--el-text-secondary`; dot `--el-border-strong`, `--el-accent` | `--radius-card`, `--spacing-card-padding-12`                                        |
+| refusal and failure       | as § _Putting cards into a release_ has them                                                                                         | the same                                                                            |
+| History entries           | the row's own; the parent's key `--el-link`                                                                                          | the row's own                                                                       |
+
+### Copy (en)
+
+These keys are new. A dotted name is a nested key, and a value in braces is filled in.
+
+| key                              | string                                                                                                                                                                                                                                              | where                          |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| cardRelease.notYetReleased       | `In release {version}, not yet released`                                                                                                                                                                                                            | the line, in all three places  |
+| releases.planned                 | `Planned`                                                                                                                                                                                                                                           | release page, stage            |
+| releases.page.back               | `Back to releases`                                                                                                                                                                                                                                  | release page, top              |
+| releases.page.late               | `The release date has passed, and this release has not gone out.`                                                                                                                                                                                   | release page, under the date   |
+| releases.page.progress           | `Progress`                                                                                                                                                                                                                                          | progress, heading              |
+| releases.page.cards              | `Cards`                                                                                                                                                                                                                                             | progress                       |
+| releases.page.points             | `Points`                                                                                                                                                                                                                                            | progress                       |
+| releases.page.done               | `{done} of {total} done`                                                                                                                                                                                                                            | progress, cards and points     |
+| releases.page.noPoints           | `No card in this release has points.`                                                                                                                                                                                                               | progress                       |
+| releases.page.withoutPoints      | `{count, plural, one {# card has no points and is not in this number.} other {# cards have no points and are not in this number.}}`                                                                                                                 | progress, under the points     |
+| releases.page.cardPoints         | `{count, plural, one {# point} other {# points}}`                                                                                                                                                                                                   | card list, a card’s points     |
+| releases.page.continued          | `Continued from the page before`                                                                                                                                                                                                                    | card list, a group’s heading   |
+| releases.page.reading            | `Reading the cards…`                                                                                                                                                                                                                                | card list, announced           |
+| releases.page.emptyOpen          | `No cards in this release yet`                                                                                                                                                                                                                      | empty state, open release      |
+| releases.page.emptyOpenBody      | `Set this release on a card, or select cards on the items list or in the backlog and choose Set release.`                                                                                                                                           | empty state, open release      |
+| releases.page.empty              | `No cards in this release`                                                                                                                                                                                                                          | empty state, any other release |
+| releases.page.cardsError         | `Couldn’t load these cards`                                                                                                                                                                                                                         | card list, a page that failed  |
+| releases.page.cardsErrorBody     | `This page of cards couldn’t be read.`                                                                                                                                                                                                              | card list, a page that failed  |
+| releases.page.readError          | `Couldn’t load this release`                                                                                                                                                                                                                        | release page, failed read      |
+| releases.page.readErrorBody      | `The release and its cards couldn’t be read.`                                                                                                                                                                                                       | release page, failed read      |
+| releases.delete.counting         | `Counting the cards in this release…`                                                                                                                                                                                                               | delete question                |
+| releases.delete.countFailed      | `Couldn’t count the cards in this release. Nothing was changed.`                                                                                                                                                                                    | delete question                |
+| releases.delete.inUse            | `{count, plural, one {<strong># card</strong> is in this release. It follows your choice, also when it is done. No card is deleted.} other {<strong># cards</strong> are in this release. Done cards follow your choice too. No card is deleted.}}` | delete question                |
+| releases.delete.choice           | `What happens to the cards`                                                                                                                                                                                                                         | delete question                |
+| releases.delete.move             | `{count, plural, one {Move the card to another open release} other {Move all # cards to another open release}}`                                                                                                                                     | delete question                |
+| releases.delete.moveNote         | `Nothing else about a card changes.`                                                                                                                                                                                                                | delete question                |
+| releases.delete.pick             | `Choose a release`                                                                                                                                                                                                                                  | delete question                |
+| releases.delete.takeOut          | `{count, plural, one {Take the card out of any release} other {Take all # cards out of any release}}`                                                                                                                                               | delete question                |
+| releases.delete.takeOutNote      | `{count, plural, one {It stays in the project, with no release.} other {They stay in the project, with no release.}}`                                                                                                                               | delete question                |
+| releases.delete.onlyTakeOut      | `No other release is open, so the cards can’t be moved.`                                                                                                                                                                                            | delete question                |
+| releases.delete.gotCards         | `Nothing was deleted. This release got cards while this question was open.`                                                                                                                                                                         | delete question                |
+| releases.delete.nothingDeleted   | `Nothing was deleted.`                                                                                                                                                                                                                              | delete question                |
+| releases.delete.targetGoneNext   | `The release you chose was deleted. The next open release is {next}, on {date}.`                                                                                                                                                                    | delete question                |
+| releases.delete.targetGone       | `The release you chose was deleted. No other release is open.`                                                                                                                                                                                      | delete question                |
+| activity.releaseWithParent       | `<actor></actor> changed the <field>{fieldName}</field> together with <parent></parent>`                                                                                                                                                            | History                        |
+| activity.releaseWithHiddenParent | `<actor></actor> changed the <field>{fieldName}</field> together with its parent`                                                                                                                                                                   | History                        |
+| activity.createdInRelease        | `<actor></actor> created the work item in the <field>{fieldName}</field> of its parent <parent></parent>`                                                                                                                                           | History                        |
+| activity.createdInReleaseHidden  | `<actor></actor> created the work item in the <field>{fieldName}</field> of its parent`                                                                                                                                                             | History                        |
+
+**Filled in:** `version` and `next` as they are stored, `date` in the reader's own format, `done`, `total` and `count` as numbers, `fieldName` from cardRelease.field, `actor` the person's name, and `parent` the card's key.
+
+**Reused, with no second key:**
+
+- from the Releases page: releases.version, releases.releaseDate, releases.description, releases.noDescription, releases.released, releases.edit, releases.empty.title (the filter with no release to choose), releases.readError.retry, releases.form.cancel, releases.form.retry, releases.refused.released, and releases.delete.action, title, body, confirm and failed;
+- from putting cards into a release: cardRelease.field (the column's heading, the filter's field and History's field name), cardRelease.dayOver (_Date passed_), cardRelease.picker.reading, cardRelease.picker.readFailed, cardRelease.refused.notOpenNext, cardRelease.refused.notOpen, releases.form.work.label (the card list's name), issues.list.select.column, issues.list.select.selected and issues.list.select.notSelected;
+- from the rest of the product: common.pager, projectAccess.noAccessTitle, projectAccess.noAccessDescription, projectAccess.backToProjects, errors.notFound, activity.changedField, activity.created, activity.none, and the builder's own words in issueViews, among them advancedStaleValue and advancedStaleNote.
+
+### What it leaves
+
+What counts as done, which cards are counted and what deleting does to a card are settled before this design and only drawn here. It draws no way to put cards into a release, and nothing on the release page beyond what is above.
