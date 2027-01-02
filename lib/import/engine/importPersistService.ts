@@ -31,7 +31,9 @@
 // A child may be imported before its parent, so parent/link edges resolve in a
 // second pass over a compact in-run index (falling back to the persisted map
 // for a parent imported in a PRIOR run). The kind-parent matrix is honoured —
-// an illegal edge is a surfaced WARNING, never a 500.
+// an illegal edge is a surfaced WARNING, never a 500. An issue with a parent or
+// links gets its source hash in this pass, so a run cut short before it leaves the
+// issue unfinished, and the next run wires it.
 
 import { Prisma } from '@/generated/prisma/client';
 import type { Import, ImportSource } from '@/generated/prisma/client';
@@ -113,6 +115,20 @@ interface PendingEdge {
   desiredKind: IssueType;
   parentExternalId: string | null;
   links: ResolvedWorkItemPayload['links'];
+  /** The finished mapping, recorded once the edges are wired. */
+  mapping: IssueMapping;
+}
+
+/** One issue's `imported_issue` row. A null `sourceHash` says it is not all in yet. */
+interface IssueMapping {
+  workspaceId: string;
+  projectId: string;
+  source: ImportSource;
+  externalId: string;
+  workItemId: string;
+  importId: string;
+  sourceHash: string | null;
+  commentsMissing: boolean;
 }
 
 export interface RunImportParams {
@@ -200,7 +216,8 @@ async function* persistAllIssues(
   const heartbeat = startHeartbeat(importId, ctx.workspaceId, counts);
 
   const resolved = new Map<string, ResolvedRef>();
-  const pending: PendingEdge[] = [];
+  const pending = new Map<string, PendingEdge>();
+  const failed = new Set<string>();
   let processed = 0;
 
   // ── Pass 1 — create/update every issue (no parent edges yet) ──────────
@@ -211,7 +228,7 @@ async function* persistAllIssues(
     const { unread, notes } = splitPageErrors(page);
     for (const issue of page.issues) {
       signal?.throwIfAborted();
-      yield await persistOnePass1(
+      const item = await persistOnePass1(
         issue,
         notes.get(issue.externalId),
         { source, mapping, ctx, svcCtx, importId },
@@ -220,6 +237,8 @@ async function* persistAllIssues(
         pending,
         counts,
       );
+      if (item.error !== undefined) failed.add(issue.externalId);
+      yield item;
       if (++processed % COUNTS_FLUSH_EVERY === 0) await heartbeat.beat();
       else await heartbeat.beatIfDue();
     }
@@ -227,6 +246,7 @@ async function* persistAllIssues(
     // same ones the preview listed as unread.
     for (const e of unread) {
       counts.failed += 1;
+      if (e.externalId) failed.add(e.externalId);
       yield {
         type: 'item',
         externalId: e.externalId ?? '(unknown)',
@@ -242,9 +262,15 @@ async function* persistAllIssues(
   }
 
   // ── Pass 2 — wire parents + relationship links now every item exists ──
-  for (const edge of pending) {
+  for (const edge of pending.values()) {
     signal?.throwIfAborted();
     const warnings = await wireEdges(edge, { source, ctx, svcCtx }, resolved);
+    // An issue whose parent or link target failed in this run stays unfinished: the
+    // retry that brings the other one in has to wire it.
+    const targets = [edge.parentExternalId, ...edge.links.map((l) => l.targetExternalId)];
+    if (!targets.some((id) => id !== null && failed.has(id) && !resolved.has(id))) {
+      await upsertMappingSafely(edge.mapping);
+    }
     await heartbeat.beatIfDue();
     if (warnings.length > 0) {
       yield {
@@ -275,7 +301,7 @@ async function persistOnePass1(
   },
   engineDeps: ImportEngineDeps,
   resolved: Map<string, ResolvedRef>,
-  pending: PendingEdge[],
+  pending: Map<string, PendingEdge>,
   counts: ImportRunCounts,
 ): Promise<Extract<ImportRunProgress, { type: 'item' }>> {
   const { source, mapping, ctx, svcCtx, importId } = env;
@@ -417,9 +443,9 @@ async function persistOnePass1(
         ? [`reporter ${payload.reporterEmail} preserved as the importing user (unmatched)`]
         : [];
 
-    // Complete the idempotency mapping (locked + P2002-converged): the source hash
-    // says this issue is now fully imported.
-    await upsertMappingSafely({
+    // Complete the idempotency mapping (locked + P2002-converged). The source hash
+    // says the issue is fully imported, so one with edges gets it in pass 2.
+    const finished: IssueMapping = {
       workspaceId: ctx.workspaceId,
       projectId: ctx.projectId,
       source,
@@ -433,15 +459,17 @@ async function persistOnePass1(
         plan === 'create'
           ? (issue.commentsUnavailable ?? false)
           : row.commentsMissing && payload.comments.length === 0,
-    });
-
-    if (payload.parentExternalId !== null || payload.links.length > 0) {
-      pending.push({
+    };
+    const hasEdges = payload.parentExternalId !== null || payload.links.length > 0;
+    await upsertMappingSafely(hasEdges ? { ...finished, sourceHash: null } : finished);
+    if (hasEdges) {
+      pending.set(issue.externalId, {
         externalId: issue.externalId,
         workItemId,
         desiredKind,
         parentExternalId: payload.parentExternalId,
         links: payload.links,
+        mapping: finished,
       });
     }
 
@@ -562,16 +590,7 @@ async function resolveRef(
  *  lock, converging a concurrent first-insert race on the `@@unique` via a
  *  single P2002-retry (the row then exists → the upsert takes its UPDATE arm).
  *  The lock-before-read-derived-update rule (`notes.html` #35). */
-async function upsertMappingSafely(input: {
-  workspaceId: string;
-  projectId: string;
-  source: ImportSource;
-  externalId: string;
-  workItemId: string;
-  importId: string;
-  sourceHash: string;
-  commentsMissing: boolean;
-}): Promise<void> {
+async function upsertMappingSafely(input: IssueMapping): Promise<void> {
   const write = () =>
     withWorkspaceServiceContext(input.workspaceId, async (tx) => {
       await importedIssueRepository.lockBySourceId(

@@ -789,7 +789,87 @@ describe('importPersistService.runImport', () => {
     expect(await stopAfter(4)).toMatchObject({
       status: 'failed',
       createdCount: 2,
-      skippedCount: 1,
+      updatedCount: 1,
+    });
+    // The first edge was wired, so that issue is finished; the other two are not.
+    const next = summaryOf(
+      await drain(
+        importPersistService.runImport({
+          importId,
+          connector: fakeConnector('jira', issues),
+          mapping: MAPPING,
+          ctx,
+        }),
+      ),
+    );
+    expect(next.counts).toEqual({ created: 0, updated: 2, skipped: 1, failed: 0 });
+  });
+
+  describe('an issue whose parent and links were not wired', () => {
+    const parent = makeSourceIssue({ externalId: 'ACME-1', title: 'Parent', type: 'story' });
+    const child = makeSourceIssue({
+      externalId: 'ACME-2',
+      title: 'Child',
+      type: 'subtask',
+      parentExternalId: 'ACME-1',
+      links: [{ type: 'relates', targetExternalId: 'ACME-3' }],
+    });
+    const other = makeSourceIssue({ externalId: 'ACME-3', title: 'Other' });
+
+    async function setup() {
+      const fx = await makeWorkItemFixture();
+      const importId = await makeDraftImport(fx);
+      const ctx = await resolveCtx(fx);
+      const run = (connector: IssueSourceConnector) =>
+        drain(importPersistService.runImport({ importId, connector, mapping: MAPPING, ctx }));
+      const expectWired = async () => {
+        const byTitle = async (title: string) =>
+          adminDb.workItem.findFirstOrThrow({ where: { projectId: fx.projectId, title } });
+        expect(await byTitle('Child')).toMatchObject({
+          kind: 'subtask',
+          parentId: (await byTitle('Parent')).id,
+        });
+        // One relationship: a symmetric link is stored once in each direction.
+        const links = await adminDb.workItemLink.findMany();
+        const ends = [(await byTitle('Child')).id, (await byTitle('Other')).id];
+        expect(links.map((l) => [l.fromId, l.toId]).sort()).toEqual(
+          [ends, [...ends].reverse()].sort(),
+        );
+      };
+      return { run, expectWired };
+    }
+
+    it('gets them from the retry of a run that ended before they were written', async () => {
+      const { run, expectWired } = await setup();
+      const issues = [parent, child, other];
+      const cutShort: IssueSourceConnector = {
+        ...fakeConnector('jira', []),
+        async listIssues(cursor: string | null): Promise<SourceIssuePage> {
+          if (cursor === null) return { issues, nextCursor: 'page-2', errors: [] };
+          throw new Error('502');
+        },
+      };
+      await expect(run(cutShort)).rejects.toThrow('502');
+
+      const retry = summaryOf(await run(fakeConnector('jira', issues)));
+      expect(retry).toMatchObject({
+        status: 'succeeded',
+        counts: { created: 0, updated: 1, skipped: 2, failed: 0 },
+      });
+      await expectWired();
+      // All in now, so the next run has nothing to do.
+      expect(summaryOf(await run(fakeConnector('jira', issues))).counts.skipped).toBe(3);
+    });
+
+    it('gets them from the retry that brings in the parent the source could not give', async () => {
+      const { run, expectWired } = await setup();
+      const unread = [{ externalId: 'ACME-1', message: 'could not read ACME-1' }];
+      const first = summaryOf(await run(fakeConnector('jira', [child, other], unread)));
+      expect(first.counts).toMatchObject({ created: 2, failed: 1 });
+
+      const retry = summaryOf(await run(fakeConnector('jira', [parent, child, other])));
+      expect(retry.counts).toEqual({ created: 1, updated: 1, skipped: 1, failed: 0 });
+      await expectWired();
     });
   });
 

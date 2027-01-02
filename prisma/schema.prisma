@@ -10152,7 +10152,7 @@ model ImportedIssue {
   /// Hash of the source issue's mapped fields at last import — lets a re-run
   /// detect a source-side change (re-sync) vs an unchanged issue (skip). Null from
   /// the moment the work item is created until every other write of that issue is
-  /// in, so a run that fails in between is retried (MOTIR-13897).
+  /// in, its parent and links included, so a run that fails in between is retried (MOTIR-13897).
   sourceHash      String?      @map("source_hash")
   /// The source could not give this issue's comments when it was created
   /// (MOTIR-13886), or the import failed before they were all in (MOTIR-13897), and
