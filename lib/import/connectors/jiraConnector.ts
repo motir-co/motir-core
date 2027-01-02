@@ -1,5 +1,6 @@
 // The Jira connector (Story 7.16 · MOTIR-940) — the richest live-API source.
-// REST issue-search, offset-paginated (`startAt` + `maxResults`), on the shared
+// REST issue search, token-paginated (`/search/jql`: `nextPageToken` +
+// `isLast`, no offset and no total; the count is its own endpoint), on the shared
 // `IssueSourceConnector` seam + the `./http` paginate/retry scaffolding
 // established by MOTIR-1501. Cloud (Basic email:token) OR OAuth/Server (Bearer).
 //
@@ -55,6 +56,10 @@ interface JiraUser {
 interface JiraNamed {
   name?: string;
 }
+interface JiraCommentPage {
+  comments?: JiraComment[];
+  total?: number;
+}
 interface JiraComment {
   author?: JiraUser | null;
   body?: unknown;
@@ -86,18 +91,22 @@ interface JiraIssue {
     issuelinks?: JiraLink[];
     created?: string | null;
     resolutiondate?: string | null;
-    comment?: { comments?: JiraComment[] } | null;
+    comment?: JiraCommentPage | null;
     attachment?: JiraAttachment[] | null;
   };
 }
 interface JiraSearchResponse {
   issues?: JiraIssue[];
-  startAt?: number;
-  maxResults?: number;
-  total?: number;
+  /** Opaque cursor of the next page; absent on the last one. */
+  nextPageToken?: string | null;
+  isLast?: boolean;
+}
+interface JiraCountResponse {
+  count?: number;
 }
 
 const DEFAULT_PAGE_SIZE = 100;
+const COMMENT_PAGE_SIZE = 100;
 const SEARCH_FIELDS = [
   'summary',
   'description',
@@ -179,19 +188,31 @@ export class JiraConnector implements IssueSourceConnector {
   }
 
   private async getJson<T>(path: string): Promise<T> {
-    const res = await fetchWithRetry(
-      `${this.baseUrl}${path}`,
-      { method: 'GET', headers: this.headers() },
-      this.retryOpts(),
-    );
+    return this.requestJson<T>(path, { method: 'GET', headers: this.headers() });
+  }
+
+  private async postJson<T>(path: string, body: unknown): Promise<T> {
+    return this.requestJson<T>(path, {
+      method: 'POST',
+      headers: { ...this.headers(), 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  }
+
+  private async requestJson<T>(path: string, init: RequestInit): Promise<T> {
+    const res = await fetchWithRetry(`${this.baseUrl}${path}`, init, this.retryOpts());
     return (await res.json()) as T;
   }
 
   private jql(): string {
     if (this.config.jql) return this.config.jql;
     // NO status/resolution clause → every state (whole-history scope).
-    const prefix = this.config.projectKey ? `project = "${this.config.projectKey}" ` : '';
-    return `${prefix}ORDER BY created ASC`;
+    // Jira refuses a query with no restriction at all ("Unbounded JQL queries are
+    // not allowed here"), so the whole-instance query names one every issue meets.
+    const scope = this.config.projectKey
+      ? `project = "${this.config.projectKey}"`
+      : 'project is not EMPTY';
+    return `${scope} ORDER BY created ASC`;
   }
 
   private sourceRef(): string {
@@ -206,12 +227,14 @@ export class JiraConnector implements IssueSourceConnector {
   async connect(): Promise<ConnectResult> {
     // Validate credentials.
     await this.getJson('/rest/api/3/myself');
-    // A zero-row search returns the total cheaply.
-    const jql = encodeURIComponent(this.jql());
-    const probe = await this.getJson<JiraSearchResponse>(
-      `/rest/api/3/search?jql=${jql}&maxResults=0`,
+    // The search itself carries no total; this also refuses a JQL it cannot run.
+    const { count } = await this.postJson<JiraCountResponse>(
+      '/rest/api/3/search/approximate-count',
+      {
+        jql: this.jql(),
+      },
     );
-    return { source: 'jira', sourceRef: this.sourceRef(), issueCount: probe.total ?? null };
+    return { source: 'jira', sourceRef: this.sourceRef(), issueCount: count ?? null };
   }
 
   async discoverFields(): Promise<SourceFieldVocabulary> {
@@ -232,30 +255,48 @@ export class JiraConnector implements IssueSourceConnector {
   }
 
   async listIssues(cursor?: string | null): Promise<SourceIssuePage> {
-    const startAt = cursor ? Math.max(0, Number.parseInt(cursor, 10) || 0) : 0;
     const jql = encodeURIComponent(this.jql());
+    const pageToken = cursor ? `&nextPageToken=${encodeURIComponent(cursor)}` : '';
     const res = await this.getJson<JiraSearchResponse>(
-      `/rest/api/3/search?jql=${jql}&startAt=${startAt}&maxResults=${this.pageSize}&fields=${SEARCH_FIELDS}`,
+      `/rest/api/3/search/jql?jql=${jql}&maxResults=${this.pageSize}&fields=${SEARCH_FIELDS}${pageToken}`,
     );
     const batch = res.issues ?? [];
-    const total = res.total ?? startAt + batch.length;
     const errors: SourceIssueError[] = [];
     const issues: SourceIssue[] = [];
 
     for (const raw of batch) {
       try {
-        issues.push(this.mapIssue(raw));
+        issues.push(this.mapIssue(await this.withAllComments(raw)));
       } catch (err) {
         errors.push({ externalId: raw.key ?? null, message: `map failed: ${String(err)}` });
       }
     }
 
-    const nextStart = startAt + batch.length;
-    return {
-      issues,
-      errors,
-      nextCursor: batch.length > 0 && nextStart < total ? String(nextStart) : null,
-    };
+    return { issues, errors, nextCursor: res.isLast ? null : (res.nextPageToken ?? null) };
+  }
+
+  /** The search embeds only an issue's latest 20 comments and says how many there
+   *  are; read the rest from the issue itself, so a long thread arrives whole. */
+  private async withAllComments(raw: JiraIssue): Promise<JiraIssue> {
+    const embedded = raw.fields?.comment;
+    const embeddedCount = embedded?.comments?.length ?? 0;
+    if (!this.includeComments || (embedded?.total ?? 0) <= embeddedCount) return raw;
+    const comments = await this.listComments(raw.key);
+    return { ...raw, fields: { ...raw.fields, comment: { comments } } };
+  }
+
+  /** Every comment of one issue, oldest first (offset-paginated by Jira). */
+  private async listComments(issueKey: string): Promise<JiraComment[]> {
+    const comments: JiraComment[] = [];
+    for (;;) {
+      const page = await this.getJson<JiraCommentPage>(
+        `/rest/api/3/issue/${encodeURIComponent(issueKey)}/comment` +
+          `?startAt=${comments.length}&maxResults=${COMMENT_PAGE_SIZE}&orderBy=created`,
+      );
+      const batch = page.comments ?? [];
+      comments.push(...batch);
+      if (batch.length === 0 || comments.length >= (page.total ?? 0)) return comments;
+    }
   }
 
   private mapIssue(raw: JiraIssue): SourceIssue {
