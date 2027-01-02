@@ -24,21 +24,26 @@ function item(externalId: string, extra: Partial<Item> = {}): Item {
   return { type: 'item', externalId, plan: 'create', workItemKey: null, warnings: [], ...extra };
 }
 
+function ndjson(lines: unknown[]): string {
+  return lines.map((l) => `${JSON.stringify(l)}\n`).join('');
+}
+
+function summary(items: Item[], failed = 0) {
+  const counts = { created: items.length - failed, updated: 0, skipped: 0, failed };
+  return { type: 'summary', counts, status: failed > 0 ? 'partially_failed' : 'succeeded' };
+}
+
 /** The run route's answer: a line per issue, then the summary. */
 function finishedRun(items: Item[], failed = 0): Response {
-  const counts = { created: items.length - failed, updated: 0, skipped: 0, failed };
-  const status = failed > 0 ? 'partially_failed' : 'succeeded';
-  const lines = [...items, { type: 'summary', counts, status }];
-  return new Response(lines.map((l) => `${JSON.stringify(l)}\n`).join(''));
+  return new Response(ndjson([...items, summary(items, failed)]));
 }
 
 /** An answer whose connection is cut after these issues. */
 function cutRun(items: Item[]): Response {
-  const lines = items.map((l) => `${JSON.stringify(l)}\n`).join('');
   return new Response(
     new ReadableStream(
       {
-        start: (controller) => controller.enqueue(new TextEncoder().encode(lines)),
+        start: (controller) => controller.enqueue(new TextEncoder().encode(ndjson(items))),
         pull: (controller) => controller.error(new Error('cut')),
       },
       { highWaterMark: 1 },
@@ -49,10 +54,11 @@ function cutRun(items: Item[]): Response {
 /** Render the step against one answer per attempt; the last one repeats. */
 function renderAttempts(...attempts: Array<() => Response>) {
   let attempt = 0;
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => attempts[Math.min(attempt++, attempts.length - 1)]!()),
-  );
+  renderRunWith(async () => attempts[Math.min(attempt++, attempts.length - 1)]!(), 1);
+}
+
+function renderRunWith(answer: typeof fetch, confirmCount: number) {
+  vi.stubGlobal('fetch', vi.fn(answer));
   render(
     <NextIntlClientProvider locale="en" messages={en}>
       <RunStep
@@ -60,7 +66,7 @@ function renderAttempts(...attempts: Array<() => Response>) {
         connection={{} as ConnectionConfig}
         mapping={{} as Mapping}
         project={{ id: 'p1', name: 'Pay' }}
-        confirmCount={1}
+        confirmCount={confirmCount}
       />
     </NextIntlClientProvider>,
   );
@@ -126,5 +132,49 @@ describe('RunStep: issues that arrived incomplete', () => {
 
     await screen.findByText('Imported 1 issue into Pay');
     expect(screen.queryByText(/arrived incomplete/)).toBeNull();
+  });
+});
+
+// Only the closing summary finishes a run. A stream that ends without one has to
+// leave the running state, or the screen waits forever (MOTIR-13885).
+describe('RunStep: a run that ends without its summary', () => {
+  const RUNNING = 'Importing issues from Pay…';
+
+  it('shows the failed state, and Retry runs the import again', async () => {
+    const answers = [
+      ndjson([item('PAY-1'), item('(run)', { error: 'source returned 502' })]),
+      ndjson([item('PAY-1'), item('PAY-2'), summary([item('PAY-1'), item('PAY-2')])]),
+    ];
+    renderRunWith(async () => new Response(answers.shift()), 2);
+
+    expect(await screen.findByText('Import failed')).toBeTruthy();
+    expect(screen.queryByText(RUNNING)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Imported 2 issues into Pay')).toBeTruthy();
+  });
+
+  it('shows the failed state when the answer has no body', async () => {
+    renderRunWith(async () => new Response(null), 1);
+
+    expect(await screen.findByText('Import failed')).toBeTruthy();
+  });
+
+  it('leaves the running state when the person stops the run', async () => {
+    renderRunWith(async (_url, init) => {
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(ndjson([item('PAY-1')])));
+          init?.signal?.addEventListener('abort', () => controller.error(init.signal?.reason));
+        },
+      });
+      return new Response(body);
+    }, 2);
+    await screen.findByText('1 created · 0 updated · 0 failed');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stop after current batch' }));
+
+    expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy();
+    expect(screen.queryByText(RUNNING)).toBeNull();
   });
 });

@@ -1,6 +1,12 @@
 import { type Import, type Prisma } from '@/generated/prisma/client';
 import { dbRead } from '@/lib/db';
 
+/** The row of an import no live run holds: it is not `running`, or its run last
+ *  renewed it before `leaseCutoff` and is taken as dead. */
+function notHeldByLiveRun(id: string, leaseCutoff: Date): Prisma.ImportWhereInput {
+  return { id, OR: [{ status: { not: 'running' } }, { updatedAt: { lt: leaseCutoff } }] };
+}
+
 // Import repository — single Prisma operations on the `import` RUN table
 // (Story 7.16 · MOTIR-939). Per CLAUDE.md: write methods require
 // `tx: Prisma.TransactionClient`; pure reads may use the `db` singleton (an
@@ -28,6 +34,41 @@ export const importRepository = {
     tx: Prisma.TransactionClient,
   ): Promise<Import> {
     return tx.import.update({ where: { id }, data });
+  },
+
+  /** Claim an import for a run: flip it to `running` with its counts at 0, unless
+   *  it already is and was last written at or after `leaseCutoff`. False when it
+   *  was not claimed. ONE conditional UPDATE, so of two concurrent claims the
+   *  second re-reads the row the first wrote and is refused. */
+  async claimForRun(id: string, leaseCutoff: Date, tx: Prisma.TransactionClient): Promise<boolean> {
+    const { count } = await tx.import.updateMany({
+      where: notHeldByLiveRun(id, leaseCutoff),
+      data: {
+        status: 'running',
+        createdCount: 0,
+        updatedCount: 0,
+        skippedCount: 0,
+        failedCount: 0,
+      },
+    });
+    return count === 1;
+  },
+
+  /** Store a finished preview: the confirmed mapping, the source ref and the
+   *  `previewed` status, unless a live run holds the import (see `claimForRun`).
+   *  False when it was not stored. ONE conditional UPDATE, so a run that claims
+   *  the import while the preview reads the source keeps its `running`. */
+  async savePreview(
+    id: string,
+    leaseCutoff: Date,
+    preview: { mapping: Prisma.InputJsonValue; sourceRef: string | null },
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const { count } = await tx.import.updateMany({
+      where: notHeldByLiveRun(id, leaseCutoff),
+      data: { ...preview, status: 'previewed' },
+    });
+    return count === 1;
   },
 
   /** One import RUN by id, or null. Optional `tx` joins a surrounding

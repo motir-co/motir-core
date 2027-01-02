@@ -3,6 +3,7 @@
 
 import type { Import } from '@/generated/prisma/client';
 import type { ImportDto } from '@/lib/dto/import';
+import { effectiveImportStatus } from '@/lib/import/engine/importRunLease';
 import type { ImportMapping } from '@/lib/import/engine/types';
 
 export function toImportDto(row: Import): ImportDto {
@@ -10,7 +11,7 @@ export function toImportDto(row: Import): ImportDto {
     id: row.id,
     source: row.source,
     sourceRef: row.sourceRef,
-    status: row.status,
+    status: effectiveImportStatus(row),
     // `mapping` is stored as typed JSON (the user-confirmed config); it round-trips
     // as `ImportMapping`.
     mapping: (row.mapping as ImportMapping | null) ?? null,

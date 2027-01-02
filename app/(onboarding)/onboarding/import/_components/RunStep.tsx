@@ -93,7 +93,9 @@ export function RunStep({
       },
       controller.signal,
     ).catch((err) => {
-      if (cancelled || controller.signal.aborted) return;
+      // `cancelled` is this step going away. A run the person stopped lands here
+      // too, and has to leave the running state like any run that did not finish.
+      if (cancelled) return;
       setErrorCode(err instanceof ImportApiError ? err.code : 'UNKNOWN');
       setPhase('error');
     });
