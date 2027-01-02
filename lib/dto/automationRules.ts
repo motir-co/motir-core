@@ -49,7 +49,9 @@ export type AutomationExecutionStatusDto =
   | 'plan_held'
   | 'org_closing'
   /** A `transition` met a MARKED card (MOTIR-6681) — a no-op, never a failure. */
-  | 'held_by_mark';
+  | 'held_by_mark'
+  /** A `transition` met a card held for its release (MOTIR-13914) — likewise a no-op. */
+  | 'held_for_release';
 
 /** The last (most-recent) run of a rule — the glyph + relative-time the list row
  * renders (6.6.6). Only the terminal status and the time are surfaced; the full

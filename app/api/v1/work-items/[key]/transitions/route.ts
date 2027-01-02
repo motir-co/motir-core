@@ -57,7 +57,7 @@ export const POST = withV1Route<{ key: string }>(
     const item = await workItemsService.getWorkItemByIdentifier(projectId, identifier, ctx.service);
 
     try {
-      await workItemsService.updateStatus(item.id, body.status, ctx.service);
+      await workItemsService.updateStatus(item.id, body.status, ctx.service, { mover: 'agent' });
     } catch (err) {
       // ⚠️ The refusal TEACHES: it carries the allowed targets as DATA, not as a
       // sentence to parse. Enriched here rather than in the shared wrapper

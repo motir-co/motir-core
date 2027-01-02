@@ -38,6 +38,7 @@ import { pullRequestHead } from '@/lib/github/pullRequestHead';
 import {
   IllegalTransitionError,
   MarkedCardCannotReopenError,
+  ReleaseHeldError,
   UnknownStatusError,
 } from '@/lib/workItems/errors';
 
@@ -119,7 +120,7 @@ export interface MergeQueueExitResult {
   skipped?: {
     key: string;
     status: string;
-    reason: 'not_enqueued_status' | 'no_actor' | 'held_by_mark';
+    reason: 'not_enqueued_status' | 'no_actor' | 'held_by_mark' | 'held_for_release';
   }[];
   /** Whether a queued merge record was cleared. */
   clearedQueuedOutcome?: boolean;
@@ -396,6 +397,16 @@ export const mergeQueueExitService = {
           });
           continue;
         }
+        // Nor does one held for its release (MOTIR-13914), which a parent can be while its
+        // status follows its children.
+        if (item.releaseHeldSince !== null) {
+          result.skipped!.push({
+            key: item.identifier,
+            status: item.status,
+            reason: 'held_for_release',
+          });
+          continue;
+        }
         if (mode === 'manual') {
           // §4 FOURTH AMENDMENT, points 1–2 (MOTIR-5805): settled by the reason's
           // CLASS — back to review with one fresh question, or held at `implemented`
@@ -524,6 +535,8 @@ export async function settleUnlandedOutcome(
   // a LEGACY card marked while open can reach here; it is left where it is, for
   // every caller at once, exactly as the plan hold is.
   if (item.obsolescence != null) return { transition: null, raised: false };
+  // A card held for its release waits to be run again (MOTIR-13914).
+  if (item.releaseHeldSince !== null) return { transition: null, raised: false };
   const target = landingClass === 'cant_land' ? UNLANDED_STATUS.cantLand : UNLANDED_STATUS.reask;
   let transition: AppliedMove = null;
   if (item.status !== target) {
@@ -812,11 +825,13 @@ async function returnCard(
   } catch (err) {
     // …and a card someone has since MARKED (MOTIR-6681): `in_review` is outside the
     // done category, so the mark refuses the return. The re-enqueue has happened;
-    // the card stays where it is, as for a workflow that refuses the move.
+    // the card stays where it is, as for a workflow that refuses the move. So does one
+    // held for its release (MOTIR-13914).
     if (
       err instanceof IllegalTransitionError ||
       err instanceof UnknownStatusError ||
-      err instanceof MarkedCardCannotReopenError
+      err instanceof MarkedCardCannotReopenError ||
+      err instanceof ReleaseHeldError
     ) {
       console.warn('[mergeQueueExitService] Queue again could not return the card', {
         workItemId: item.id,

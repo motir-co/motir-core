@@ -89,7 +89,9 @@ export function registerCompleteSession(
         'Close out a session branch after its PR is merged: every work item recorded on the ' +
         'branch moves to "Done" and its recorded branch is cleared. Optionally self-report the ' +
         'implementation harness + model (source defaults to "byok") to stamp how every closed ' +
-        'item was built. Returns a per-item outcome (completed / already done / failed). Honors ' +
+        'item was built. Returns a per-item outcome (completed / already done / failed). An ' +
+        'item waiting to be run again for its release (RELEASE_HELD) is reported failed and ' +
+        'stays as it is; starting a run on it ends the wait. Honors ' +
         'the workflow rules and the same access checks as the UI.',
       inputSchema,
     },

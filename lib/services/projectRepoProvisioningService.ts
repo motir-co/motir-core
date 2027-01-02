@@ -350,7 +350,7 @@ async function completeInitCardsQuietly(
         }
         try {
           for (const step of path) {
-            await workItemsService.updateStatus(card.id, step, ctx);
+            await workItemsService.updateStatus(card.id, step, ctx, { mover: 'completion' });
             card.status = step;
           }
         } catch (err) {

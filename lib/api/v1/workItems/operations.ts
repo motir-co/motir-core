@@ -232,7 +232,7 @@ export const WORK_ITEM_OPERATIONS: readonly V1Operation[] = [
     operationId: 'transitionWorkItem',
     summary: 'Move a work item to a new status',
     description:
-      'Apply a workflow transition. A status the workflow does not define and a status not reachable from here are DIFFERENT errors, because a client can fix only one of them. A MARKED item (`obsolescence` set) stays finished: a move to any status outside the done category is refused with `MARKED_CARD_CANNOT_REOPEN` (422, `mark`: the key, the mark and the refused target) until the mark is cleared with `updateWorkItem`; a move within the done category (`done` ↔ `cancelled`) is not.',
+      'Apply a workflow transition. A status the workflow does not define and a status not reachable from here are DIFFERENT errors, because a client can fix only one of them. A MARKED item (`obsolescence` set) stays finished: a move to any status outside the done category is refused with `MARKED_CARD_CANNOT_REOPEN` (422, `mark`: the key, the mark and the refused target) until the mark is cleared with `updateWorkItem`; a move within the done category (`done` ↔ `cancelled`) is not. An item WAITING TO BE RUN AGAIN FOR ITS RELEASE is refused with `RELEASE_HELD` (422, `hold`: the item’s key) when it is moved to the in-progress category or to a done status: nothing changed, and starting a run on it ends the wait. It can still be cancelled, or moved to `planning` or `to_plan`.',
     permission: 'work_item:edit',
     parameters: [keyParameter],
     requestBody: {

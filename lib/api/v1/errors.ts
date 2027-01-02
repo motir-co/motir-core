@@ -27,6 +27,8 @@ export interface ApiV1ErrorBody {
   /** `MARKED_CARD_CANNOT_REOPEN` (MOTIR-6673): the marked card, its mark and the
    *  refused target (null for a refused child write) — `markedCardCannotReopenSchema`. */
   mark?: { key: string; obsolescence: string; toStatusKey: string | null };
+  /** `RELEASE_HELD` (MOTIR-13914): the held card — `releaseHeldSchema`. */
+  hold?: { itemKey: string };
   /** `RATE_LIMIT_EXCEEDED` (MOTIR-8600): whole seconds to wait before retrying —
    *  the same number as the `Retry-After` header. */
   retryAfterSeconds?: number;
@@ -426,6 +428,10 @@ export const DOMAIN_ERROR_STATUS: Readonly<Record<string, V1ErrorStatus>> = Obje
   // same status as the plan hold, for the same reason: the edge is legal and the
   // fix is a person's (clear the mark). Its payload rides as `mark`.
   MARKED_CARD_CANNOT_REOPEN: 422,
+  // MOTIR-13914 — a card waits to be run again for its release, and the request reports the
+  // old work on it or comes from a run already under way. The same status as the plan hold:
+  // starting a run is the fix. Its payload rides as `hold`.
+  RELEASE_HELD: 422,
   // MOTIR-11339 — a card still in TRIAGE takes no place in the planned tree: it is
   // not filed into a folder or moved under a card (`parentKey`), and no item is
   // created or moved under it. 409, the status the triage doors give their own
@@ -718,7 +724,9 @@ export const INTERNAL_ERROR_BODY: Readonly<{ error: string }> = Object.freeze({
  * imports none of them, so it stays importable from the request path. Every other
  * code carries nothing extra.
  */
-function obsolescencePayload(err: { code: string }): Pick<ApiV1ErrorBody, 'item' | 'mark'> {
+function obsolescencePayload(err: {
+  code: string;
+}): Pick<ApiV1ErrorBody, 'item' | 'mark' | 'hold'> {
   const e = err as Record<string, unknown>;
   if (err.code === 'OBSOLESCENCE_REQUIRES_FINISHED') {
     return {
@@ -738,6 +746,7 @@ function obsolescencePayload(err: { code: string }): Pick<ApiV1ErrorBody, 'item'
       },
     };
   }
+  if (err.code === 'RELEASE_HELD') return { hold: { itemKey: String(e['itemKey']) } };
   return {};
 }
 

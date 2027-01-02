@@ -47,7 +47,9 @@ export async function applyGateTransition(
       toStatusKey,
       args.ctx,
       args.tx,
-      opts,
+      // A person answering a question moves the card by hand, which ends a hold for its
+      // release; an agent's token only reports (MOTIR-13914).
+      { mover: args.ctx.tokenGrant ? 'agent' : 'person', ...opts },
     );
   } catch (err) {
     if (err instanceof IllegalTransitionError) throw await transitionRefused(args, workItemId, err);

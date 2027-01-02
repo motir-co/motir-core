@@ -300,10 +300,12 @@ export const repoSetCompletionService = {
       // same automation-engine precedent.
       // Never meets MARKED_CARD_CANNOT_REOPEN (MOTIR-6681): `targetKey` is resolved
       // by the DONE category above, and the mark refuses only a move out of it.
-      await workItemsService.updateStatus(workItemId, targetKey, {
-        userId: resolved.ownerUserId,
-        workspaceId: resolved.workspaceId,
-      });
+      await workItemsService.updateStatus(
+        workItemId,
+        targetKey,
+        { userId: resolved.ownerUserId, workspaceId: resolved.workspaceId },
+        { mover: 'completion' },
+      );
     } catch (err) {
       // The same two classifications the sync makes, and NOT a third: an
       // `UnknownStatusError` cannot occur on this path, because `targetKey` was

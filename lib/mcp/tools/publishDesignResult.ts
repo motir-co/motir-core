@@ -470,7 +470,10 @@ export function registerPublishDesignResult(
         'landed, checks green, card empty). A publish raises an approval that waits on a ' +
         'person. A DONE DESIGN CARD IS CLOSED: a card in the done status category accepts no new ' +
         'version (DESIGN_CARD_CLOSED) — reopen it by hand, or propose a new design card beside ' +
-        'the card that needs it. The REPOSITORY stays the source of truth: the published result is the card’s ' +
+        'the card that needs it. ' +
+        'RELEASE_HELD means the card is waiting to be run again for its release: nothing was ' +
+        'published, and starting a run on it ends the wait. ' +
+        'The REPOSITORY stays the source of truth: the published result is the card’s ' +
         'view of assets that are still committed. Targets a LEAF — a design result belongs to ' +
         'the card that produced it, so a container is refused. "text/html" is accepted HERE and ' +
         'only here; "attach_file" still refuses it. EACH ASSET CARRIES ONE OF TWO FORMS: ' +

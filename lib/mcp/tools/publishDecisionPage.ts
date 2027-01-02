@@ -72,7 +72,9 @@ export function registerPublishDecisionPage(
         '(`versionNumber`, `pageId`, `gateId`). Publishing the same version again writes nothing ' +
         '(`replayed: true`); publishing after an edit replaces the question with one about the new ' +
         'version. Refused by name: NOT_A_DECISION_CARD, PAGE_NOT_FOUND, PAGE_IN_ANOTHER_PROJECT, ' +
-        'PAGE_IS_EMPTY, PAGE_ARCHIVED, CARD_IS_FINISHED.',
+        'PAGE_IS_EMPTY, PAGE_ARCHIVED, CARD_IS_FINISHED. ' +
+        'RELEASE_HELD means the card is waiting to be run again for its release: nothing was ' +
+        'published, and starting a run on it ends the wait.',
       inputSchema,
     },
     async (args, extra) => runPublishDecisionPage(args, resolveContext(extra)),

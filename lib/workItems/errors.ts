@@ -34,6 +34,7 @@ export type WorkItemErrorTag =
   | 'INVALID_CONTENT_LANGUAGE'
   | 'OBSOLESCENCE_REQUIRES_FINISHED'
   | 'MARKED_CARD_CANNOT_REOPEN'
+  | 'RELEASE_HELD'
   | 'NOT_EPIC'
   | 'UNKNOWN_TARGET_REPO'
   | 'UNKNOWN_PROJECT_REPO_REF'
@@ -734,6 +735,25 @@ export class ApprovalGatePendingError extends WorkItemError {
     this.gateKind = args.gateKind;
     this.itemKey = args.itemKey;
     this.workItemId = args.workItemId;
+  }
+}
+
+/**
+ * A card that waits to be run again for its release was moved forward by something other
+ * than a new run or a person (Story MOTIR-7139 · MOTIR-13914). HTTP 422, like the plan's
+ * hold. Nothing on the card changed.
+ */
+export class ReleaseHeldError extends WorkItemError {
+  readonly tag = 'RELEASE_HELD' as const;
+  readonly code = 'RELEASE_HELD' as const;
+  /** The held card's `KEY-n`. */
+  readonly itemKey: string;
+  constructor(itemKey: string) {
+    super(
+      `${itemKey} is waiting to be run again for its release. Starting a run on it ends the wait.`,
+    );
+    this.name = 'ReleaseHeldError';
+    this.itemKey = itemKey;
   }
 }
 

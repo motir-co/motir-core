@@ -1,3 +1,4 @@
+import type { CardReleaseDto, ReleaseCardsReviewDto } from '@/lib/dto/releases';
 import { RELEASE_VERSION_MAX_LENGTH } from './limits';
 
 /**
@@ -63,5 +64,39 @@ export class ReleaseVersionTakenError extends Error {
   constructor(readonly version: string) {
     super(`This project already has a release ${version}.`);
     this.name = 'ReleaseVersionTakenError';
+  }
+}
+
+/** The release takes no cards: it has gone out, or its day is over (MOTIR-13913). */
+export class ReleaseNotOpenError extends Error {
+  readonly code = 'RELEASE_NOT_OPEN' as const;
+  constructor(
+    /** The project's open release with the earliest date, or null when none is open. */
+    readonly nextOpenRelease: Pick<CardReleaseDto, 'id' | 'version' | 'releaseDate'> | null,
+  ) {
+    super('The release is not open, so it takes no cards.');
+    this.name = 'ReleaseNotOpenError';
+  }
+}
+
+/** Picked cards are finished, and a finished card joins no release. */
+export class ReleaseCardDoneError extends Error {
+  readonly code = 'RELEASE_CARD_DONE' as const;
+  constructor(readonly cards: { id: string; key: string; title: string }[]) {
+    super(`Finished cards can't be added to a release: ${cards.map((c) => c.key).join(', ')}.`);
+    this.name = 'ReleaseCardDoneError';
+  }
+}
+
+/** Started cards would go back to To Do and were not all confirmed. Carries the review. */
+export class ReleaseMoveUnconfirmedError extends Error {
+  readonly code = 'RELEASE_MOVE_UNCONFIRMED' as const;
+  constructor(readonly review: ReleaseCardsReviewDto) {
+    super(
+      `Cards would move to To Do and are not all confirmed: ${review.movesToToDo
+        .map((c) => c.key)
+        .join(', ')}.`,
+    );
+    this.name = 'ReleaseMoveUnconfirmedError';
   }
 }

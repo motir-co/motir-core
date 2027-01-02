@@ -39,6 +39,9 @@ import {
 } from '@/lib/issues/obsolescence';
 import { projectRepository } from '@/lib/repositories/projectRepository';
 import { promoteIfCiAlreadyGreen } from './ciPromotion';
+import { currentHeadsOf } from './releaseHold';
+import { askAgainWithoutTheHold, assertRunStartedAfterTheHold } from './releaseHoldEnd';
+import { readCardReleases, releaseFieldOf, type CardReleases } from '@/lib/services/cardReleases';
 import { repoSetCompletionService } from './repoSetCompletionService';
 import {
   workItemRepository,
@@ -164,6 +167,7 @@ import {
   DifficultyNotAllowedOnKindError,
   InvalidObsolescenceError,
   MarkedCardCannotReopenError,
+  ReleaseHeldError,
   ObsolescenceRequiresFinishedError,
   UnknownStatusError,
   WorkItemNotFoundError,
@@ -357,6 +361,7 @@ import { pagesService } from '@/lib/services/pagesService';
 import type { SprintBlockerDto, ValidityCondition } from '@/lib/dto/sprints';
 import { DEFAULT_VALIDITY_CONDITION } from '@/lib/dto/sprints';
 import { gatingItemSatisfied } from '@/lib/workItems/validity';
+import { heldMoveFor, type StatusMover } from '@/lib/releases/releaseHold';
 import type { StatusCategoryDto, WorkflowStatusDto } from '@/lib/dto/workflows';
 import type {
   LinkWorkItemsInput,
@@ -1287,6 +1292,7 @@ function assembleProjectForest(
   visitor = false,
   // The To fix tag's facts (MOTIR-7589 head, MOTIR-10309 Fixing) — empty for a Visitor.
   fixTags: FixTagFacts = NO_FIX_TAG_FACTS,
+  releases: CardReleases | null = null,
 ): WorkItemTreeNodeDto[] {
   const childrenByParent = new Map<string, WorkItemForestRow[]>();
   const roots: WorkItemForestRow[] = [];
@@ -1311,7 +1317,11 @@ function assembleProjectForest(
     }
     // Ancestor retention: drop only an unmatched node with no surviving child.
     if (prune && !row.matched && children.length === 0) return null;
-    const node = { ...toWorkItemTreeNodeDto(row, children), ...fixTagFieldsOf(row.id, fixTags) };
+    const node = {
+      ...toWorkItemTreeNodeDto(row, children),
+      ...fixTagFieldsOf(row.id, fixTags),
+      ...releaseFieldOf(row.id, releases),
+    };
     return visitor ? stripPrivateEpicTells(node, row.publicChildrenHidden) : node;
   };
 
@@ -1429,15 +1439,18 @@ function toVisitorTreeRowDto(row: WorkItemTreeRow): WorkItemTreeRowDto {
   return stripPrivateEpicTells(toWorkItemTreeRowDto(row), row.publicChildrenHidden);
 }
 
-function buildTreeLevel(
+/** A member's tree rows, each with its release (MOTIR-13913). */
+async function toMemberTreeRowDtos(
   rows: WorkItemTreeRow[],
-  take: number,
-  total: number,
-  visitor = false,
-): TreeLevelDto {
-  const hasMore = rows.length > take;
-  const page = hasMore ? rows.slice(0, take) : rows;
-  return { rows: page.map(visitor ? toVisitorTreeRowDto : toWorkItemTreeRowDto), hasMore, total };
+  workspaceId: string,
+  tx: Prisma.TransactionClient,
+): Promise<WorkItemTreeRowDto[]> {
+  const releases = await readCardReleases(
+    rows.map((r) => r.id),
+    workspaceId,
+    tx,
+  );
+  return rows.map((r) => ({ ...toWorkItemTreeRowDto(r), ...releaseFieldOf(r.id, releases) }));
 }
 
 /** One BAND of a folder-holding level: its full count, and a reader for a page inside it. */
@@ -1519,19 +1532,21 @@ async function readFolderLevel(
         folderLevel,
         excludeIds,
       ),
-      read: async (page) =>
-        (
-          await workItemRepository.findProjectTreeLevel(
-            projectId,
-            workspaceId,
-            null,
-            params.sort,
-            { ...page, excludeIds },
-            null,
-            tx,
-            folderLevel,
-          )
-        ).map(excludeIds ? toVisitorTreeRowDto : toWorkItemTreeRowDto),
+      read: async (page) => {
+        const rows = await workItemRepository.findProjectTreeLevel(
+          projectId,
+          workspaceId,
+          null,
+          params.sort,
+          { ...page, excludeIds },
+          null,
+          tx,
+          folderLevel,
+        );
+        return excludeIds
+          ? rows.map(toVisitorTreeRowDto)
+          : toMemberTreeRowDtos(rows, workspaceId, tx);
+      },
     });
     const folders = folderBand();
     const bands = await Promise.all(
@@ -1599,7 +1614,11 @@ async function listVisitorChildIssues(
       ),
     ]),
   );
-  return buildTreeLevel(rows, take, total, true);
+  return {
+    rows: rows.slice(0, take).map(toVisitorTreeRowDto),
+    hasMore: rows.length > take,
+    total,
+  };
 }
 
 /**
@@ -1710,6 +1729,21 @@ async function latchCiGreen(
       error: err instanceof Error ? err.message : 'unknown',
     });
   }
+}
+
+/** Whether a move says that the card's work is new since its hold (MOTIR-13914). */
+function reportsNewWork(mover: StatusMover | undefined): boolean {
+  return mover === 'person' || mover === 'agent' || mover === 'run';
+}
+
+function isImplementedOrLater(statusKey: string, statuses: readonly WorkflowStatusDto[]): boolean {
+  const rank = rankOfStatus(statusKey, [...statuses], {
+    reviewKey: 'in_review',
+    implementedKey: 'implemented',
+    approvedKey: 'approved',
+    toPlanKey: 'to_plan',
+  });
+  return rank >= RUNG_RANK.implemented;
 }
 
 /**
@@ -1970,6 +2004,8 @@ async function reconcileChoiceGate(
   ctx: ServiceContext,
   tx: Prisma.TransactionClient,
 ): Promise<WorkItem> {
+  // A card held for its release is asked about by the run that takes it (MOTIR-13914).
+  if (item.releaseHeldSince !== null) return item;
   const result = await choiceGateService.reconcile(item, tx);
   if (result.hopsToReview.length === 0) return item;
   // MARKED_CARD_CANNOT_REOPEN (MOTIR-6681) PROPAGATES to the write that raised the
@@ -1992,6 +2028,7 @@ async function reconcileDecisionGate(
   ctx: ServiceContext,
   tx: Prisma.TransactionClient,
 ): Promise<WorkItem> {
+  if (item.releaseHeldSince !== null) return item;
   const result = await decisionConfirmationGateService.reconcile(item, tx);
   if (result.hopsToReview.length === 0) return item;
   // MARKED_CARD_CANNOT_REOPEN (MOTIR-6681) PROPAGATES to the write that raised the
@@ -3590,6 +3627,8 @@ export const workItemsService = {
       /** See `applyStatusTransition`'s `keepPendingQuestions` — the merge sync's
        *  lifecycle moves (MOTIR-5527 · MOTIR-4882). */
       keepPendingQuestions?: boolean;
+      /** See `applyStatusTransition`'s `mover`. */
+      mover?: StatusMover;
     } = {},
   ): Promise<WorkItemDto> {
     // MOTIR-2846: `withWorkspaceContext`, not a bare `db.$transaction`. A bare
@@ -3602,7 +3641,10 @@ export const workItemsService = {
         toStatusKey,
         ctx,
         tx,
-        opts.keepPendingQuestions ? { keepPendingQuestions: true } : {},
+        {
+          ...(opts.keepPendingQuestions ? { keepPendingQuestions: true } : {}),
+          ...(opts.mover ? { mover: opts.mover } : {}),
+        },
       );
       if (opts.inTransaction) await opts.inTransaction(tx);
       return applied;
@@ -3651,7 +3693,11 @@ export const workItemsService = {
     ctx: ServiceContext,
   ): Promise<WorkItemDto> {
     const { dto } = await withWorkspaceContext(ctx, (tx) =>
-      workItemsService.applyStatusTransition(workItemId, toStatusKey, ctx, tx, { system: true }),
+      workItemsService.applyStatusTransition(workItemId, toStatusKey, ctx, tx, {
+        system: true,
+        // A person runs the import, and it states what the source says.
+        mover: 'person',
+      }),
     );
 
     // ── The pin's OWN derivation trigger (Bug MOTIR-2902) ──────────────────
@@ -3774,6 +3820,11 @@ export const workItemsService = {
        * applies — this exempts nothing it refuses.
        */
       keepPendingQuestions?: boolean;
+      /**
+       * Who the move comes from, which decides what it does to a card held for its release
+       * (MOTIR-13914; `lib/releases/releaseHold.ts`). Left out, a held card refuses it.
+       */
+      mover?: StatusMover;
     } = {},
   ): Promise<{
     dto: WorkItemDto;
@@ -3817,6 +3868,18 @@ export const workItemsService = {
     // status transition (no revision, since sessionBranch is dispatch bookkeeping
     // not a content edit on the activity feed).
     if (fromKey === toStatusKey) {
+      // A run or a person reporting Implemented again still says the work is the new one.
+      if (current.releaseOldHeads.length > 0 && reportsNewWork(opts.mover)) {
+        const known = await workflowsService.listStatusesByProject(
+          current.projectId,
+          ctx.workspaceId,
+          tx,
+        );
+        if (isImplementedOrLater(toStatusKey, known)) {
+          await workItemRepository.update(workItemId, { releaseOldHeads: [] }, tx);
+          askAgainWithoutTheHold(current, ctx);
+        }
+      }
       if (!wantsBranchWrite) return { dto: toWorkItemDto(current), transition: null };
       const row = await workItemRepository.update(
         workItemId,
@@ -3852,6 +3915,20 @@ export const workItemsService = {
       });
     }
 
+    // A CARD HELD FOR ITS RELEASE (Story MOTIR-7139 · MOTIR-13914) moves on only with a new
+    // run, a person, or the work being finished. Like the mark above, `opts.system` is not
+    // exempt and the refusal comes before the legality check, so it names the hold. Read
+    // from the row under its lock: a hold saved at this moment came first or comes after.
+    const cancels = toStatusKey === ROADMAP_CANCELLED_KEY;
+    const heldMove =
+      current.releaseHeldSince === null
+        ? null
+        : heldMoveFor({ toStatusKey, toCategory: target.category, cancels, mover: opts.mover });
+    if (heldMove === 'refuse') throw new ReleaseHeldError(current.identifier);
+    if (heldMove === 'end' && opts.mover === 'run') {
+      await assertRunStartedAfterTheHold(current, ctx, tx);
+    }
+
     // Legal-edge validation, EXCEPT under a system context (`opts.system`). An
     // AUTHORITATIVE bulk/system operation — the issue importer (MOTIR-941),
     // whose ADR (docs/decisions/issue-importer.md §Consequences #1) requires
@@ -3862,8 +3939,10 @@ export const workItemsService = {
     // (`getStatusByKey` → `UnknownStatusError`) still holds, so a system set can
     // only ever reach a REAL project status key; it never bypasses the tenant or
     // project-access gates. Ordinary user/board moves (no `system`) run the full
-    // legal-transition check unchanged.
-    if (!opts.system) {
+    // legal-transition check unchanged. A merge that completes a card HELD at To Do is the
+    // other exception: no workflow needs a step from there to Done, and the work is merged.
+    const completesHeldCard = heldMove === 'end' && opts.mover === 'completion';
+    if (!opts.system && !completesHeldCard) {
       const legal = await workflowsService.canTransition(
         current.projectId,
         fromKey,
@@ -4104,6 +4183,26 @@ export const workItemsService = {
       await withdrawMergeQuestionOffReview({ ...current, status: toStatusKey }, tx);
     }
 
+    // WHAT THE MOVE LEAVES OF THE HOLD (MOTIR-13914). Ended below Implemented, the card keeps
+    // the commits its pull requests are at: a green there is the old work's. A finished card
+    // and one a run or a person puts at Implemented or later keep nothing.
+    const release: Pick<WorkItemUpdateInput, 'releaseHeldSince' | 'releaseOldHeads'> = {};
+    if (heldMove === 'end' || current.releaseOldHeads.length > 0) {
+      statuses ??= await workflowsService.listStatusesByProject(
+        current.projectId,
+        ctx.workspaceId,
+        tx,
+      );
+      const countsAgain =
+        target.category === 'done' ||
+        ((heldMove === 'end' || reportsNewWork(opts.mover)) &&
+          isImplementedOrLater(toStatusKey, statuses));
+      if (heldMove === 'end') release.releaseHeldSince = null;
+      if (countsAgain) release.releaseOldHeads = [];
+      else if (heldMove === 'end') release.releaseOldHeads = await currentHeadsOf(workItemId, tx);
+      if (countsAgain) askAgainWithoutTheHold(current, ctx);
+    }
+
     // ⚠️ THE CARD'S OWN STATUS CHANGE RE-ASKS THE PREDICATE (Story MOTIR-5652 ·
     // Subtask MOTIR-5670), and it is here because a MEASUREMENT said it was owed
     // rather than because a reading said so — see the note below for what the
@@ -4144,6 +4243,8 @@ export const workItemsService = {
         toPlanKey: 'to_plan',
       });
       if (rank >= RUNG_RANK.implemented) {
+        // Before the question, which reads it. Every refusal below rolls this back.
+        if (release.releaseOldHeads) await workItemRepository.update(workItemId, release, tx);
         const fresh = await workItemRepository.findById(workItemId, tx);
         // ⚠️ AS IT WILL STAND, not as it stood (MOTIR-6971). This runs BEFORE the row
         // write below, so the read still carries the OLD status — harmless while the
@@ -4260,7 +4361,7 @@ export const workItemsService = {
     // sets it). The revision diff stays status-only — `sessionBranch` is dispatch
     // bookkeeping, not a content edit, so it never lands in the activity feed (and
     // keeping it out avoids the activity totality guard).
-    const update: WorkItemUpdateInput = { status: toStatusKey };
+    const update: WorkItemUpdateInput = { status: toStatusKey, ...release };
     if (target.category === 'done') {
       update.sessionBranch = null;
       // Manual implementation lane (MOTIR-1685, docs/decisions/work-item-provenance.md):
@@ -4687,7 +4788,7 @@ export const workItemsService = {
         IMPLEMENTED_STATUS_KEY,
         ctx,
         tx,
-        { sessionBranch },
+        { sessionBranch, mover: 'agent' },
       );
       // BYOK/manual self-report (MOTIR-1685): the external agent reports the
       // harness + model it ran with AT integration time; `source` defaults to
@@ -4741,6 +4842,8 @@ export const workItemsService = {
     sessionBranch: string,
     ctx: ServiceContext,
     implementation?: { source?: 'byok' | 'manual'; harness?: string | null; model?: string | null },
+    /** `completion` when the host merged the session; an agent's close-out is its report. */
+    mover: Extract<StatusMover, 'agent' | 'completion'> = 'agent',
   ): Promise<CompleteSessionResultDto> {
     const items = await withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
       workItemRepository.findBySessionBranch(sessionBranch, ctx.workspaceId, tx),
@@ -4770,6 +4873,7 @@ export const workItemsService = {
             DONE_STATUS_KEY,
             ctx,
             tx,
+            { mover },
           );
           if (transition) {
             transitions.push({ id: dto.id, ...transition });
@@ -4882,6 +4986,8 @@ export const workItemsService = {
       // withdrawn — gates first, in the decide door's lock order (MOTIR-7109).
       await withdrawQuestionsOnArchive(id, tx);
       const row = await workItemRepository.archive(id, tx); // throws WorkItemNotFoundError if absent
+      // An archived card holds its pull requests back no longer (MOTIR-13914).
+      askAgainWithoutTheHold(row, ctx);
       // The downward cascade never reaches an archived card, so no ancestor inherits a pull
       // request from it, or from anything under it, any more; each ancestor whose set
       // shrank is re-asked over what is left. The archived card itself is asked nothing
@@ -5503,7 +5609,16 @@ export const workItemsService = {
             tx,
           ),
         );
-    return assembleProjectForest(rows, repoFilterIsActive(repoFilter), visitor, fixTags);
+    const releases = visitor
+      ? null
+      : await withWorkspaceServiceContext(workspaceId, (tx) =>
+          readCardReleases(
+            rows.map((r) => r.id),
+            workspaceId,
+            tx,
+          ),
+        );
+    return assembleProjectForest(rows, repoFilterIsActive(repoFilter), visitor, fixTags, releases);
   },
 
   /**
@@ -6018,11 +6133,24 @@ export const workItemsService = {
             tx,
           ),
         );
+    const releases = opened.visitor
+      ? null
+      : await withWorkspaceServiceContext(project.workspaceId, (tx) =>
+          readCardReleases(
+            rows.map((r) => r.id),
+            project.workspaceId,
+            tx,
+          ),
+        );
     const items = rows.map((row) => {
       if (opened.visitor) {
         return stripPrivateEpicTells(toWorkItemListItemDto(row), row.publicChildrenHidden);
       }
-      return { ...toWorkItemListItemDto(row), ...fixTagFieldsOf(row.id, fixTags) };
+      return {
+        ...toWorkItemListItemDto(row),
+        ...fixTagFieldsOf(row.id, fixTags),
+        ...releaseFieldOf(row.id, releases),
+      };
     });
     return { items, total, page, pageSize };
   },
@@ -6234,8 +6362,8 @@ export const workItemsService = {
     }
     await projectAccessService.assertCanBrowse(parent.projectId, ctx);
     const { take, offset } = clampTreePage(params);
-    const [rows, total] = await withWorkspaceServiceContext(parent.workspaceId, (tx) =>
-      Promise.all([
+    return withWorkspaceServiceContext(parent.workspaceId, async (tx) => {
+      const [fetched, total] = await Promise.all([
         workItemRepository.findProjectTreeLevel(
           parent.projectId,
           parent.workspaceId,
@@ -6252,9 +6380,10 @@ export const workItemsService = {
           null,
           tx,
         ),
-      ]),
-    );
-    return buildTreeLevel(rows, take, total);
+      ]);
+      const rows = await toMemberTreeRowDtos(fetched.slice(0, take), parent.workspaceId, tx);
+      return { rows, hasMore: fetched.length > take, total };
+    });
   },
 
   /**
@@ -7207,8 +7336,12 @@ export const workItemsService = {
         ? null
         : (ancestors.find((a) => a.id === readiness.blockedByAncestorId) ?? null);
 
-    const itemRepositories = await withWorkspaceServiceContext(workspaceId, (tx) =>
-      workItemRepoRepository.listByWorkItem(item.id, tx),
+    const [itemRepositories, releases] = await withWorkspaceServiceContext(
+      workspaceId,
+      async (tx) => [
+        await workItemRepoRepository.listByWorkItem(item.id, tx),
+        visitor ? null : await readCardReleases([item.id], workspaceId, tx),
+      ],
     );
     // Never for a Visitor — the pointer names other cards.
     const fixGroup = visitor ? null : await readFixGroup(item, workspaceId);
@@ -7222,7 +7355,7 @@ export const workItemsService = {
             stripPrivateEpicTells(toWorkItemDto(item, itemRepositories), item.publicChildrenHidden),
             visitor.hiddenIds,
           )
-        : toWorkItemDto(item, itemRepositories),
+        : { ...toWorkItemDto(item, itemRepositories), ...releaseFieldOf(item.id, releases) },
       folderId: placement.folderId,
       placementFolder: placement.placementFolder,
       fixReason: item.fixReason,
@@ -8532,6 +8665,7 @@ export const workItemsService = {
         'in_progress',
         ctx,
         tx,
+        { mover: 'run' },
       );
       return { ...transitioned, chosen, dispatchRepo };
     });
@@ -8702,6 +8836,7 @@ export const workItemsService = {
         IN_PROGRESS_STATUS_KEY,
         ctx,
         tx,
+        { mover: 'run' },
       );
       // Read AFTER the transition, in the same transaction, so it names THIS
       // call: the revision just written is the newest status change on the row,

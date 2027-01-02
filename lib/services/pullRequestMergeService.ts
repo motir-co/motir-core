@@ -51,7 +51,7 @@ import { PermissionDeniedError, ProjectNotFoundError } from '@/lib/projects/erro
 import { pullRequestHead } from '@/lib/github/pullRequestHead';
 import { QueueAgainRefusedError } from '@/lib/mergeQueue/errors';
 import { sendEvent } from '@/lib/jobs/sendEvent';
-import type { GithubPullRequestQueueExit } from '@/generated/prisma/client';
+import type { ApprovalGate, GithubPullRequestQueueExit, Prisma } from '@/generated/prisma/client';
 import type { PullRequestStandingExitDTO } from '@/lib/dto/approvalGate';
 import { WorkItemNotFoundError } from '@/lib/workItems/errors';
 import { projectAccessService } from './projectAccessService';
@@ -70,6 +70,7 @@ import {
 import { settleAfterPrimaryApproval } from './ciPromotion';
 import { requireGateCard } from '@/lib/approvalGates/gateCard';
 import { recomputeWorkItemFixReason } from './fixReasonService';
+import { releaseHoldsOn, type ReleaseHold } from './releaseHold';
 
 // THE MERGE ENTRY POINT (Story MOTIR-4882 · MOTIR-5517 · MOTIR-5613; `approval-gates.md`
 // §8's SECOND AMENDMENT, decisions 4 and 6) — the one path by which an approved card's
@@ -125,6 +126,12 @@ const REFUSAL_TAG: Record<Exclude<MergeRefusalCode, 'subject_changed'>, MergeRef
   branch_protected: 'MERGE_BRANCH_PROTECTED',
   already_merged: 'MERGE_ALREADY_MERGED',
   app_permission_missing: 'MERGE_APP_PERMISSION_MISSING',
+};
+
+/** Why Motir itself does not merge a pull request (MOTIR-13914), as a person is told it. */
+const HOLD_TAG: Record<ReleaseHold['reason'], MergeRefusalTag> = {
+  held: 'MERGE_HELD_FOR_RELEASE',
+  old_work: 'MERGE_WORK_BEFORE_HOLD',
 };
 
 interface MergeTarget {
@@ -245,7 +252,8 @@ export interface ApproveAndMergeResult {
  * MERGE OR ENQUEUE ONE checked member — steps 2 and 3, with no transaction open across the
  * host call and nothing decided afterwards.
  *
- * Throws `ApprovalGateMergeRefusedError` for a host refusal (nothing is written),
+ * Throws `ApprovalGateMergeRefusedError` for a host refusal (nothing is written) and for a
+ * pull request held for a release, which no host is asked about,
  * `ApprovalGateSupersededError` when the host reports the head moved under us, and
  * `MergeChangeRequestError` when the host did not answer at all.
  */
@@ -263,6 +271,15 @@ async function mergeOrEnqueue(
       `a ${target.provider} pull request is a member of an approved gate (${approvalGateId})`,
     );
   }
+  // ⚠️ ASKED LAST, RIGHT BEFORE THE HOST (MOTIR-13914): under the cards' locks, so a hold
+  // saved since the press is seen here, and one saved after this comes after the merge. It
+  // is not recorded as a refusal: the host was not asked, so the approval is not spent.
+  const hold = (
+    await withWorkspaceContext(ctx, (tx) =>
+      releaseHoldsOn([target.pullRequestId], tx, { lock: true }),
+    )
+  ).get(target.pullRequestId);
+  if (hold) throw new ApprovalGateMergeRefusedError(approvalGateId, HOLD_TAG[hold.reason]);
   let result: MergeChangeRequestResult;
   try {
     result = await provider.mergeChangeRequest({
@@ -522,6 +539,7 @@ export const pullRequestMergeService = {
       // Each non-approved state gets the refusal that is TRUE of it: a withdrawn question
       // is superseded, and changes requested is a decision that merges nothing.
       if (approval.state === 'superseded') {
+        await refuseIfReleaseHeld(approval, tx);
         throw new ApprovalGateSupersededError(input.approvalGateId);
       }
       if (approval.state === 'changes_requested') {
@@ -590,6 +608,9 @@ export const pullRequestMergeService = {
           !delivered.pullRequest.merged &&
           (delivered.pullRequest.mergeOutcomeRef?.startsWith('queue:') ?? false),
         pullRequestId: delivered.pullRequest.id,
+        releaseHold: (await releaseHoldsOn([delivered.pullRequest.id], tx)).get(
+          delivered.pullRequest.id,
+        ),
       };
     });
     // THE PRESS IS THE NEW APPROVAL (point 4): one decision, then every member acted on,
@@ -616,6 +637,16 @@ export const pullRequestMergeService = {
     // Not delivered by this card, or never a member of what was approved: there is no
     // question to carry out, and the card's gate is not re-asked.
     if (!found) throw new ApprovalGateSupersededError(input.approvalGateId);
+    // Held for a release (MOTIR-13914): said before how the approval was spent, which is no
+    // longer what stands in the way.
+    if (found.releaseHold) {
+      return {
+        subjectVersion: found.member.subjectVersion,
+        pullRequestId: found.pullRequestId,
+        outcome: 'refused',
+        refusal: toGateRefusal(HOLD_TAG[found.releaseHold.reason]),
+      };
+    }
     if (found.alreadyRequeued) {
       return {
         subjectVersion: found.member.subjectVersion,
@@ -723,6 +754,8 @@ export const pullRequestMergeService = {
       if (exit.requeuedAt !== null) throw new ApprovalGateAlreadyRequeuedError(pr.id);
       const head = pullRequestHead(pr) ?? undefined;
       if (head !== exit.headSha) throw new QueueAgainRefusedError('head_moved', pr.id);
+      const hold = (await releaseHoldsOn([pr.id], tx)).get(pr.id);
+      if (hold) throw new ApprovalGateMergeRefusedError(pr.id, HOLD_TAG[hold.reason]);
       if ((await githubPullRequestQueueExitRepository.claimRequeue(exit.id, now, tx)) === 0) {
         throw new ApprovalGateAlreadyRequeuedError(pr.id);
       }
@@ -901,6 +934,39 @@ async function readAtPress(pullRequestId: string): Promise<ChangeRequestMergeabi
 }
 
 /**
+ * REFUSE A PRESS THAT A RELEASE HOLDS BACK (MOTIR-13914), before the host is read and before
+ * anything is decided. The hold withdrew the question a moment ago, so a press from a page
+ * that still shows it meets a superseded gate, and is told about the hold instead. A primary
+ * merges only with an awaiting merge question beside it, so only then is its press refused.
+ */
+async function refuseIfReleaseHeld(
+  gate: ApprovalGate | null,
+  tx: Prisma.TransactionClient,
+): Promise<void> {
+  if (!gate || gate.workItemId === null) return;
+  if (gate.kind !== APPROVAL_KIND && !isPrimaryKind(gate.kind)) return;
+  if (gate.state !== 'awaiting' && gate.state !== 'superseded') return;
+  if (gate.kind !== APPROVAL_KIND && gate.state === 'awaiting') {
+    const awaiting = await approvalGateRepository.findAwaitingByWorkItem(gate.workItemId, tx);
+    if (!awaiting.some((row) => row.kind === APPROVAL_KIND)) return;
+  }
+  const open = (await listOwnDeliveriesWithChecks(gate.workItemId, tx))
+    .filter(({ pullRequest }) => pullRequest.state === 'open' && !pullRequest.merged)
+    .map((delivery) => delivery.githubPullRequestId);
+  const holds = [...(await releaseHoldsOn(open, tx)).values()];
+  const hold = holds.find(({ reason }) => reason === 'held') ?? holds[0];
+  if (!hold || (gate.state === 'superseded' && hold.reason !== 'held')) return;
+  throw new ApprovalGateMergeRefusedError(gate.id, HOLD_TAG[hold.reason], { atPress: true });
+}
+
+/** {@link refuseIfReleaseHeld} for a press, which has read nothing yet. */
+async function refusePressWhileReleaseHeld(gateId: string, ctx: ServiceContext): Promise<void> {
+  await withWorkspaceContext(ctx, async (tx) => {
+    await refuseIfReleaseHeld(await approvalGateRepository.findById(gateId, tx), tx);
+  });
+}
+
+/**
  * The press's two steps, once the gate is known to be the approve-to-merge kind — shared by
  * {@link pullRequestMergeService.approveAndMerge} and the route's `decideGate` so the two
  * doors cannot drift apart again.
@@ -912,6 +978,7 @@ async function approveAndMergeGate(
   // STEP 0 — ASK THE HOST BEFORE ANYTHING IS WRITTEN (MOTIR-5915, for bug MOTIR-5907;
   // design/github § 30 rule 3). A member that cannot merge into its base refuses the press
   // here, so the card never passes through `approved` on a merge that could only fail.
+  await refusePressWhileReleaseHeld(input.gateId, ctx);
   await refuseAtPressOnConflict(input.gateId, ctx);
 
   // STEP 1 — the approval, committed in the door's own transaction.
@@ -964,6 +1031,7 @@ async function approvePrimaryAndMerge(
 ): Promise<ApproveAndMergeResult> {
   // STEP 0 — ASK THE HOST BEFORE THE PRIMARY IS DECIDED (Bug MOTIR-7006), exactly as the
   // merge gate's own press does: this press decides that gate too.
+  await refusePressWhileReleaseHeld(input.gateId, ctx);
   await refusePrimaryPressOnConflict(input.gateId, ctx);
 
   const approval = await approvalGatesService.decide({ ...input, decision: 'approve' }, ctx);

@@ -230,7 +230,9 @@ describe('an administrator keeps the releases of a live project', () => {
         stage: 'planned',
       }),
     ]);
-    expect(await list(p)).toEqual([{ id: made.body.id, ...BODY, stage: 'planned' }]);
+    expect(await list(p)).toEqual([
+      { id: made.body.id, ...BODY, stage: 'planned', open: expect.any(Boolean) },
+    ]);
   });
 
   it('an edit changes that release and no other', async () => {

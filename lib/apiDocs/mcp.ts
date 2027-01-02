@@ -452,7 +452,7 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
     summary:
       'Put the design RESULT on a design work item — the mock(s) and the area note as a link, what a reviewer opens — only when an open work item is blocked_by the design. No .png and no inline note: both are refused, and so is a done design card, which accepts no new version. Each asset arrives inline as base64, or as the pathname of a create_design_upload grant when it is too large to send.',
     // Regenerated from a live `tools/list` handshake, never from the source.
-    descriptionFingerprint: '77de91cc8fd8',
+    descriptionFingerprint: '3c5a420e2d32',
   },
   create_design_upload: {
     summary:
@@ -882,7 +882,7 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
   publish_decision_page: {
     summary:
       'Publish a page as a decision card’s decision: seals its newest version and, on an agent card, asks a person to approve it.',
-    descriptionFingerprint: 'bdaf778081be',
+    descriptionFingerprint: '21faac2e6ade',
   },
   search_work_items_semantic: {
     summary:
@@ -1328,17 +1328,17 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
       'Move an item to another status. An illegal move comes back naming the ones that are legal.',
     // Re-pinned for MOTIR-6673, summary UNCHANGED: the description names MARKED_CARD_CANNOT_REOPEN for a marked item; the summary states no
     // status rule.
-    descriptionFingerprint: 'b55dfc136bc7',
+    descriptionFingerprint: '77b5044b3030',
   },
   claim_next_ready: {
     summary:
       'Atomically claim the next ready subtask in the active sprint: assign it to you and flip it to In Progress.',
-    descriptionFingerprint: 'a09bcdf27287',
+    descriptionFingerprint: 'ab92b89e8576',
   },
   claim_work_item: {
     summary:
       'Atomically claim ONE named work item and flip it to In Progress. A lost claim says WHO holds it.',
-    descriptionFingerprint: '272d4e9c0a23',
+    descriptionFingerprint: '739cd02c0ac1',
   },
   claim_work_item_repair: {
     summary:
@@ -1568,12 +1568,12 @@ const TOOL_SUMMARIES: Record<McpCatalogueToolName, McpToolSummary> = {
   mark_integrated: {
     summary:
       "Record that an item's work landed — the branch, the PR and the commit that carried it.",
-    descriptionFingerprint: '645372de2186',
+    descriptionFingerprint: '20902a21533d',
   },
   complete_session: {
     summary:
       'Close out a session branch after its PR merged: every item recorded on it moves to Done.',
-    descriptionFingerprint: 'fbfb1bc9197a',
+    descriptionFingerprint: 'd28292779ad2',
   },
 };
 

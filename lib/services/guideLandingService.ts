@@ -560,7 +560,9 @@ async function landOne(
       if (path === null) throw new Skip('the workflow has no way from here to Done');
       try {
         for (const key of path) {
-          card.item = await workItemsService.updateStatus(card.item.id, key, actor);
+          card.item = await workItemsService.updateStatus(card.item.id, key, actor, {
+            mover: 'person',
+          });
         }
       } catch (err) {
         // A pending approval owns the card's status (MOTIR-4887). The guide never

@@ -176,7 +176,9 @@ export async function runTransitionStatus(
         derived(workItemWritePayload, presentMcpWorkItem(item)),
       );
     }
-    const dto: WorkItemDto = await workItemsService.updateStatus(item.id, toKey, ctx);
+    const dto: WorkItemDto = await workItemsService.updateStatus(item.id, toKey, ctx, {
+      mover: 'agent',
+    });
     const moved =
       fromStatus === dto.status
         ? `already in "${dto.status}" (no-op)`
@@ -219,7 +221,10 @@ export function registerTransitionStatus(
         'its key or display name. An illegal move returns the allowed targets. A MARKED item ' +
         '(`obsolescence` set) stays finished: a move to any status outside the done category is ' +
         'refused with MARKED_CARD_CANNOT_REOPEN until the mark is cleared with update_work_item; ' +
-        '`done` ↔ `cancelled` stays open. Honors the ' +
+        '`done` ↔ `cancelled` stays open. RELEASE_HELD means the item is waiting to be run again ' +
+        'for its release, so the work already on it is not reported: nothing changed, and starting ' +
+        'a run on it (claim_work_item) ends the wait. It can still be cancelled, or moved to ' +
+        'planning or to_plan. Honors the ' +
         "project's workflow rules and the same access checks as the UI.",
       inputSchema,
     },

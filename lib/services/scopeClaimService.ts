@@ -512,7 +512,15 @@ async function runScopeClaim(
     // nothing on a CLI door, so a member it cannot flip refuses the whole claim, typed
     // (MOTIR-6673). A marked member is `done` and outside the claimable states; only a
     // LEGACY card marked while open reaches this flip.
-    const moved = await workItemsService.applyStatusTransition(id, IN_PROGRESS_STATUS_KEY, ctx, tx);
+    const moved = await workItemsService.applyStatusTransition(
+      id,
+      IN_PROGRESS_STATUS_KEY,
+      ctx,
+      tx,
+      {
+        mover: 'run',
+      },
+    );
     if (moved.transition) transitions.push({ workItemId: id, ...moved.transition });
     const state = byId.get(id);
     members.push({

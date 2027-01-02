@@ -91,4 +91,17 @@ export const workItemRevisionsService = {
     );
     return row.id;
   },
+
+  /** {@link recordRevision} for a write over many cards: one row each, in one statement. */
+  async recordRevisions(args: RecordRevisionArgs[], tx: Prisma.TransactionClient): Promise<void> {
+    await workItemRevisionRepository.createMany(
+      args.map((one) => ({
+        workItemId: one.workItemId,
+        changedById: one.changedById,
+        changeKind: one.changeKind,
+        diff: one.diff as Prisma.InputJsonValue,
+      })),
+      tx,
+    );
+  },
 };

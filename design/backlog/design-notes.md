@@ -265,6 +265,14 @@ otherwise be a no-op. A mixed selection (spanning the backlog and/or ≥2 sprint
 shows both. This mirrors the `⋯` context menu (panel 5), which already only offers
 **Move to backlog** for a row that lives in a sprint.
 
+**Set release** is a third control in the bar, after the two moves, on a live
+project and for a person who may edit cards. It is offered wherever the selected
+cards are. A person who may edit cards and not manage sprints gets the selection
+and the bar with this action alone, over rows that do not drag and have no `⋯`.
+It shows a review before it saves, so unlike the moves it is not optimistic. The
+drawing is `design/releases/releases--add-cards.mock.html`, panel 7, and the spec
+is `design/releases/design-notes.md` § _Putting cards into a release_.
+
 ## Context menu (`⋯`, panel 5)
 
 The shipped dropdown `Menu` primitive (no nested buttons, no hand-rolled

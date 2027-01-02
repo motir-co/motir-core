@@ -88,7 +88,12 @@ describe('creating', () => {
   it('stores a planned release and answers it', async () => {
     const p = await liveProject();
     const release = await create(p);
-    expect(release).toEqual({ id: expect.any(String), ...INPUT, stage: 'planned' });
+    expect(release).toEqual({
+      id: expect.any(String),
+      ...INPUT,
+      stage: 'planned',
+      open: expect.any(Boolean),
+    });
     expect(await releaseService.listReleases(p.at)).toEqual([release]);
   });
 

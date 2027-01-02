@@ -17,7 +17,12 @@ import { dateOf } from '@/lib/releases/releaseDay';
 import { projectRepository } from '@/lib/repositories/projectRepository';
 import { releaseRepository } from '@/lib/repositories/releaseRepository';
 import { projectAccessService } from '@/lib/services/projectAccessService';
-import { withWorkspaceContext, type WorkspaceContext } from '@/lib/workspaces/context';
+import { clearReleaseOfItsCards, RELEASE_SAVE_BUDGET } from '@/lib/services/releaseCardWrites';
+import {
+  withWorkspaceContext,
+  type TransactionBudget,
+  type WorkspaceContext,
+} from '@/lib/workspaces/context';
 
 /**
  * A live project's RELEASES (Story MOTIR-7138 · MOTIR-13852): the one place they are read
@@ -36,13 +41,13 @@ import { withWorkspaceContext, type WorkspaceContext } from '@/lib/workspaces/co
  * it is. A later writer that marks a release released must take the same lock.
  */
 
-interface Keyed {
+export interface Keyed {
   key: string;
   ctx: WorkspaceContext;
 }
 
 /** Resolve the key for someone who can browse it; every other answer is a missing project. */
-async function browsableProjectId({ key, ctx }: Keyed, tx: Prisma.TransactionClient) {
+export async function browsableProjectId({ key, ctx }: Keyed, tx: Prisma.TransactionClient) {
   const project = await projectRepository.findByIdentifier(
     ctx.workspaceId,
     key.trim().toUpperCase(),
@@ -59,7 +64,7 @@ async function browsableProjectId({ key, ctx }: Keyed, tx: Prisma.TransactionCli
   return project.id;
 }
 
-async function assertLive(projectId: string, key: string, tx: Prisma.TransactionClient) {
+export async function assertLive(projectId: string, key: string, tx: Prisma.TransactionClient) {
   const row = await projectRepository.findPhase(projectId, tx);
   if (!row) throw new ProjectNotFoundError(key);
   if (row.phase !== 'live') throw new ProjectNotLiveError(projectId);
@@ -69,14 +74,16 @@ async function assertLive(projectId: string, key: string, tx: Prisma.Transaction
 async function write<T>(
   at: Keyed,
   run: (projectId: string, tx: Prisma.TransactionClient) => Promise<T>,
+  budget?: TransactionBudget,
 ): Promise<T> {
-  return withWorkspaceContext(at.ctx, async (tx) => {
+  const body = async (tx: Prisma.TransactionClient) => {
     const projectId = await browsableProjectId(at, tx);
     await projectRepository.lockById(projectId, tx);
     await assertLive(projectId, at.key, tx);
     await projectAccessService.assertCanManage(projectId, at.ctx, tx);
     return run(projectId, tx);
-  });
+  };
+  return withWorkspaceContext(at.ctx, body, budget);
 }
 
 /** The release an edit or a delete may still change. */
@@ -85,10 +92,11 @@ async function assertChangeable(
   projectId: string,
   workspaceId: string,
   tx: Prisma.TransactionClient,
-): Promise<void> {
+): Promise<Release> {
   const release = await releaseRepository.findById(releaseId, projectId, workspaceId, tx);
   if (!release) throw new ReleaseNotFoundError(releaseId);
   if (release.stage === 'released') throw new ReleaseAlreadyReleasedError(releaseId);
+  return release;
 }
 
 function versionOf(typed: string): string {
@@ -190,11 +198,17 @@ export const releaseService = {
     });
   },
 
+  /** Its cards leave it in the same save (MOTIR-13913), so none points at a release gone. */
   async deleteRelease({ releaseId, ...at }: Keyed & { releaseId: string }): Promise<void> {
     const { workspaceId } = at.ctx;
-    await write(at, async (projectId, tx) => {
-      await assertChangeable(releaseId, projectId, workspaceId, tx);
-      await releaseRepository.delete(releaseId, projectId, workspaceId, tx);
-    });
+    await write(
+      at,
+      async (projectId, tx) => {
+        const release = await assertChangeable(releaseId, projectId, workspaceId, tx);
+        await clearReleaseOfItsCards(release, at.ctx, tx);
+        await releaseRepository.delete(releaseId, projectId, workspaceId, tx);
+      },
+      RELEASE_SAVE_BUDGET,
+    );
   },
 };

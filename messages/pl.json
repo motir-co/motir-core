@@ -861,6 +861,7 @@
       "PLAN_TARGET_HELD": "Nie można zmienić statusu, dopóki plan jest otwarty — plan przepisuje ten element. Zatwierdź lub odrzuć plan albo wycofaj propozycję, która dotyczy tego elementu.",
       "OBSOLESCENCE_REQUIRES_FINISHED": "Oznaczyć można tylko ukończony element — zamiast tego go zarchiwizuj.",
       "MARKED_CARD_CANNOT_REOPEN": "Ten element jest oznaczony jako nieaktualny lub przestarzały. Usuń oznaczenie, aby ponownie go otworzyć.",
+      "RELEASE_HELD": "Ten element pracy czeka na ponowne uruchomienie na potrzeby swojego wydania. Rozpoczęcie uruchomienia kończy oczekiwanie.",
       "WORK_ITEM_IN_TRIAGE": "Elementu, który jest wciąż w Selekcji, nie można umieścić w folderze, pod innym elementem ani dodać do niego elementów podrzędnych. Najpierw zaakceptuj go w Selekcji."
     },
     "workflow": {
@@ -1957,6 +1958,7 @@
       "type": "Rodzaj pracy",
       "executor": "Wykonawca",
       "difficulty": "Trudność",
+      "release": "Wydanie",
       "obsolescence": "Dezaktualizacja",
       "obsolescenceNoteMd": "Notatka o dezaktualizacji",
       "targetRepo": "Repozytorium docelowe",
@@ -3645,7 +3647,8 @@
         "actionsAria": "Akcje dla {name}",
         "reEnable": "Włącz ponownie",
         "orgClosingAgo": "Wstrzymana · {time}",
-        "heldByMarkAgo": "Wstrzymane przez oznaczenie · {time}"
+        "heldByMarkAgo": "Wstrzymane przez oznaczenie · {time}",
+        "heldForReleaseAgo": "Wstrzymane na potrzeby wydania · {time}"
       },
       "triggerSummary": {
         "created": "Po utworzeniu",
@@ -3753,7 +3756,8 @@
           "no_actions": "Brak akcji",
           "plan_held": "Wstrzymane przez plan",
           "org_closing": "Wstrzymane",
-          "held_by_mark": "Wstrzymane przez oznaczenie"
+          "held_by_mark": "Wstrzymane przez oznaczenie",
+          "held_for_release": "Wstrzymane na potrzeby wydania"
         },
         "conditionNotMet": "Warunek niespełniony",
         "planHeldNote": "Plan przepisuje ten element",
@@ -3773,7 +3777,8 @@
           "description": "Ta reguła jeszcze się nie uruchomiła. Gdy element spełni jej wyzwalacz i warunki, każde uruchomienie pojawi się tutaj z wynikiem, czasem trwania i elementem, który je wywołał."
         },
         "orgClosingNote": "Organizacja jest zaplanowana do usunięcia",
-        "heldByMarkNote": "Ten element jest oznaczony jako nieaktualny lub przestarzały, więc pozostaje ukończony"
+        "heldByMarkNote": "Ten element jest oznaczony jako nieaktualny lub przestarzały, więc pozostaje ukończony",
+        "heldForReleaseNote": "Ten element czeka na ponowne uruchomienie na potrzeby swojego wydania, więc reguła go nie przeniosła"
       }
     },
     "aiPlanning": {
@@ -17848,6 +17853,14 @@
       "syncedActorMismatch": {
         "title": "Coś poszło nie tak podczas zapisywania tej decyzji.",
         "next": "Nic nie zostało zmienione. Odśwież stronę. Jeśli to się powtarza, jest to defekt, który warto zgłosić."
+      },
+      "mergeHeldForRelease": {
+        "title": "Ten pull request jest wstrzymany na potrzeby wydania.",
+        "next": "Nic nie zostało scalone. Dostarczany przez niego element pracy czeka na ponowne uruchomienie na potrzeby swojego wydania. Uruchom ten element pracy, a Motir zapyta ponownie, gdy nowe commity będą zielone."
+      },
+      "mergeWorkBeforeHold": {
+        "title": "Ten pull request nadal zawiera pracę sprzed wstrzymania na potrzeby wydania.",
+        "next": "Nic nie zostało scalone. Motir zapyta ponownie, gdy nowy commit będzie zielony albo gdy element pracy przejdzie do statusu „Zaimplementowane”."
       }
     },
     "cta": {

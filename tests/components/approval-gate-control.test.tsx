@@ -278,6 +278,15 @@ describe('H · refused — every member of the union renders in place, with a ne
       refusal: { tag: 'MERGE_OUT_OF_DATE' },
       expect: /out of date with its base branch\..*Nothing was merged.*motir fix/,
     },
+    // Held for a release, and run again but with nothing new on the branch yet.
+    {
+      refusal: { tag: 'MERGE_HELD_FOR_RELEASE' },
+      expect: /held for a release\..*Nothing was merged.*Start a run on that work item/,
+    },
+    {
+      refusal: { tag: 'MERGE_WORK_BEFORE_HOLD' },
+      expect: /from before its release hold\..*Motir asks again once a new commit is green/,
+    },
     {
       refusal: { tag: 'MERGE_BRANCH_PROTECTED', reason: 'At least 1 approving review is required' },
       expect: /protection rules do not allow this merge yet\..*Satisfy the rule on GitHub/,

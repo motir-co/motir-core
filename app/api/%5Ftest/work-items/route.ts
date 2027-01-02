@@ -190,7 +190,9 @@ export async function PATCH(req: Request): Promise<Response> {
   try {
     await workItemsService.getWorkItem(id, ctx); // tenancy guard (404 on cross-tenant)
     if (statusKey !== null) {
-      return NextResponse.json(await workItemsService.updateStatus(id, statusKey, ctx));
+      return NextResponse.json(
+        await workItemsService.updateStatus(id, statusKey, ctx, { mover: 'person' }),
+      );
     }
     const body = (await req.json()) as UpdateWorkItemInput;
     return NextResponse.json(await workItemsService.updateWorkItem(id, body, ctx));

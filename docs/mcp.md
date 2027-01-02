@@ -988,6 +988,11 @@ of the tool. `outcome` is one of four:
 
 Requires `work_item:edit` (it assigns and flips status).
 
+An item **waiting to be run again for its release** is claimed like any other To Do item,
+and the claim ends the wait. Only a hosted run that was already under way when the wait
+began is refused, with **`RELEASE_HELD`**, here and by `claim_next_ready`: the new run is
+somebody else's to start.
+
 > ⚠️ **A server-side claim cannot see the DISK.** A session that dies mid-run
 > leaves a working tree behind and no status change at all. The lock and a
 > worktree pre-flight answer different questions, and a runbook needs both.
@@ -1639,6 +1644,11 @@ the way out is a decision somebody makes in Motir, not a workflow edit:
   move to any status outside the done category is refused until the mark is cleared
   with `update_work_item` (MOTIR-6672). `done` ↔ `cancelled` is not a reopen and is
   not refused. The message names the item and its mark and says to clear it.
+- `RELEASE_HELD` — the item was put back to To Do for its release and is **waiting to
+  be run again**. A move to the in-progress category or to a done status would report the
+  work from before, so it is refused and nothing changes. Starting a run on the item
+  ([`claim_work_item`](#claim_work_item)) ends the wait. Cancelling it, and moving it to
+  `planning` or `to_plan`, still work.
 
 | Input    | Type   | Required | Notes                                    |
 | -------- | ------ | -------- | ---------------------------------------- |
@@ -2747,6 +2757,10 @@ category — `cancelled` included — accepts no new version: the publish, the
 transaction. To change an approved design, reopen the card by hand, or propose a
 new design card beside the card that needs it, `relates_to` this one
 (`docs/decisions/approval-gates.md` §6c second amendment).
+
+A card waiting to be run again for its release is refused with `RELEASE_HELD`, unless a
+pull request delivers it: publishing would move it to review. Nothing is published, and
+starting a run on the card ends the wait. `publish_decision_page` answers the same.
 
 ⚠️ **When work does wait, nothing else publishes it.** There is no CI lane, no
 check and no background job behind this call. A design card that something is
@@ -7043,6 +7057,9 @@ carrying `sessionBranch` and any recorded implementation provenance). Omitting
 the provenance fields leaves the implementation triple untouched. See
 `docs/decisions/work-item-provenance.md`.
 
+An item waiting to be run again for its release is refused with **`RELEASE_HELD`** and
+nothing is recorded; starting a run on it ends the wait.
+
 #### `complete_session`
 
 Close out a session branch after its PR is merged: every work item recorded on
@@ -7062,7 +7079,9 @@ self-report implementation provenance applied to **every item it closes**.
 **Output** — `structuredContent`:
 `{ sessionBranch, results: [{ key, outcome, reason? }] }`. Omitting the
 provenance fields leaves each item's provenance as its `mark_integrated` report
-or the manual-lane stamp.
+or the manual-lane stamp. An item waiting to be run again for its release
+(`RELEASE_HELD`) is reported `failed` and stays as it is; starting a run on it ends the
+wait.
 
 ## Permission model
 

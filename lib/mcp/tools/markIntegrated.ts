@@ -81,6 +81,8 @@ export function registerMarkIntegrated(
         'session branch: it moves to "In review" and records the branch, which unblocks its ' +
         'dependents while the session PR awaits a human merge. Optionally self-report the ' +
         'implementation harness + model (source defaults to "byok") to record how it was built. ' +
+        'RELEASE_HELD means the item is waiting to be run again for its release: nothing was ' +
+        'recorded, and starting a run on it ends the wait. ' +
         'Honors the workflow rules and the same access checks as the UI.',
       inputSchema,
     },

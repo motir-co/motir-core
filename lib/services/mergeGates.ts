@@ -25,6 +25,7 @@ import { acceptanceEvidenceRepository } from '@/lib/repositories/acceptanceEvide
 import { designEvidenceRepository } from '@/lib/repositories/designEvidenceRepository';
 import { projectRepository } from '@/lib/repositories/projectRepository';
 import type { ServiceContext } from '@/lib/workItems/serviceContext';
+import { releaseHoldsOn } from './releaseHold';
 import { resolveRunTargetFor } from './runTarget';
 
 // SETTLE a card's green verdict (Story MOTIR-4882 · MOTIR-5518; MOTIR-5603 · MOTIR-5611).
@@ -327,7 +328,10 @@ export async function settleGreenVerdict(
   }
 
   const requests: AutoMergeRequest[] = [];
+  const releaseHolds = await releaseHoldsOn(args.pullRequestIds, tx);
   for (const pullRequestId of args.pullRequestIds) {
+    // Held for a release (MOTIR-13914): asked again when the hold ends or the head moves.
+    if (releaseHolds.has(pullRequestId)) continue;
     const pr = await githubPullRequestRepository.findByIdWithInstallation(pullRequestId, tx);
     const headSha = mergeCandidateHead(pr);
     if (pr && headSha) requests.push({ pullRequestId: pr.id, headSha });

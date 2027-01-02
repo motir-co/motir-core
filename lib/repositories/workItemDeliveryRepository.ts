@@ -47,6 +47,16 @@ const WITH_CHECKS = {
   repo: true,
 } as const;
 
+/** One card a pull request delivers — see
+ *  {@link workItemDeliveryRepository.findCardsCarriedBy}. */
+export interface CarriedCard {
+  pullRequestId: string;
+  id: string;
+  identifier: string;
+  releaseHeldSince: Date | null;
+  releaseOldHeads: string[];
+}
+
 /** A merged delivery's host address — see
  *  {@link workItemDeliveryRepository.listMergedHostAddressesByWorkItem}. */
 export interface MergedDeliveryHostAddress {
@@ -643,6 +653,113 @@ export const workItemDeliveryRepository = {
       },
       orderBy: [{ githubPullRequestId: 'asc' }, { createdAt: 'asc' }],
     });
+  },
+
+  /**
+   * Which of the given cards have an OPEN pull request linked to them directly
+   * (MOTIR-13913). An `inherited` row is a descendant's pull request, not the card's own.
+   */
+  async findIdsWithOwnOpenPullRequest(
+    workItemIds: readonly string[],
+    tx: Prisma.TransactionClient,
+  ): Promise<string[]> {
+    if (workItemIds.length === 0) return [];
+    const rows = await tx.workItemDelivery.findMany({
+      where: {
+        workItemId: { in: [...workItemIds] },
+        inherited: false,
+        pullRequest: { is: { state: 'open' } },
+      },
+      select: { workItemId: true },
+      distinct: ['workItemId'],
+    });
+    return rows.map((r) => r.workItemId);
+  },
+
+  /**
+   * Every live card each pull request delivers, those below a card it delivers included:
+   * a parent run's pull request is its children's too (MOTIR-13914). An epic is not a run,
+   * so its children are not taken with it. An `inherited` row is a descendant's own pull
+   * request and names nothing here, and a run's branch names the cards that are on it.
+   */
+  async findCardsCarriedBy(
+    pullRequestIds: readonly string[],
+    tx: Prisma.TransactionClient,
+  ): Promise<CarriedCard[]> {
+    if (pullRequestIds.length === 0) return [];
+    const ids = [...pullRequestIds];
+    return tx.$queryRaw<CarriedCard[]>`
+      WITH RECURSIVE linked AS (
+        SELECT d."github_pull_request_id" AS "pullRequestId", d."work_item_id" AS "id"
+          FROM "work_item_delivery" d
+          WHERE d."github_pull_request_id" = ANY(${ids}::text[]) AND NOT d."inherited"
+        UNION
+        SELECT p."id", w."id"
+          FROM "github_pull_request" p
+          JOIN "work_item" w ON w."sessionBranch" = p."head_ref"
+          WHERE p."id" = ANY(${ids}::text[])
+      ), carried AS (
+        SELECT l."pullRequestId", l."id" FROM linked l
+        UNION
+        SELECT c."pullRequestId", child."id"
+          FROM carried c
+          JOIN "work_item" parent ON parent."id" = c."id" AND parent."kind" <> 'epic'
+          JOIN "work_item" child ON child."parentId" = parent."id"
+      )
+      SELECT c."pullRequestId", w."id", w."identifier",
+             w."release_held_since" AS "releaseHeldSince",
+             w."release_old_heads" AS "releaseOldHeads"
+        FROM carried c
+        JOIN "work_item" w ON w."id" = c."id"
+        WHERE w."archivedAt" IS NULL
+        ORDER BY w."key"`;
+  },
+
+  /**
+   * The OPEN pull requests that deliver a card, its own or one of a parent's above it, with
+   * their checks: {@link findCardsCarriedBy} read from the card's side.
+   */
+  async listOpenPullRequestsCarrying(
+    workItemId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<WorkItemDeliveryWithChecks['pullRequest'][]> {
+    const rows = await tx.$queryRaw<Array<{ id: string }>>`
+      WITH RECURSIVE above AS (
+        SELECT w."id", w."parentId", w."sessionBranch"
+          FROM "work_item" w WHERE w."id" = ${workItemId}
+        UNION
+        SELECT p."id", p."parentId", p."sessionBranch"
+          FROM above a JOIN "work_item" p ON p."id" = a."parentId" AND p."kind" <> 'epic'
+      )
+      SELECT d."github_pull_request_id" AS "id"
+        FROM above a
+        JOIN "work_item_delivery" d ON d."work_item_id" = a."id" AND NOT d."inherited"
+      UNION
+      SELECT p."id" FROM above a JOIN "github_pull_request" p ON p."head_ref" = a."sessionBranch"`;
+    if (rows.length === 0) return [];
+    return tx.githubPullRequest.findMany({
+      where: { id: { in: rows.map((row) => row.id) }, state: 'open', merged: false },
+      include: { checkRuns: true },
+      orderBy: { id: 'asc' },
+    });
+  },
+
+  /** Every card delivered by an OPEN pull request that delivers one of the given cards. */
+  async findIdsSharingOpenPullRequest(
+    workItemIds: readonly string[],
+    tx: Prisma.TransactionClient,
+  ): Promise<string[]> {
+    if (workItemIds.length === 0) return [];
+    const rows = await tx.workItemDelivery.findMany({
+      where: {
+        pullRequest: {
+          is: { state: 'open', deliveries: { some: { workItemId: { in: [...workItemIds] } } } },
+        },
+      },
+      select: { workItemId: true },
+      distinct: ['workItemId'],
+    });
+    return rows.map((r) => r.workItemId);
   },
 
   /** The distinct pull requests the given cards deliver (MOTIR-11839). */

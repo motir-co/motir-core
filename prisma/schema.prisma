@@ -3554,11 +3554,27 @@ model WorkItem {
   // and `sprintId` / `backlogRank` (decision-authority rung 2 > the card's
   // `@map` prose).
   completedAt             DateTime?
+  // The card's RELEASE (Story MOTIR-7139 · MOTIR-13913). At most one, of the same
+  // project. Written only by `workItemReleaseService` and by a card's creation.
+  releaseId               String?                       @map("release_id")
+  /// True when a person put the card there, false when a plan did or it has no release.
+  releaseAddedByPerson    Boolean                       @default(false) @map("release_added_by_person")
+  /// The topmost picked parent the card came with; null when none above it was picked.
+  releaseAddedWithId      String?                       @map("release_added_with_id")
+  /// When the card's hold at To Do began; null when it is not held.
+  releaseHeldSince        DateTime?                     @map("release_held_since")
+  /// `<pull request id>@<commit>` of the open pull requests that delivered the card when its
+  /// hold ended (MOTIR-13914). While they are all still there, their green is the old work's
+  /// and does not count. Empty for a card that was never held.
+  releaseOldHeads         String[]                      @default([]) @map("release_old_heads")
   createdAt               DateTime                      @default(now())
   updatedAt               DateTime                      @updatedAt
 
   workspace                Workspace                 @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   project                  Project                   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  release                  Release?                  @relation(fields: [releaseId], references: [id], onDelete: SetNull)
+  releaseAddedWith         WorkItem?                 @relation("WorkItemReleaseAddedWith", fields: [releaseAddedWithId], references: [id], onDelete: SetNull)
+  releaseBrought           WorkItem[]                @relation("WorkItemReleaseAddedWith")
   parent                   WorkItem?                 @relation("WorkItemParent", fields: [parentId], references: [id], onDelete: NoAction)
   children                 WorkItem[]                @relation("WorkItemParent")
   // NoAction, as `parent` is: a folder still holding filed items cannot be
@@ -3765,6 +3781,10 @@ model WorkItem {
   // The TO RESUME read (Story MOTIR-7701 · MOTIR-7707) — the same shape as To fix's.
   @@index([projectId, resumeState])
   @@index([resumeRunId])
+  // A release's cards, and the cards one parent brought (MOTIR-13913): what the two
+  // SetNull keys scan when a release or a parent goes.
+  @@index([releaseId])
+  @@index([releaseAddedWithId])
   // pg_trgm GIN over the free-text contains-match columns (Story 6.1 · 6.1.1,
   // finding #57): the filter builder's `text contains` compiles to ILIKE over
   // title + description, which must not table-scan at 10k issues. A multicolumn
@@ -7372,7 +7392,8 @@ enum AutomationTriggerType {
 /// `agent-authored-plans.md` AMENDMENT 21 §5(b)). `held_by_mark` = a `transition`
 /// action met a card carrying an obsolescence mark (`MARKED_CARD_CANNOT_REOPEN`,
 /// recorded in `error`) — a marked card stays finished, so the rule declined, and like
-/// `plan_held` it is neither a success nor a failure (MOTIR-6681).
+/// `plan_held` it is neither a success nor a failure (MOTIR-6681). `held_for_release` = the
+/// same for a card that waits to be run again for its release (`RELEASE_HELD`; MOTIR-13914).
 enum AutomationExecutionStatus {
   success
   failure
@@ -7380,6 +7401,7 @@ enum AutomationExecutionStatus {
   plan_held
   org_closing
   held_by_mark
+  held_for_release
 
   @@map("automation_execution_status")
 }
@@ -18494,8 +18516,9 @@ model Release {
   createdAt   DateTime     @default(now()) @map("created_at")
   updatedAt   DateTime     @updatedAt @map("updated_at")
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  workspace Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  workItems WorkItem[]
 
   @@unique([projectId, version])
   @@index([workspaceId])

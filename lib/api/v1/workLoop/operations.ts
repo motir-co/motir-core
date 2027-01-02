@@ -218,6 +218,9 @@ export const WORK_LOOP_OPERATIONS: readonly V1Operation[] = [
       'your own interrupted run), `taken` (somebody else holds it, and they are named), ' +
       '`not_claimable` (finished, under review, or otherwise outside the to-do category). ' +
       'Claiming is IDEMPOTENT for the holder and never re-opens finished work. ' +
+      'A hosted run that was already under way when the item was put back for its release is ' +
+      'refused with `RELEASE_HELD` (422, `hold`: the item’s key) and nothing is claimed: only a ' +
+      'new run takes it up. ' +
       'The claim IS the dispatch status flip \u2014 do not also POST a transition afterwards.',
     permission: 'work_item:edit',
     parameters: [
@@ -365,6 +368,9 @@ export const WORK_LOOP_OPERATIONS: readonly V1Operation[] = [
       'no shape check applies, because `validate_sprint` has already guaranteed its membership ' +
       'is closed. A sprint’s scope is exactly the items whose OWN `sprintId` matches — ' +
       'an item under an in-sprint parent but not itself in the sprint is NOT claimed. ' +
+      'A hosted run that was already under way when a member was put back for its release is ' +
+      'refused with `RELEASE_HELD` (422, `hold`: the item’s key) and nothing is claimed: only a ' +
+      'new run takes it up. ' +
       'The claim IS the dispatch status flip — do not also POST a transition afterwards.',
     permission: 'work_item:edit',
     parameters: [],
@@ -399,7 +405,8 @@ export const WORK_LOOP_OPERATIONS: readonly V1Operation[] = [
       'implementation harness and model (`implementationSource` defaults to `byok`); omit all ' +
       'three to leave the item’s recorded provenance untouched. Honors the project’s workflow ' +
       'rules — an item with no legal path to “In review” is refused and its branch is left ' +
-      'unchanged.',
+      'unchanged. So is an item waiting to be run again for its release (`RELEASE_HELD`, 422, ' +
+      '`hold`: the item’s key); starting a run on it ends the wait.',
     permission: 'work_item:edit',
     parameters: [
       {
@@ -471,7 +478,8 @@ export const WORK_LOOP_OPERATIONS: readonly V1Operation[] = [
       'on the branch moves to “Done” and its recorded branch is cleared. Returns a PER-ITEM ' +
       'outcome (`completed` / `already_done` / `failed`) — a partial close-out is a real ' +
       'result, not an error: the items that could close DID, and the ones that could not are ' +
-      'named with a reason. Read the results; do not infer an outcome from their count. A ' +
+      'named with a reason. An item waiting to be run again for its release (`RELEASE_HELD`) is ' +
+      'one of those; starting a run on it ends the wait. Read the results; do not infer an outcome from their count. A ' +
       'branch nothing is recorded on returns an empty list, not a 404. The branch travels in ' +
       'the BODY because a git ref routinely contains `/`.',
     permission: 'work_item:edit',

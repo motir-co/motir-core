@@ -751,6 +751,7 @@ export const boardsService = {
               targetStatus.key,
               ctx,
               tx,
+              { mover: 'person' },
             );
             transition = applied.transition;
           } catch (err) {

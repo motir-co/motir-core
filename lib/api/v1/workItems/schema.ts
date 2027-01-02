@@ -1373,6 +1373,18 @@ export const markedCardCannotReopenSchema = z.object({
 });
 
 /**
+ * The refusal body for a card that waits to be run again for its release (MOTIR-13914): the
+ * pinned `{ code, error }` PLUS an additive `hold` naming the card. Answered by
+ * `transitionWorkItem`, by the two claims and by `recordWorkItemIntegration`; starting a run
+ * on the card ends the wait.
+ */
+export const releaseHeldSchema = z.object({
+  code: z.literal('RELEASE_HELD'),
+  error: z.string(),
+  hold: z.object({ itemKey: z.string() }),
+});
+
+/**
  * The MINIMAL ACTOR a v1 collection row embeds (Amendment 10 Q1).
  *
  * Two fields and no more: the id a client acts on (it is what 11.2's PATCH takes

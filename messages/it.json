@@ -861,6 +861,7 @@
       "PLAN_TARGET_HELD": "Non puoi cambiare lo stato mentre un piano è aperto: un piano sta riscrivendo questo elemento. Approva o rifiuta il piano, oppure ritira la proposta che riguarda questo elemento.",
       "OBSOLESCENCE_REQUIRES_FINISHED": "Solo un elemento terminato può essere contrassegnato: archivialo invece.",
       "MARKED_CARD_CANNOT_REOPEN": "Questo elemento è contrassegnato come obsoleto o deprecato. Rimuovi il contrassegno per riaprirlo.",
+      "RELEASE_HELD": "Questo elemento di lavoro attende di essere eseguito di nuovo per il suo rilascio. Avviare un'esecuzione pone fine all'attesa.",
       "WORK_ITEM_IN_TRIAGE": "Un elemento ancora in Smistamento non può essere archiviato in una cartella, posto sotto un altro elemento né ricevere elementi figli. Accettalo prima in Smistamento."
     },
     "workflow": {
@@ -1957,6 +1958,7 @@
       "type": "Tipo di lavoro",
       "executor": "Esecutore",
       "difficulty": "Difficoltà",
+      "release": "Rilascio",
       "obsolescence": "Obsolescenza",
       "obsolescenceNoteMd": "Nota di obsolescenza",
       "targetRepo": "Repository di destinazione",
@@ -3645,7 +3647,8 @@
         "actionsAria": "Azioni per {name}",
         "reEnable": "Riattiva",
         "orgClosingAgo": "In pausa · {time}",
-        "heldByMarkAgo": "Bloccata da un contrassegno · {time}"
+        "heldByMarkAgo": "Bloccata da un contrassegno · {time}",
+        "heldForReleaseAgo": "Bloccata per un rilascio · {time}"
       },
       "triggerSummary": {
         "created": "Alla creazione",
@@ -3753,7 +3756,8 @@
           "no_actions": "Nessuna azione",
           "plan_held": "Bloccata da un piano",
           "org_closing": "In pausa",
-          "held_by_mark": "Bloccata da un contrassegno"
+          "held_by_mark": "Bloccata da un contrassegno",
+          "held_for_release": "Bloccata per un rilascio"
         },
         "conditionNotMet": "Condizione non soddisfatta",
         "planHeldNote": "Un piano sta riscrivendo questo elemento",
@@ -3773,7 +3777,8 @@
           "description": "Questa regola non si è ancora attivata. Quando un elemento corrisponde al suo attivatore e alle sue condizioni, ogni esecuzione compare qui con il risultato, la durata e l’elemento che l’ha attivata."
         },
         "orgClosingNote": "L’eliminazione dell’organizzazione è programmata",
-        "heldByMarkNote": "Questo elemento è contrassegnato come obsoleto o deprecato, quindi resta terminato"
+        "heldByMarkNote": "Questo elemento è contrassegnato come obsoleto o deprecato, quindi resta terminato",
+        "heldForReleaseNote": "Questo elemento attende di essere eseguito di nuovo per il suo rilascio, quindi la regola lo ha lasciato dov'è"
       }
     },
     "aiPlanning": {
@@ -17848,6 +17853,14 @@
       "syncedActorMismatch": {
         "title": "Qualcosa è andato storto durante la registrazione di questa decisione.",
         "next": "Non è stato cambiato nulla. Ricarica la pagina. Se continua a succedere, è un difetto che vale la pena segnalare."
+      },
+      "mergeHeldForRelease": {
+        "title": "Questa pull request è bloccata per un rilascio.",
+        "next": "Non è stato unito nulla. Un elemento di lavoro che consegna attende di essere eseguito di nuovo per il suo rilascio. Avvia un'esecuzione di quell'elemento di lavoro e Motir chiederà di nuovo quando i nuovi commit saranno verdi."
+      },
+      "mergeWorkBeforeHold": {
+        "title": "Questa pull request contiene ancora il lavoro precedente al blocco per il rilascio.",
+        "next": "Non è stato unito nulla. Motir chiederà di nuovo quando un nuovo commit sarà verde, o quando l'elemento di lavoro passerà a «Implementato»."
       }
     },
     "cta": {

@@ -193,14 +193,17 @@ describe('AutomationRuleList — states', () => {
       rule({ id: 'bad', name: 'Bad', lastRun: { status: 'failure', at } }),
       rule({ id: 'gated', name: 'Gated', lastRun: { status: 'no_actions', at } }),
       rule({ id: 'held', name: 'Held', lastRun: { status: 'plan_held', at } }),
+      rule({ id: 'rel', name: 'Rel', lastRun: { status: 'held_for_release', at } }),
     ]);
     expect(screen.getByText(/^Ran /)).toBeTruthy();
     expect(screen.getByText(/^Failed · /)).toBeTruthy();
     expect(screen.getByText(/^No actions · /)).toBeTruthy();
-    const held = screen.getByText(/^Held by a plan · /);
-    // A held run is not a failure, so it takes the muted no-op line, never the danger one.
-    expect(held.className).toContain('text-(--el-text-muted)');
-    expect(held.className).not.toContain('--el-danger');
+    for (const words of [/^Held by a plan · /, /^Held for a release · /]) {
+      const held = screen.getByText(words);
+      // A held run is not a failure, so it takes the muted no-op line, never the danger one.
+      expect(held.className).toContain('text-(--el-text-muted)');
+      expect(held.className).not.toContain('--el-danger');
+    }
   });
 
   it('disables Create at the 100-rule cap', () => {

@@ -861,6 +861,7 @@
       "PLAN_TARGET_HELD": "De status kan niet worden gewijzigd zolang er een plan open staat — een plan herschrijft dit item. Keur het plan goed of wijs het af, of trek het voorstel in dat dit item noemt.",
       "OBSOLESCENCE_REQUIRES_FINISHED": "Alleen een afgerond item kan worden gemarkeerd — archiveer het in plaats daarvan.",
       "MARKED_CARD_CANNOT_REOPEN": "Dit item is gemarkeerd als verouderd of afgeschaft. Verwijder de markering om dit item te heropenen.",
+      "RELEASE_HELD": "Dit werkitem wacht tot het opnieuw wordt uitgevoerd voor zijn release. Een run starten beëindigt het wachten.",
       "WORK_ITEM_IN_TRIAGE": "Een item dat nog in Triage staat, kan niet in een map worden opgeborgen, onder een ander item worden geplaatst of onderliggende items krijgen. Accepteer het eerst in Triage."
     },
     "workflow": {
@@ -1957,6 +1958,7 @@
       "type": "Soort werk",
       "executor": "Uitvoerder",
       "difficulty": "Moeilijkheid",
+      "release": "Release",
       "obsolescence": "Veroudering",
       "obsolescenceNoteMd": "Verouderingsnotitie",
       "targetRepo": "Doelrepository",
@@ -3645,7 +3647,8 @@
         "actionsAria": "Acties voor {name}",
         "reEnable": "Opnieuw inschakelen",
         "orgClosingAgo": "Gepauzeerd · {time}",
-        "heldByMarkAgo": "Tegengehouden door een markering · {time}"
+        "heldByMarkAgo": "Tegengehouden door een markering · {time}",
+        "heldForReleaseAgo": "Tegengehouden voor een release · {time}"
       },
       "triggerSummary": {
         "created": "Bij aanmaken",
@@ -3753,7 +3756,8 @@
           "no_actions": "Geen acties",
           "plan_held": "Tegengehouden door een plan",
           "org_closing": "Gepauzeerd",
-          "held_by_mark": "Tegengehouden door een markering"
+          "held_by_mark": "Tegengehouden door een markering",
+          "held_for_release": "Tegengehouden voor een release"
         },
         "conditionNotMet": "Niet aan voorwaarde voldaan",
         "planHeldNote": "Een plan herschrijft dit item",
@@ -3773,7 +3777,8 @@
           "description": "Deze regel is nog niet afgegaan. Wanneer een item voldoet aan de trigger en voorwaarden, verschijnt elke uitvoering hier met het resultaat, de duur en het item dat de trigger veroorzaakte."
         },
         "orgClosingNote": "De organisatie staat gepland voor verwijdering",
-        "heldByMarkNote": "Dit item is gemarkeerd als verouderd of afgeschaft en blijft dus afgerond"
+        "heldByMarkNote": "Dit item is gemarkeerd als verouderd of afgeschaft en blijft dus afgerond",
+        "heldForReleaseNote": "Dit item wacht tot het opnieuw wordt uitgevoerd voor zijn release, dus de regel heeft het laten staan"
       }
     },
     "aiPlanning": {
@@ -17848,6 +17853,14 @@
       "syncedActorMismatch": {
         "title": "Er ging iets mis bij het vastleggen van deze beslissing.",
         "next": "Er is niets gewijzigd. Laad de pagina opnieuw. Als dit blijft gebeuren, is het een defect dat het melden waard is."
+      },
+      "mergeHeldForRelease": {
+        "title": "Deze pull request wordt tegengehouden voor een release.",
+        "next": "Er is niets gemerged. Een werkitem dat ermee wordt geleverd, wacht tot het opnieuw wordt uitgevoerd voor zijn release. Start een run voor dat werkitem, en Motir vraagt het opnieuw zodra de nieuwe commits groen zijn."
+      },
+      "mergeWorkBeforeHold": {
+        "title": "Deze pull request bevat nog het werk van vóór het tegenhouden voor de release.",
+        "next": "Er is niets gemerged. Motir vraagt het opnieuw zodra een nieuwe commit groen is, of wanneer het werkitem naar ‘Geïmplementeerd’ gaat."
       }
     },
     "cta": {

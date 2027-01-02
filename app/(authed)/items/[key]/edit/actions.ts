@@ -266,10 +266,12 @@ export async function changeStatusAction(input: {
 }): Promise<IssueActionResult> {
   const ctx = await requireContext();
   try {
-    const updated = await workItemsService.updateStatus(input.id, input.toStatusKey, {
-      userId: ctx.userId,
-      workspaceId: ctx.workspaceId,
-    });
+    const updated = await workItemsService.updateStatus(
+      input.id,
+      input.toStatusKey,
+      { userId: ctx.userId, workspaceId: ctx.workspaceId },
+      { mover: 'person' },
+    );
     return { ok: true, updatedAt: updated.updatedAt };
   } catch (err) {
     const t = await getErrorsTranslator();

@@ -1410,5 +1410,15 @@
  *
  *   ⚠️ RE-READ ON `origin/main` BEFORE MERGE: this claims `1.98.0` after `1.97.0` above. If
  *   a sibling has taken it since, RENUMBER this entry — it names the FIELDS.
+ *
+ * - `1.99.0` — MOTIR-13914 adds `RELEASE_HELD` (422, with `hold.itemKey`) to
+ *   `transitionWorkItem`, `claimWorkItem`, `claimScope` and `recordWorkItemIntegration`: a
+ *   card put back to To Do for its release waits to be run again, so a report of the old work
+ *   on it, and a claim from a run already under way, are refused.
+ *
+ *   Additive: a new error code inside a declared 422 (§8's allowed list).
+ *
+ *   ⚠️ RE-READ ON `origin/main` BEFORE MERGE: this claims `1.99.0` after `1.98.0` above. If
+ *   a sibling has taken it since, RENUMBER this entry — it names the ERROR CODE.
  */
-export const V1_CONTRACT_VERSION = '1.98.0';
+export const V1_CONTRACT_VERSION = '1.99.0';

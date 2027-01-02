@@ -538,7 +538,7 @@ export async function withBootstrapSlugContext<T>(
  * two loose numbers so that raising it is a visible, argued decision at the call
  * site instead of a magic literal.
  *
- * The shipped callers are SIX, and they are raised for different reasons — which
+ * The shipped callers are SEVEN, and they are raised for different reasons — which
  * is why the type asks for an argument rather than a number:
  *
  *   * the per-project runner-group sync (MOTIR-1972), which must hold the
@@ -580,6 +580,10 @@ export async function withBootstrapSlugContext<T>(
  *     siblings' 30 s, which would have failed that very event. A fourth read path
  *     reaching for this owes the same two facts: that it is a door, and that the
  *     time is a wait, not work — and a ceiling sized against the wait it saw.
+ *   * putting cards into a release (MOTIR-13913, `workItemReleaseService.saveCards`, and
+ *     `releaseService.deleteRelease`, which takes them out) — large because the WORK is: an
+ *     epic can bring hundreds of cards. Reads, field writes and History are one statement
+ *     per set; each move to To Do goes through the shared status change on its own.
  */
 export interface TransactionBudget {
   /** Max wall-clock ms the transaction body may run before Prisma rolls back. */

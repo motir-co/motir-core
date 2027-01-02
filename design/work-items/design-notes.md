@@ -477,7 +477,9 @@ caret) · **(3)** empty state · **(4)** the flat loading skeleton · **(5)** th
 
 Saved / named views, multi-column sort, column show/hide config, and an
 **Updated** column are **Epic 6** (saved views & advanced search) — not invented
-here. Bulk actions from the list are also out of scope for 2.5.8. Configurable
+here. The list has **one** action on several cards, setting or clearing their Release:
+see § _The Release field and the items list's selection_ below. Any other bulk action
+stays out of scope. Configurable
 page size + cursor (vs offset) paging are Epic-6 refinements; 2.5.12 ships
 offset paging at a fixed 50.
 
@@ -10062,3 +10064,10 @@ The rail's Status field is unchanged (it is the editor).
 **The core-fields rail's read-only Status** (a viewer who cannot transition) draws the same status chip outside the slot (`WorkItemStatusPill`, the canvas tint by key, else category, else neutral) instead of the `StatusPill` mix recipe. `StatusPicker`, the editor, is unchanged.
 
 What stays on the canvas alone: You are here, not in sprint, the drill chevron, a run's disposition and the card washes. No new token.
+
+## The Release field and the items list's selection
+
+Amends § _The flat List view_ and § _Sprint_ above, the quick view rail (`design/work-items/quick-view.mock.html`), the card's field column (`design/work-items/sprint-field.mock.html`) and the tree view. The drawing is `design/releases/releases--add-cards.mock.html`, panels 1, 2 and 6, and the full spec and copy are in `design/releases/design-notes.md` § _Putting cards into a release_. This section only indexes the surface.
+
+- **Every kind of card has a Release field**, epics included, on a live project. It sits directly after Sprint, and after Due date on an epic. A person who may not edit the card reads the value and gets no control.
+- **The list view and the tree view have a selection.** A tick box leads each row in a track of its own, and a folder has none. The bar above the table holds the count, **Set release** and **Clear**. Setting or clearing the Release is the selection's only action.

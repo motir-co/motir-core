@@ -861,6 +861,7 @@
       "PLAN_TARGET_HELD": "Le statut ne peut pas être modifié tant qu’un plan est ouvert : un plan est en train de réécrire cet élément. Approuvez ou refusez le plan, ou retirez la proposition qui cite cet élément.",
       "OBSOLESCENCE_REQUIRES_FINISHED": "Seul un élément terminé peut être marqué : archivez-le plutôt.",
       "MARKED_CARD_CANNOT_REOPEN": "Cet élément est marqué comme obsolète ou déprécié. Retirez la marque pour le rouvrir.",
+      "RELEASE_HELD": "Cet élément de travail attend d'être exécuté à nouveau pour sa version. Lancer une exécution met fin à l'attente.",
       "WORK_ITEM_IN_TRIAGE": "Un élément encore en Tri ne peut pas être classé dans un dossier, placé sous un autre élément ni recevoir d’éléments enfants. Acceptez-le d’abord dans Tri."
     },
     "workflow": {
@@ -1957,6 +1958,7 @@
       "type": "Type de travail",
       "executor": "Exécutant",
       "difficulty": "Difficulté",
+      "release": "Version",
       "obsolescence": "Obsolescence",
       "obsolescenceNoteMd": "Note d’obsolescence",
       "targetRepo": "Dépôt cible",
@@ -3645,7 +3647,8 @@
         "actionsAria": "Actions pour {name}",
         "reEnable": "Réactiver",
         "orgClosingAgo": "En pause · {time}",
-        "heldByMarkAgo": "Bloquée par une marque · {time}"
+        "heldByMarkAgo": "Bloquée par une marque · {time}",
+        "heldForReleaseAgo": "Bloquée pour une version · {time}"
       },
       "triggerSummary": {
         "created": "À la création",
@@ -3753,7 +3756,8 @@
           "no_actions": "Aucune action",
           "plan_held": "Bloquée par un plan",
           "org_closing": "En pause",
-          "held_by_mark": "Bloquée par une marque"
+          "held_by_mark": "Bloquée par une marque",
+          "held_for_release": "Bloquée pour une version"
         },
         "conditionNotMet": "Condition non remplie",
         "planHeldNote": "Un plan est en train de réécrire cet élément",
@@ -3773,7 +3777,8 @@
           "description": "Cette règle ne s’est pas encore déclenchée. Lorsqu’un élément correspond à son déclencheur et à ses conditions, chaque exécution apparaît ici avec son résultat, sa durée et l’élément qui l’a déclenchée."
         },
         "orgClosingNote": "La suppression de l’organisation est programmée",
-        "heldByMarkNote": "Cet élément est marqué comme obsolète ou déprécié : il reste donc terminé"
+        "heldByMarkNote": "Cet élément est marqué comme obsolète ou déprécié : il reste donc terminé",
+        "heldForReleaseNote": "Cet élément attend d'être exécuté à nouveau pour sa version : la règle l'a donc laissé en place"
       }
     },
     "aiPlanning": {
@@ -17848,6 +17853,14 @@
       "syncedActorMismatch": {
         "title": "Une erreur s'est produite lors de l'enregistrement de cette décision.",
         "next": "Rien n'a été modifié. Rechargez la page. Si cela se reproduit, c'est un défaut qui mérite d'être signalé."
+      },
+      "mergeHeldForRelease": {
+        "title": "Cette pull request est bloquée pour une version.",
+        "next": "Rien n'a été fusionné. Un élément de travail qu'elle livre attend d'être exécuté à nouveau pour sa version. Lancez une exécution de cet élément de travail, et Motir redemandera une fois les nouveaux commits au vert."
+      },
+      "mergeWorkBeforeHold": {
+        "title": "Cette pull request contient encore le travail d'avant le blocage pour la version.",
+        "next": "Rien n'a été fusionné. Motir redemandera dès qu'un nouveau commit sera au vert, ou lorsque l'élément de travail passera à « Implémenté »."
       }
     },
     "cta": {

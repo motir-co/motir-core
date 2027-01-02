@@ -861,6 +861,7 @@
       "PLAN_TARGET_HELD": "计划未决定前无法更改状态——一个计划正在改写此工作项。请批准或拒绝该计划，或撤回指向此工作项的提案。",
       "OBSOLESCENCE_REQUIRES_FINISHED": "只有已完成的工作项才能标记——请改为归档。",
       "MARKED_CARD_CANNOT_REOPEN": "此工作项已标记为过时或已弃用。清除标记后才能重新打开此工作项。",
+      "RELEASE_HELD": "此工作项正在等待为其发布重新运行。启动一次运行即可结束等待。",
       "WORK_ITEM_IN_TRIAGE": "仍在分诊中的条目无法归入文件夹、放到其他条目之下或添加子条目。请先在分诊中接受它。"
     },
     "workflow": {
@@ -1957,6 +1958,7 @@
       "type": "工作类型",
       "executor": "执行者",
       "difficulty": "难度",
+      "release": "发布",
       "obsolescence": "失效状态",
       "obsolescenceNoteMd": "失效说明",
       "targetRepo": "目标仓库",
@@ -3645,7 +3647,8 @@
         "actionsAria": "{name}的操作",
         "reEnable": "重新启用",
         "orgClosingAgo": "已暂停 · {time}",
-        "heldByMarkAgo": "因标记保持 · {time}"
+        "heldByMarkAgo": "因标记保持 · {time}",
+        "heldForReleaseAgo": "因发布而暂停 · {time}"
       },
       "triggerSummary": {
         "created": "创建时",
@@ -3753,7 +3756,8 @@
           "no_actions": "无操作",
           "plan_held": "计划占用",
           "org_closing": "已暂停",
-          "held_by_mark": "因标记保持"
+          "held_by_mark": "因标记保持",
+          "held_for_release": "因发布而暂停"
         },
         "conditionNotMet": "条件未满足",
         "planHeldNote": "计划正在重写此工作项",
@@ -3773,7 +3777,8 @@
           "description": "此规则尚未触发。当某个工作项匹配其触发器和条件时，每次运行都会显示在此处，包含运行结果、耗时以及触发该次运行的工作项。"
         },
         "orgClosingNote": "该组织已计划删除",
-        "heldByMarkNote": "此工作项已标记为过时或已弃用，因此保持完成状态"
+        "heldByMarkNote": "此工作项已标记为过时或已弃用，因此保持完成状态",
+        "heldForReleaseNote": "此工作项正在等待为其发布重新运行，因此规则未移动它"
       }
     },
     "aiPlanning": {
@@ -17839,6 +17844,14 @@
       "syncedActorMismatch": {
         "title": "记录这个决定时出错了。",
         "next": "没有任何内容被更改。请重新加载页面。若反复出现，这是一个值得上报的缺陷。"
+      },
+      "mergeHeldForRelease": {
+        "title": "该拉取请求因发布而暂停。",
+        "next": "没有合并任何内容。它交付的某个工作项正在等待为其发布重新运行。请启动该工作项的运行，新的提交检查通过后，Motir 会再次请求审批。"
+      },
+      "mergeWorkBeforeHold": {
+        "title": "该拉取请求仍是因发布暂停之前的工作。",
+        "next": "没有合并任何内容。新的提交检查通过，或工作项移至“已实现”后，Motir 会再次请求审批。"
       }
     },
     "cta": {
