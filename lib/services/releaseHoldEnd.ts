@@ -51,7 +51,7 @@ export function askAgainWithoutTheHold(
     } catch (err) {
       console.error('[releaseHoldEnd] could not ask again after a release hold ended', {
         workItemId: card.id,
-        error: err instanceof Error ? err.message : 'unknown',
+        error: String(err),
       });
     }
   });

@@ -432,7 +432,7 @@ describe('a new run', () => {
     await vi.waitFor(() => expect(said).toHaveBeenCalled());
     read.mockRestore();
     said.mockRestore();
-    expect(await holdOf(card)).toMatchObject({ status: 'implemented', held: false });
+    expect(await holdOf(card)).toMatchObject({ held: false, old: [] });
   });
 
   it('is not overtaken by the old green, which counts again after a new commit', async () => {
@@ -692,7 +692,9 @@ describe('a merge by Motir', () => {
     expect(await reasons()).toEqual(['held', 'held']);
     await claim(p, card);
     expect(await reasons()).toEqual(['old_work', 'old_work']);
-    await putInto(p, (await aRelease(p, '9.0')).id, other);
+    await putInto(p, (await aRelease(p, '9.0')).id, other, card);
+    expect(await reasons()).toEqual(['held', 'held']);
+    await claim(p, card);
     expect(await reasons()).toEqual(['held', 'held']);
     await claim(p, other);
     expect(await reasons()).toEqual(['old_work', 'old_work']);
