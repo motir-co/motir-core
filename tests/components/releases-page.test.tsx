@@ -277,6 +277,33 @@ describe('creating and editing', () => {
     expect(screen.queryByText('Choose the release date.')).toBeNull();
   });
 
+  it('the release date says it is needed once its calendar was closed without a choice', async () => {
+    await page();
+    await click(button('Create a release'));
+    await click(field('Release date'));
+    // Opening it moves the focus into the calendar, which is not leaving it empty.
+    expect(screen.queryByText('Choose the release date.')).toBeNull();
+    await act(async () => {
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    });
+    expect(screen.getByText('Choose the release date.')).toBeTruthy();
+  });
+
+  it('the release date says it is needed once the person passed it by', async () => {
+    await page();
+    await click(button('Create a release'));
+    fireEvent.blur(field('Release date'));
+    expect(screen.getByText('Choose the release date.')).toBeTruthy();
+  });
+
+  it('sends a description exactly as it was typed', async () => {
+    await edit();
+    type('Description', '\n  Export to PDF\n');
+    api.update.mockResolvedValue(ok(release()));
+    await click(button('Save'));
+    expect(api.update.mock.calls[0]![2]).toEqual({ description: '\n  Export to PDF\n' });
+  });
+
   it('a taken version is named, keeps what was typed, and lets another be tried', async () => {
     const { dialog } = await edit();
     type('Version', '1.3.0');

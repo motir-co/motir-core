@@ -48,7 +48,7 @@ export function ReleaseFormDialog({
     const input: CreateReleaseInput = {
       version: version.trim(),
       releaseDate: date,
-      description: description.trim() || null,
+      description: description.trim() ? description : null,
     };
     setRefusal(null);
     setSaving(true);
@@ -107,17 +107,30 @@ export function ReleaseFormDialog({
                 htmlFor={`${id}-date`}
                 error={touched.date && date === null ? t('form.requiredDate') : undefined}
               >
-                <DatePicker
-                  id={`${id}-date`}
-                  aria-label={t('releaseDate')}
-                  value={date}
-                  disabled={saving}
-                  onChange={(next) => {
-                    setDate(next);
-                    touch('date');
-                    setRefusal(null);
+                <div
+                  onBlur={(event) => {
+                    // Opening the calendar moves the focus into it: that is not leaving the field.
+                    if (
+                      event.target.id === `${id}-date` &&
+                      event.target.getAttribute('aria-expanded') !== 'true'
+                    ) {
+                      touch('date');
+                    }
                   }}
-                />
+                >
+                  <DatePicker
+                    id={`${id}-date`}
+                    aria-label={t('releaseDate')}
+                    value={date}
+                    disabled={saving}
+                    onChange={(next) => {
+                      setDate(next);
+                      touch('date');
+                      setRefusal(null);
+                    }}
+                    onClose={() => touch('date')}
+                  />
+                </div>
               </FormField>
             </div>
             <Textarea
