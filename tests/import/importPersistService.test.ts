@@ -937,6 +937,24 @@ describe('importPersistService.runImport', () => {
       expect(JSON.stringify(events)).toContain('its parent was changed in Motir');
     });
 
+    it('keeps a parent a person set while the source edits the child and still owes its parent', async () => {
+      const { run, item, moveChild } = await setup();
+      const unread = [{ externalId: 'ACME-1', message: 'could not read ACME-1' }];
+      await run(fakeConnector('jira', [child, other], unread));
+      const chosen = await moveChild();
+      // Every edit writes the child again, and none of them forgets the move.
+      let edited = child;
+      for (const descriptionMd of ['edited', 'edited again']) {
+        edited = { ...child, descriptionMd };
+        const again = summaryOf(await run(fakeConnector('jira', [edited, other], unread)));
+        expect(again.counts).toEqual({ created: 0, updated: 1, skipped: 1, failed: 1 });
+        expect((await item('Child')).parentId).toBe(chosen);
+      }
+      const last = summaryOf(await run(fakeConnector('jira', [parent, edited, other])));
+      expect(last.counts).toEqual({ created: 1, updated: 0, skipped: 2, failed: 0 });
+      expect((await item('Child')).parentId).toBe(chosen);
+    });
+
     it('restores the kind of a child a person already put under its source parent', async () => {
       const { run, item, moveChildTo, expectWired } = await setup();
       const issues = [parent, child, other];

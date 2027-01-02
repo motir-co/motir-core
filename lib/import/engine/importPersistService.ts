@@ -467,7 +467,10 @@ async function persistOnePass1(
         svcCtx,
       );
       workItemKey = updated.identifier;
-      parentBeforeId = updated.parentId;
+      // While an earlier import still owes the parent, what it saw stays: the parent
+      // the issue has now can be one a person set since.
+      parentBeforeId =
+        mapped?.edgesPending && !mapped.parentWired ? mapped.parentBeforeId : updated.parentId;
     }
     // Indexed now, not at the end: the work item is there for its children to go
     // under even when one of the writes below fails.
@@ -596,17 +599,23 @@ async function wireEdges(
   // ── Parent edge ─────────────────────────────────────────────────────────
   if (edge.parentExternalId !== null) {
     const parent = await resolveRef(edge.parentExternalId, source, ctx, resolved);
-    if (await parentSetSince(edge, parent, ctx)) {
+    const keep = await parentSetSince(edge, parent, ctx);
+    if (keep) {
       warnings.push(
         `parent "${edge.parentExternalId}" of "${edge.externalId}" not applied — its parent was changed in Motir`,
       );
-    } else if (!parent) {
+    }
+    if (!parent) {
       parentWired = false;
       missing.push(edge.parentExternalId);
-      warnings.push(
-        `parent "${edge.parentExternalId}" of "${edge.externalId}" was not imported — left top-level`,
-      );
+      if (!keep) {
+        warnings.push(
+          `parent "${edge.parentExternalId}" of "${edge.externalId}" was not imported — left top-level`,
+        );
+      }
       // A subtask with no resolvable parent stays the `task` it was created as.
+    } else if (keep) {
+      // Settled: a person's parent stays, and no later import owes the source's.
     } else if (!canParent(parent.desiredKind, edge.desiredKind)) {
       warnings.push(
         `"${parent.desiredKind}" cannot parent "${edge.desiredKind}" — parent edge of "${edge.externalId}" dropped`,
