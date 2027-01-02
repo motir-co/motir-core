@@ -176,10 +176,13 @@ describe('importEngineService.buildResolveContext', () => {
   });
 });
 
-async function drainPreview(connector: IssueSourceConnector): Promise<ImportPreviewEntry[]> {
+async function drainPreview(
+  connector: IssueSourceConnector,
+  lookupExisting: ImportEngineDeps['lookupExisting'] = async () => null,
+): Promise<ImportPreviewEntry[]> {
   const entries: ImportPreviewEntry[] = [];
   for await (const entry of importEngineService.previewFromConnector(connector, MAPPING, ctx(), {
-    lookupExisting: async () => null,
+    lookupExisting,
   })) {
     entries.push(entry);
   }
@@ -240,5 +243,39 @@ describe('importEngineService.previewFromConnector', () => {
     );
     expect(warnings[1]).toEqual(['X-2', ['comments unavailable', 'no title']]);
     expect(JSON.stringify([warnings[0], warnings[2]])).not.toMatch(/unavailable|no title/);
+  });
+
+  // MOTIR-13902: the same rule as the run.
+  it('warns about refused comments only when the issue is still missing them', async () => {
+    const page: SourceIssuePage = {
+      issues: ['NEW', 'HAS', 'LACKS'].map((id) => issue(id)),
+      nextCursor: null,
+      errors: ['NEW', 'HAS', 'LACKS'].map((externalId) => ({
+        externalId,
+        message: 'comments unavailable',
+        about: 'comments' as const,
+      })),
+    };
+    const entries = await drainPreview(
+      {
+        source: 'github',
+        connect: async () => ({ source: 'github', sourceRef: 'a/b', issueCount: null }),
+        discoverFields: async () => ({ types: [], statuses: [], priorities: [], labels: [] }),
+        listIssues: async () => page,
+      },
+      async (_project, _source, externalId) =>
+        externalId === 'NEW'
+          ? null
+          : ({
+              workItemId: 'wi-1',
+              sourceHash: 'other',
+              commentsMissing: externalId === 'LACKS',
+            } as ImportedIssue),
+    );
+
+    const warned = entries.flatMap((e) =>
+      e.type === 'row' && e.row.warnings.includes('comments unavailable') ? [e.row.externalId] : [],
+    );
+    expect(warned).toEqual(['NEW', 'LACKS']);
   });
 });

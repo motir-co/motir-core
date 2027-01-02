@@ -156,7 +156,7 @@ describe('GithubConnector.listIssues', () => {
     expect(page.issues).toHaveLength(1);
     expect(page.issues[0]!.comments).toEqual([]);
     expect(page.issues[0]!.commentsUnavailable).toBe(true);
-    expect(page.errors[0]).toMatchObject({ externalId: 'acme/app#1' });
+    expect(page.errors[0]).toMatchObject({ externalId: 'acme/app#1', about: 'comments' });
   });
 
   it('pages forward via the Link header, then stops', async () => {

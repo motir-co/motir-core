@@ -56,9 +56,14 @@ import type { ServiceContext } from '@/lib/workItems/serviceContext';
 import { relationshipToLink } from '@/lib/workItems/linkRelationships';
 import type { RelationshipKind } from '@/lib/dto/workItemLinks';
 import { canParent, type IssueType } from '@/lib/issues/parentRules';
-import type { IssueSourceConnector, SourceIssue, SourceIssuePage } from '../connectors/types';
+import type {
+  IssueSourceConnector,
+  SourceIssue,
+  SourceIssueError,
+  SourceIssuePage,
+} from '../connectors/types';
 import { importEngineService, type ImportEngineDeps } from './importEngineService';
-import { splitPageErrors } from './importPageErrors';
+import { incompleteNotes, splitPageErrors } from './importPageErrors';
 import { IMPORT_RUN_HEARTBEAT_MS, IMPORT_RUN_PROGRESS_MS } from './importRunLease';
 import type {
   ImportMapping,
@@ -243,16 +248,15 @@ async function* persistAllIssues(
     for (const issue of page.issues) {
       const interrupted = await report.interruption();
       if (interrupted) return interrupted;
-      const progress = await persistOnePass1(
+      const item = await persistOnePass1(
         issue,
+        notes.get(issue.externalId),
         { source, mapping, ctx, svcCtx, importId, runId: run.runId },
         engineDeps,
         resolved,
         pending,
         counts,
       );
-      const issueNotes = notes.get(issue.externalId);
-      const item = issueNotes ? { ...progress, notes: issueNotes } : progress;
       report.record(item);
       yield item;
       await report.writeIfDue();
@@ -305,6 +309,7 @@ async function* persistAllIssues(
  *  captured per-issue (counted, surfaced) and the run continues. */
 async function persistOnePass1(
   issue: SourceIssue,
+  sourceNotes: SourceIssueError[] | undefined,
   env: {
     source: ImportSource;
     mapping: ImportMapping;
@@ -336,6 +341,8 @@ async function persistOnePass1(
         links: payload.links,
       });
     };
+    const incomplete = incompleteNotes(sourceNotes, row);
+    const notes = incomplete.length > 0 ? { notes: incomplete } : {};
 
     const mapped = await withWorkspaceServiceContext(ctx.workspaceId, (tx) =>
       importedIssueRepository.findBySourceId(ctx.projectId, source, issue.externalId, tx),
@@ -357,6 +364,7 @@ async function persistOnePass1(
         plan: outcome,
         workItemKey: mapped.workItemId,
         warnings: row.warnings,
+        ...notes,
       };
     }
 
@@ -518,6 +526,7 @@ async function persistOnePass1(
         ...attachmentWarnings,
         ...reporterWarnings,
       ],
+      ...notes,
     };
   } catch (err) {
     // Per-issue partial failure — record it, keep the rest of the run going.

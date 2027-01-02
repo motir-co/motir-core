@@ -18,7 +18,7 @@ import { importedIssueRepository } from '@/lib/repositories/importedIssueReposit
 import type { IssueSourceConnector, SourceIssue } from '../connectors/types';
 import { resolveIssue } from './importResolver';
 import { classifyByHash, computeSourceHash } from './importIdempotency';
-import { splitPageErrors } from './importPageErrors';
+import { incompleteNotes, splitPageErrors } from './importPageErrors';
 import type {
   ImportMapping,
   ImportPlanRow,
@@ -159,7 +159,7 @@ export const importEngineService = {
       const { unread, notes } = splitPageErrors(page);
       for (const issue of page.issues) {
         const row = await this.classifyIssue(connector.source, issue, mapping, ctx, deps);
-        row.warnings.push(...(notes.get(issue.externalId) ?? []));
+        row.warnings.push(...incompleteNotes(notes.get(issue.externalId), row));
         yield { type: 'row', row };
       }
       for (const issue of unread) yield { type: 'unread', issue };

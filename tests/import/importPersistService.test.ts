@@ -436,7 +436,11 @@ describe('importPersistService.runImport', () => {
       commentsUnavailable: false,
       comments: [comment('a'), comment('b')],
     };
-    const NOTE = { externalId: 'GH-1', message: 'comments unavailable: 502' };
+    const NOTE: SourceIssueError = {
+      externalId: 'GH-1',
+      message: 'comments unavailable: 502',
+      about: 'comments',
+    };
 
     async function setup() {
       const fx = await makeWorkItemFixture();
@@ -513,7 +517,12 @@ describe('importPersistService.runImport', () => {
       const { run, mapped, bodies } = await setup();
       await run(GIVEN);
 
-      await run(REFUSED, [NOTE]);
+      // Nor is it reported as incomplete: nothing is missing (MOTIR-13902). A note on
+      // anything else of the issue still is.
+      const NO_TITLE = { externalId: 'GH-1', message: 'no title' };
+      const again = await run(REFUSED, [NOTE, NO_TITLE]);
+      expect(again).toMatchObject({ plan: 'update', notes: ['no title'] });
+      expect(await run(REFUSED, [NOTE])).not.toHaveProperty('notes');
       expect((await mapped()).commentsMissing).toBe(false);
 
       await run(GIVEN);
